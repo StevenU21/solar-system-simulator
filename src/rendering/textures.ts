@@ -214,3 +214,75 @@ export function createGlowSpriteTexture(
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
+
+export function createStarDotTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not acquire 2D canvas context for star dot texture');
+  }
+
+  const grad = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.78)');
+  grad.addColorStop(0.62, 'rgba(210, 228, 255, 0.18)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function createSolarCoronaTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not acquire 2D canvas context for solar corona texture');
+  }
+
+  const cx = 128;
+  const cy = 128;
+  const baseGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 126);
+  baseGrad.addColorStop(0, 'rgba(255, 250, 220, 0.92)');
+  baseGrad.addColorStop(0.26, 'rgba(253, 224, 130, 0.45)');
+  baseGrad.addColorStop(0.55, 'rgba(249, 138, 42, 0.14)');
+  baseGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const rand = createSeededRandom(612);
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 28; i++) {
+    const angle = (i / 28) * Math.PI * 2 + (rand() - 0.5) * 0.12;
+    const length = 72 + rand() * 52;
+    const width = 4 + rand() * 11;
+    const alpha = 0.04 + rand() * 0.11;
+    ctx.save();
+    ctx.rotate(angle);
+    const rayGrad = ctx.createLinearGradient(0, 0, length, 0);
+    rayGrad.addColorStop(0, `rgba(255, 240, 180, ${alpha.toFixed(3)})`);
+    rayGrad.addColorStop(0.5, `rgba(251, 166, 72, ${(alpha * 0.45).toFixed(3)})`);
+    rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rayGrad;
+    ctx.beginPath();
+    ctx.moveTo(10, -width * 0.35);
+    ctx.lineTo(length, -width * 0.08);
+    ctx.lineTo(length, width * 0.08);
+    ctx.lineTo(10, width * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}

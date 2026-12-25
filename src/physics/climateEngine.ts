@@ -19,6 +19,41 @@ function computeScenarioDecay(climate: ClimateState): number {
   return Math.exp(-climate.eventAgeYears / scenario.decayYears);
 }
 
+const MAX_HISTORY_POINTS = 140;
+const MIN_HISTORY_STEP_YEARS = 0.08;
+
+export function recordClimateHistoryPoint(
+  state: SimulationState,
+  force = false
+): void {
+  const history = state.climate.history;
+  const years = state.daysElapsed / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
+  const last = history[history.length - 1];
+
+  if (
+    state.status === OrbitStatus.Collided &&
+    last &&
+    last.tempC === 1850 &&
+    last.lifeProb === 0
+  ) {
+    return;
+  }
+
+  if (!force && last && years - last.years < MIN_HISTORY_STEP_YEARS) {
+    return;
+  }
+
+  history.push({
+    years,
+    tempC: state.climate.tempC,
+    lifeProb: state.climate.lifeProb
+  });
+
+  if (history.length > MAX_HISTORY_POINTS) {
+    history.shift();
+  }
+}
+
 export function stepClimateAndLife(
   state: SimulationState,
   dtDays: number,
@@ -37,6 +72,7 @@ export function stepClimateAndLife(
     c.axialStability = 0;
     c.lifeProb = 0;
     c.factors = { temp: 0, grav: 0, tides: 0, axial: 0 };
+    recordClimateHistoryPoint(state, true);
     return;
   }
 
@@ -195,6 +231,7 @@ export function stepClimateAndLife(
   const lifeTau = isFastForward ? 1.5 : 2.2;
   const effectiveDtYears = Math.max(dtYears, isFastForward ? dtYears : 0.04);
   c.lifeProb += (targetLife - c.lifeProb) * (1 - Math.exp(-effectiveDtYears / lifeTau));
+  recordClimateHistoryPoint(state, false);
 }
 
 export function computeClimateVisualFactors(climate: ClimateState): ClimateVisualFactors {

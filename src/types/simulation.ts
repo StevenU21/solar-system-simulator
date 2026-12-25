@@ -39,6 +39,12 @@ export interface ClimateFactors {
   axial: number;
 }
 
+export interface ClimateHistoryPoint {
+  years: number;
+  tempC: number;
+  lifeProb: number;
+}
+
 export interface ClimateState {
   event: ClimateScenario;
   eventAgeYears: number;
@@ -53,6 +59,7 @@ export interface ClimateState {
   factors: ClimateFactors;
   lastTextureIce: number;
   lastTextureHeat: number;
+  history: ClimateHistoryPoint[];
 }
 
 export interface CameraState {
@@ -91,6 +98,7 @@ export interface SimulationState {
   climate: ClimateState;
   cameraMode: CameraMode;
   cam: CameraState;
+  showLabels: boolean;
 }
 
 export interface SolarPlanetConfig {

@@ -43,12 +43,17 @@ import {
   bindCameraInputs,
   updateCameraTransform
 } from './rendering/cameraController';
+import { renderClimateChart } from './rendering/climateChart';
 import {
   clearCollisionDebris,
   createCollisionEffectsState,
   spawnCollisionDebris,
   stepCollisionDebris
 } from './rendering/collisionEffects';
+import {
+  createLabelsOverlay,
+  updateLabelsOverlay
+} from './rendering/labelsOverlay';
 import {
   clearBinaryTrails,
   clearHelioTrail,
@@ -68,6 +73,7 @@ import {
   syncCameraButtons,
   syncClimateButtons,
   syncCompanionDistanceUI,
+  syncLabelsButton,
   syncModeControls,
   syncPhysicsSliders,
   syncPlayPauseButton,
@@ -81,6 +87,7 @@ function bootstrap(): void {
   const container = requireElement('canvas-container');
   const state = createInitialSimulationState(true);
   const sceneCtx = createSolarScene(container, state.climate.iceCover);
+  const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'));
   const asteroids = createAsteroids(sceneCtx.scene);
   const collisionEffects = createCollisionEffectsState();
 
@@ -348,7 +355,15 @@ function bootstrap(): void {
       if (tab === TelemetryTab.Sky) {
         const canvas = requireElement<HTMLCanvasElement>('sky-canvas');
         renderSkyPreview(canvas, state, computeTelemetrySnapshot(state));
+      } else if (tab === TelemetryTab.Climate) {
+        const chartCanvas = requireElement<HTMLCanvasElement>('climate-chart');
+        renderClimateChart(chartCanvas, state);
       }
+    },
+
+    onToggleLabels: () => {
+      state.showLabels = !state.showLabels;
+      syncLabelsButton(state.showLabels);
     }
   });
 
@@ -394,6 +409,7 @@ function bootstrap(): void {
     updateSceneTransforms(sceneCtx, state);
     updateCameraTransform(sceneCtx, state);
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
+    updateLabelsOverlay(labelsOverlay, sceneCtx, state);
 
     uiFrameCounter++;
     if (uiFrameCounter % 5 === 0) {
@@ -406,6 +422,7 @@ function bootstrap(): void {
   syncCompanionVisuals(sceneCtx, state);
   rebuildBinaryOrbit();
   selectCameraMode(CameraMode.Earth);
+  syncLabelsButton(state.showLabels);
   syncEarthClimateVisuals(sceneCtx, state);
   refreshTelemetry();
 

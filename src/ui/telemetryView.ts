@@ -1,5 +1,6 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { OrbitStatus } from '../config/enums';
+import { renderClimateChart } from '../rendering/climateChart';
 import { renderSkyPreview } from '../rendering/skyCanvas';
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
 import { requireElement } from './dom';
@@ -136,6 +137,22 @@ function renderClimateTab(
       'La baja gravedad superficial permite el escape atmosférico al espacio, desprotegiendo el agua líquida.';
   }
   requireElement('clim-summary').textContent = summary;
+
+  if (!requireElement('tab-climate').classList.contains('hidden')) {
+    const chartCanvas = requireElement<HTMLCanvasElement>('climate-chart');
+    renderClimateChart(chartCanvas, state);
+    const history = c.history;
+    const spanEl = requireElement('clim-chart-span');
+    if (history.length >= 2) {
+      const first = history[0].years;
+      const last = history[history.length - 1].years;
+      spanEl.textContent = `${first.toFixed(1)}–${last.toFixed(1)}a`;
+    } else if (history.length === 1) {
+      spanEl.textContent = `${history[0].years.toFixed(1)}a`;
+    } else {
+      spanEl.textContent = '0.0a';
+    }
+  }
 }
 
 function renderOrbitTab(

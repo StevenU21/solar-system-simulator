@@ -11,10 +11,13 @@ import {
 } from '../physics/orbitalMath';
 import { SimulationState, SolarPlanetConfig } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
+import { createAtmosphereMaterial, updateAtmosphereMaterial } from './atmosphere';
 import {
   createDynamicEarthSurface,
   createGlowSpriteTexture,
   createPlanetTexture,
+  createSolarCoronaTexture,
+  createStarDotTexture,
   DynamicEarthSurface,
   renderDynamicEarthTexture
 } from './textures';
@@ -34,12 +37,14 @@ export interface SceneContext {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
+  sunMesh: THREE.Mesh;
+  sunCoronaSprite: THREE.Sprite;
   earthSystemGroup: THREE.Group;
-  earthMesh: THREE.Mesh;
-  earthAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  earthMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
+  earthAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   earthTideBulge: THREE.Mesh;
   companionMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
-  companionAtmoMesh: THREE.Mesh;
+  companionAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   companionTideBulge: THREE.Mesh;
   barycenterMarker: THREE.Mesh;
   hillRingMesh: THREE.Line;
@@ -52,14 +57,21 @@ export interface SceneContext {
   moonTexture: THREE.CanvasTexture;
 }
 
-function createStarfield(): THREE.Points {
-  const starCount = 2600;
-  const positions = new Float32Array(starCount * 3);
-  const colors = new Float32Array(starCount * 3);
-  const rand = createSeededRandom(12345);
+function buildStarLayer(
+  count: number,
+  size: number,
+  opacity: number,
+  minRadius: number,
+  radiusSpan: number,
+  seed: number,
+  dotTexture: THREE.CanvasTexture
+): THREE.Points {
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const rand = createSeededRandom(seed);
 
-  for (let i = 0; i < starCount; i++) {
-    const r = 900 + rand() * 1400;
+  for (let i = 0; i < count; i++) {
+    const r = minRadius + rand() * radiusSpan;
     const theta = rand() * Math.PI * 2;
     const phi = Math.acos(2 * rand() - 1);
     positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
@@ -67,21 +79,43 @@ function createStarfield(): THREE.Points {
     positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
     const tint = rand();
-    colors[i * 3] = tint > 0.7 ? 0.85 : 1.0;
-    colors[i * 3 + 1] = tint > 0.8 ? 0.92 : 0.95;
-    colors[i * 3 + 2] = tint < 0.3 ? 0.82 : 1.0;
+    if (tint < 0.22) {
+      colors[i * 3] = 0.78;
+      colors[i * 3 + 1] = 0.88;
+      colors[i * 3 + 2] = 1.0;
+    } else if (tint > 0.84) {
+      colors[i * 3] = 1.0;
+      colors[i * 3 + 1] = 0.9;
+      colors[i * 3 + 2] = 0.76;
+    } else {
+      const lum = 0.78 + rand() * 0.22;
+      colors[i * 3] = lum;
+      colors[i * 3 + 1] = lum;
+      colors[i * 3 + 2] = Math.min(1.0, lum + 0.04);
+    }
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const material = new THREE.PointsMaterial({
-    size: 2.1,
+    size,
+    map: dotTexture,
     vertexColors: true,
     transparent: true,
-    opacity: 0.85
+    opacity,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
   });
   return new THREE.Points(geometry, material);
+}
+
+function createStarfield(): THREE.Group {
+  const group = new THREE.Group();
+  const dotTexture = createStarDotTexture();
+  group.add(buildStarLayer(2400, 2.0, 0.62, 950, 1450, 12345, dotTexture));
+  group.add(buildStarLayer(340, 4.2, 0.92, 850, 1100, 67890, dotTexture));
+  return group;
 }
 
 function createOrbitRing(radiusUnits: number, colorHex: number, opacity: number): THREE.Line {
@@ -160,19 +194,51 @@ export function createSolarScene(
   );
   scene.add(sunMesh);
 
-  const sunGlow = new THREE.Sprite(
+  const innerHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: createGlowSpriteTexture('rgba(254, 240, 138, 0.9)', 'rgba(249, 115, 22, 0.35)'),
+      map: createGlowSpriteTexture('rgba(255, 251, 214, 0.95)', 'rgba(251, 146, 60, 0.42)'),
       blending: THREE.AdditiveBlending,
-      transparent: true
+      transparent: true,
+      depthWrite: false
     })
   );
-  sunGlow.scale.set(
-    VISUAL_SCALES.SUN_VISUAL_RADIUS * 4.4,
-    VISUAL_SCALES.SUN_VISUAL_RADIUS * 4.4,
+  innerHalo.scale.set(
+    VISUAL_SCALES.SUN_VISUAL_RADIUS * 2.9,
+    VISUAL_SCALES.SUN_VISUAL_RADIUS * 2.9,
     1
   );
-  scene.add(sunGlow);
+  scene.add(innerHalo);
+
+  const sunCoronaSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createSolarCoronaTexture(),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.88
+    })
+  );
+  sunCoronaSprite.scale.set(
+    VISUAL_SCALES.SUN_VISUAL_RADIUS * 5.6,
+    VISUAL_SCALES.SUN_VISUAL_RADIUS * 5.6,
+    1
+  );
+  scene.add(sunCoronaSprite);
+
+  const outerAura = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowSpriteTexture('rgba(249, 138, 42, 0.24)', 'rgba(180, 83, 9, 0.07)'),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false
+    })
+  );
+  outerAura.scale.set(
+    VISUAL_SCALES.SUN_VISUAL_RADIUS * 9.8,
+    VISUAL_SCALES.SUN_VISUAL_RADIUS * 9.8,
+    1
+  );
+  scene.add(outerAura);
 
   const planets: SolarPlanetEntity[] = SOLAR_PLANETS.map((config) => {
     scene.add(createOrbitRing(config.au * VISUAL_SCALES.AU_TO_UNITS, config.colorHex, 0.22));
@@ -219,6 +285,8 @@ export function createSolarScene(
     new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS, 36, 36),
     new THREE.MeshStandardMaterial({
       map: earthSurface.texture,
+      emissive: 0x0b1729,
+      emissiveIntensity: 0.34,
       roughness: 0.68,
       metalness: 0.08
     })
@@ -226,14 +294,8 @@ export function createSolarScene(
   earthSystemGroup.add(earthMesh);
 
   const earthAtmoMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS * 1.06, 28, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.16,
-      blending: THREE.AdditiveBlending,
-      side: THREE.BackSide
-    })
+    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS * 1.055, 32, 32),
+    createAtmosphereMaterial(0x67b7ff, 0.72, 2.7)
   );
   earthSystemGroup.add(earthAtmoMesh);
 
@@ -242,7 +304,7 @@ export function createSolarScene(
     new THREE.MeshBasicMaterial({
       color: 0x0ea5e9,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.16,
       wireframe: false
     })
   );
@@ -252,6 +314,8 @@ export function createSolarScene(
     new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS, 36, 36),
     new THREE.MeshStandardMaterial({
       map: twinTexture,
+      emissive: 0x0b1729,
+      emissiveIntensity: 0.34,
       roughness: 0.72,
       metalness: 0.06
     })
@@ -259,14 +323,8 @@ export function createSolarScene(
   earthSystemGroup.add(companionMesh);
 
   const companionAtmoMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS * 1.06, 28, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.16,
-      blending: THREE.AdditiveBlending,
-      side: THREE.BackSide
-    })
+    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS * 1.055, 32, 32),
+    createAtmosphereMaterial(0x7dd3fc, 0.68, 2.7)
   );
   earthSystemGroup.add(companionAtmoMesh);
 
@@ -307,6 +365,8 @@ export function createSolarScene(
     scene,
     camera,
     renderer,
+    sunMesh,
+    sunCoronaSprite,
     earthSystemGroup,
     earthMesh,
     earthAtmoMesh,
@@ -344,6 +404,8 @@ export function syncCompanionVisuals(ctx: SceneContext, state: SimulationState):
 
   if (state.twinActive) {
     ctx.companionMesh.material.map = ctx.twinTexture;
+    ctx.companionMesh.material.emissive.setHex(0x0b1729);
+    ctx.companionMesh.material.emissiveIntensity = 0.34;
     ctx.companionMesh.material.needsUpdate = true;
     ctx.companionMesh.scale.setScalar(state.twinRadius);
     ctx.companionAtmoMesh.scale.setScalar(state.twinRadius);
@@ -351,6 +413,8 @@ export function syncCompanionVisuals(ctx: SceneContext, state: SimulationState):
     ctx.companionTideBulge.visible = state.status !== OrbitStatus.Collided;
   } else {
     ctx.companionMesh.material.map = ctx.moonTexture;
+    ctx.companionMesh.material.emissive.setHex(0x111827);
+    ctx.companionMesh.material.emissiveIntensity = 0.24;
     ctx.companionMesh.material.needsUpdate = true;
     const moonScale = VISUAL_SCALES.MOON_VISUAL_RADIUS / VISUAL_SCALES.EARTH_VISUAL_RADIUS;
     ctx.companionMesh.scale.setScalar(moonScale);
@@ -373,19 +437,22 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     c.lastTextureHeat = heatFactor;
   }
 
-  const mat = ctx.earthAtmoMesh.material;
   if (heatFactor > 0.35) {
-    mat.color.setHex(0xf97316);
-    mat.opacity = Math.min(0.45, 0.14 + heatFactor * 0.25);
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0xf97316,
+      Math.min(0.92, 0.52 + heatFactor * 0.36)
+    );
   } else if (iceCover > 0.65) {
-    mat.color.setHex(0xbae6fd);
-    mat.opacity = 0.22;
+    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.78);
   } else if (dustFactor > 0.25) {
-    mat.color.setHex(0x94a3b8);
-    mat.opacity = 0.32;
+    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.7);
   } else {
-    mat.color.setHex(0x38bdf8);
-    mat.opacity = Math.max(0.03, Math.min(0.32, 0.16 * c.atmosphere));
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0x67b7ff,
+      Math.max(0.24, Math.min(0.88, 0.72 * c.atmosphere))
+    );
   }
 }
 
@@ -401,6 +468,9 @@ export function stepSolarPlanets(
 }
 
 export function updateSceneTransforms(ctx: SceneContext, state: SimulationState): void {
+  ctx.sunMesh.rotation.y += 0.002;
+  ctx.sunCoronaSprite.material.rotation += 0.0008;
+
   const ex = state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS;
   const ez = state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS;
   ctx.earthSystemGroup.position.set(ex, 0, ez);

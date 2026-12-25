@@ -31,6 +31,7 @@ export interface ControlActions {
   onJumpDecade: () => void;
   onResetSimulation: () => void;
   onSelectTelemetryTab: (tab: TelemetryTab) => void;
+  onToggleLabels: () => void;
 }
 
 const PLAY_ICON_SVG =
@@ -136,6 +137,17 @@ export function syncPlayPauseButton(paused: boolean): void {
   requireElement('btn-play-pause').innerHTML = paused ? PLAY_ICON_SVG : PAUSE_ICON_SVG;
 }
 
+export function syncLabelsButton(showLabels: boolean): void {
+  const btn = requireElement('btn-toggle-labels');
+  btn.className = showLabels
+    ? 'px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-100 bg-white/[0.08] hover:bg-white/[0.12] transition flex items-center gap-1.5'
+    : 'px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition flex items-center gap-1.5';
+  const icon = btn.querySelector('svg');
+  if (icon) {
+    icon.classList.toggle('text-[#67b7ff]', showLabels);
+  }
+}
+
 function setDesktopPanelVisibility(
   panel: HTMLElement,
   toggleButton: HTMLElement,
@@ -187,6 +199,10 @@ export function bindControls(actions: ControlActions): void {
 
   toggleHudBtn.addEventListener('click', toggleCleanHud);
 
+  requireElement('btn-toggle-labels').addEventListener('click', () => {
+    actions.onToggleLabels();
+  });
+
   window.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement | null;
     if (
@@ -209,6 +225,8 @@ export function bindControls(actions: ControlActions): void {
       actions.onSelectCameraMode(CameraMode.Inner);
     } else if (key === '3') {
       actions.onSelectCameraMode(CameraMode.Solar);
+    } else if (key === 'l') {
+      actions.onToggleLabels();
     } else if (key === 'h') {
       toggleCleanHud();
     } else if (key === 'r') {

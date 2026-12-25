@@ -22,7 +22,8 @@ export function createInitialClimateState(twinActive: boolean): ClimateState {
     lifeProb: 96,
     factors: { temp: 100, grav: 100, tides: 100, axial: 96 },
     lastTextureIce: -1,
-    lastTextureHeat: -1
+    lastTextureHeat: -1,
+    history: [{ years: 0, tempC: 14.8, lifeProb: 96 }]
   };
 }
 
@@ -73,7 +74,8 @@ export function createInitialSimulationState(twinActive = true): SimulationState
       lastX: 0,
       lastY: 0,
       pinchDistance: 0
-    }
+    },
+    showLabels: true
   };
 }
 
@@ -81,8 +83,10 @@ export function resetSimulationState(state: SimulationState): void {
   const preservedTwinActive = state.twinActive;
   const preservedCameraMode = state.cameraMode;
   const preservedCam = state.cam;
+  const preservedShowLabels = state.showLabels;
   const fresh = createInitialSimulationState(preservedTwinActive);
   Object.assign(state, fresh);
   state.cameraMode = preservedCameraMode;
   state.cam = preservedCam;
+  state.showLabels = preservedShowLabels;
 }

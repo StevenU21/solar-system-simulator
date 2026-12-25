@@ -49,10 +49,13 @@ the earth/
     │   └── climateEngine.ts
     ├── rendering/
     │   ├── textures.ts
+    │   ├── atmosphere.ts
     │   ├── sceneSetup.ts
     │   ├── asteroids.ts
     │   ├── collisionEffects.ts
     │   ├── cameraController.ts
+    │   ├── labelsOverlay.ts
+    │   ├── climateChart.ts
     │   └── skyCanvas.ts
     └── ui/
         ├── dom.ts
@@ -77,11 +80,14 @@ the earth/
 | Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna/Tierra Extra) y rumbo de colisión. |
 | Física (pura) | `src/physics/collisionPhysics.ts` | Energía cinética reducida, velocidad mínima de escape mutuo y equivalencia en impactos Chicxulub. |
 | Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, calentamiento por mareas, atmósfera, estabilidad axial y probabilidad de vida. |
-| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (Tierra dinámica, Tierra Extra, Luna, Sol y brillo radial) en espacio de color `SRGBColorSpace`. |
-| Renderizado | `src/rendering/sceneSetup.ts` | Escena Three.js, luces compatibles con PBR moderno, estrellas, planetas, estelas orbitales y sincronización visual. |
+| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (Tierra dinámica, Tierra Extra, Luna, Sol, corona solar y estrellas radiales) en espacio de color `SRGBColorSpace`. |
+| Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra y la Tierra Extra. |
+| Renderizado | `src/rendering/sceneSetup.ts` | Escena Three.js, luces PBR modernas, estrellas en dos capas, corona solar tricapa, estelas orbitales y sincronización visual. |
 | Renderizado | `src/rendering/asteroids.ts` | Generación e integración simplificada de 36 asteroides cercanos afectados por el sistema Tierra. |
 | Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva de plasma, anillo ígneo, 54 fragmentos 3D y 900 partículas incandescentes. |
 | Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch y pellizco), sacudida por colisión y resize de ventana. |
+| Renderizado | `src/rendering/labelsOverlay.ts` | Proyección 2D de etiquetas celestes y retículo de la Tierra sobre el canvas WebGL (conmutable con `L`). |
+| Renderizado | `src/rendering/climateChart.ts` | Gráfica sparkline en Canvas 2D del historial de temperatura y probabilidad de vida. |
 | Renderizado | `src/rendering/skyCanvas.ts` | Comparador 2D del cielo nocturno con fases astronómicas reales y corona de eclipse solar. |
 | Interfaz | `src/ui/dom.ts` | Helper `requireElement` con error explícito si falta un ID en el HTML. |
 | Interfaz | `src/ui/toast.ts` | Notificaciones temporales tipo toast sin usar `alert()`. |

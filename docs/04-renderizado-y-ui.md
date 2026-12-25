@@ -39,7 +39,19 @@ No se descargan imágenes externas. Todo se pinta en `Canvas 2D` con semilla det
 
 - **Tierra dinámica (`512×256`):** 42 parches continentales fijos. Se repinta solo cuando el hielo o el calor cambian más de `0.025` (o hay polvo volcánico activo), evitando coste innecesario por frame.
 - **Tierra Extra / Luna / Sol:** se generan una vez al iniciar la escena.
-- **Resplandor solar:** sprite radial con mezcla aditiva (`THREE.AdditiveBlending`).
+- **Corona solar tricapa y estrellas radiales:** sprites aditivos (`innerHalo`, corona con rayos procedurales `createSolarCoronaTexture()` en rotación lenta y halo exterior) junto con un campo estelar en dos capas usando `createStarDotTexture()`.
+
+### Atmósfera Fresnel y lado nocturno legible (`src/rendering/atmosphere.ts`)
+
+Un `ShaderMaterial` aditivo (`FrontSide`, `depthWrite: false`) calcula el borde Fresnel modulado por el ángulo hacia el Sol: mantiene un contorno sutil (`0.28`) incluso en el lado nocturno y se intensifica (`1.15`) en el terminador diurno. Los materiales `MeshStandardMaterial` de la Tierra y su acompañante añaden un `emissive` tenue (`0x0b1729`) para conservar legibilidad en fases cercanas a `0%`.
+
+### Etiquetas 2D proyectadas (`src/rendering/labelsOverlay.ts`)
+
+Proyecta las posiciones 3D del Sol, los planetas exteriores/interiores, la Tierra (con retículo azul) y su acompañante a coordenadas de pantalla mediante `Vector3.project(camera)`. En vista `Tierra` muestra `Tierra` y `Tierra Extra`/`Luna`; en `Interior` y `Sistema` oculta el acompañante para evitar solapamientos y muestra `Sol` y los planetas del catálogo.
+
+### Gráfica histórica de clima y vida (`src/rendering/climateChart.ts`)
+
+`climateEngine.ts` registra hasta `140` muestras (`ClimateHistoryPoint`) cada `>= 0.08` años (o de inmediato en colisión). `climateChart.ts` dibuja en Canvas 2D la serie de probabilidad de vida (`0–100%`, verde) y la temperatura superficial (escala dinámica con línea `0 °C`, azul `#67b7ff`).
 
 ## 4. Efectos de colisión 3D (`src/rendering/collisionEffects.ts`)
 
@@ -86,6 +98,7 @@ La interfaz sigue un lenguaje de instrumento científico con regla **90 / 8 / 2*
 | --- | --- |
 | `Espacio` | Pausar o reanudar la simulación |
 | `1` / `2` / `3` | Cambiar cámara (`Tierra`, `Interior`, `Sistema`) |
+| `L` | Mostrar u ocultar etiquetas celestes proyectadas en 2D |
 | `H` | Mostrar u ocultar ambos paneles laterales (modo observación) |
 | `R` | Reiniciar simulación a condiciones iniciales |
 

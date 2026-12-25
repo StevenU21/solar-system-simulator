@@ -7,6 +7,7 @@
 </head>
 <body class="overflow-hidden">
     <div id="canvas-container"></div>
+    <div id="labels-overlay" class="fixed inset-0 z-10 pointer-events-none overflow-hidden"></div>
 
     <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-[92%] max-w-md"></div>
 
@@ -34,6 +35,13 @@
                 </svg>
             </button>
             <span class="w-px h-3.5 bg-white/10 mx-0.5"></span>
+            <button id="btn-toggle-labels" class="px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-100 bg-white/[0.08] hover:bg-white/[0.12] transition flex items-center gap-1.5" title="Mostrar u ocultar etiquetas 3D (L)">
+                <svg class="w-3 h-3 text-[#67b7ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                    <circle cx="7" cy="7" r="1.5"></circle>
+                </svg>
+                <kbd class="font-mono-tech text-[9px] text-zinc-500 border border-white/10 rounded px-1 py-px leading-none">L</kbd>
+            </button>
             <button id="btn-toggle-hud" class="px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.08] transition flex items-center gap-1.5" title="Modo observación limpia (H)">
                 <span>HUD</span>
                 <kbd class="font-mono-tech text-[9px] text-zinc-500 border border-white/10 rounded px-1 py-px leading-none">H</kbd>
@@ -369,6 +377,18 @@
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Estabilidad Axial</div>
                         <div id="clim-axial-val" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">94%</div>
                     </div>
+                </div>
+
+                <div class="px-3.5 py-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between text-[10px]">
+                        <span class="font-semibold uppercase tracking-widest text-zinc-500">Historial</span>
+                        <div class="flex items-center gap-2.5 font-mono-tech text-[9px] text-zinc-400">
+                            <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#67b7ff]"></span>Temp</span>
+                            <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#3fb97a]"></span>Vida</span>
+                            <span id="clim-chart-span" class="text-zinc-500">0.0a</span>
+                        </div>
+                    </div>
+                    <canvas id="climate-chart" width="268" height="72" class="w-full h-[72px] rounded-md border border-white/[0.06] block"></canvas>
                 </div>
 
                 <div class="px-3.5 py-3">

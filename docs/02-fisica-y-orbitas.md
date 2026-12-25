@@ -1,0 +1,84 @@
+# 02. Física, Integradores Orbitales y Colisiones
+
+Toda la simulación numérica vive en `src/physics/` sin dependencias de Three.js ni del navegador.
+
+## Constantes físicas principales (`src/config/constants.ts`)
+
+| Constante | Valor | Propósito |
+| --- | --- | --- |
+| `LUNAR_DISTANCE_KM` | `384400` km | Unidad de distancia local (`1× DL`). |
+| `ASTRONOMICAL_UNIT_KM` | `149597870` km | Unidad de distancia heliocéntrica (`1 UA`). |
+| `EARTH_RADIUS_KM` | `6371` km | Radio terrestre (`1 R⊕`). |
+| `MOON_RADIUS_KM` | `1737.4` km | Radio lunar. |
+| `EARTH_TO_MOON_MASS_RATIO` | `81.30059` | Relación masa Tierra / Luna usada en fuerzas de marea. |
+| `MOON_MASS_IN_EARTH_MASSES` | `1 / 81.30059` | Masa de la Luna en unidades de `M⊕`. |
+| `EARTH_MASS_KG` | `5.9722e24` kg | Masa terrestre para energía de impacto en julios. |
+| `SUN_MASS_IN_EARTH_MASSES` | `332946.0` | Relación masa Sol / Tierra para la Esfera de Hill y asteroides. |
+| `JUPITER_MASS_IN_EARTH_MASSES` | `317.8` | Referencia comparativa en la pestaña Planetas. |
+| `GRAVITATIONAL_CONSTANT_SI` | `6.6743e-11` | Constante `G` en unidades SI para velocidad de escape mutuo. |
+| `EARTH_MU_KM3_PER_DAY2` | `398600.4418 × 86400²` | Parámetro gravitacional estándar de la Tierra en `km³/día²`. |
+| `SUN_MU_AU3_PER_DAY2` | `4π² / 365.25636²` | Parámetro gravitacional solar en `UA³/día²` (3.ª ley de Kepler). |
+| `SIDEREAL_YEAR_DAYS` | `365.25636` días | Año sidéreo para conversiones tiempo-clima. |
+| `CHICXULUB_IMPACT_JOULES` | `4.2e23` J | Energía de referencia del impacto que extinguió a los dinosaurios. |
+
+## 1. Órbita heliocéntrica (`src/physics/solarOrbit.ts`)
+
+El movimiento del baricentro Tierra-Acompañante alrededor del Sol se integra en el plano `XZ` en **unidades astronómicas (UA) y días** usando Runge-Kutta de orden 4 (`RK4`) con subpaso adaptativo:
+
+$$\vec{a}(\vec{r}) = -\frac{\mu_\odot}{r^3} \vec{r}, \qquad \mu_\odot = G_{\text{mult}} \cdot \text{SUN\_MU}$$
+
+- **Subpaso adaptativo:** `hMax = clamp(0.05, 2.5, localPeriod / 90)`. Permite saltar +10 años o simular décadas por segundo sin que la órbita se degrade ni explote.
+- **Límite de radio mínimo:** `r >= 0.18 UA` para evitar singularidades numéricas al acercarse al Sol.
+- **Escape solar:** se evalúa la energía orbital específica:
+  $$\varepsilon = \frac{1}{2}v^2 - \frac{\mu_\odot}{r}$$
+  Si `ε >= 0` o `r > 12 UA`, el sistema se marca como `escaped = true`. El botón **Expulsar Tierra de Órbita Solar** aplica un impulso de `1.18 × v_escape` en la dirección de la velocidad actual.
+
+## 2. Sistema binario en el marco rotante de Hill (`src/physics/binaryOrbit.ts`)
+
+La órbita del acompañante (Tierra Extra o Luna) alrededor de Nuestra Tierra se modela mediante la **aproximación de Hill de 3 cuerpos** en kilómetros y días. El eje `+X` apunta radialmente hacia afuera del Sol (Luna/Tierra Llena) y `-X` hacia el Sol (Nueva/Eclipse).
+
+Las aceleraciones incluyen gravedad mutua, fuerza de Coriolis y marea solar:
+
+$$a_x = -\frac{\mu}{r^3} x + 2\Omega_\odot v_y + 3\Omega_\odot^2 x$$
+$$a_y = -\frac{\mu}{r^3} y - 2\Omega_\odot v_x$$
+$$a_z = -\frac{\mu}{r^3} z - \Omega_\odot^2 z$$
+
+- Si `state.solar.escaped` es verdadero, `Ω_sun = 0` porque la influencia tidal solar desaparece.
+- La órbita inicia con fase `-1.15 rad` (gibosa creciente, ~70% iluminada) para mostrar iluminación día/noche desde el primer frame.
+- **Subpaso adaptativo:** `hMax = clamp(0.02, 0.45, localPeriod / 75)` con tope de `1200` iteraciones.
+
+### Estabilidad de la Esfera de Hill
+
+$$R_{\text{Hill}} = r_{\text{UA}} \cdot \text{AU\_KM} \cdot \sqrt[3]{\frac{M_1 + M_2}{3 M_\odot}}$$
+
+| Estado (`OrbitStatus`) | Condición |
+| --- | --- |
+| `Stable` | `d <= 0.56 × R_Hill` y relación `maxDist / minDist <= 1.48` |
+| `Perturbed` | `d > 0.56 × R_Hill` o excentricidad alta (`maxDist / minDist > 1.48`) |
+| `Ruptured` | `d > 1.02 × R_Hill` (el acompañante escapa) |
+| `Collided` | `d <= getCollisionLimitKm(state)` |
+
+## 3. Límite y física de colisión (`src/physics/collisionPhysics.ts`)
+
+El umbral de colisión (`getCollisionLimitKm`) toma el máximo entre el contacto físico escalado (`1.45 × (R1 + R2)`) y el `92%` de la suma de radios visuales proyectada a kilómetros, evitando que en 3D los planetas se atraviesen antes de explotar.
+
+Al impactar:
+
+1. Se calcula la masa reducida: $\mu_m = \frac{m_1 m_2}{m_1 + m_2}$.
+2. Se obtiene la velocidad mínima de escape mutuo al contacto:
+   $$v_{\text{esc}} = \sqrt{\frac{2 G_{\text{SI}} G_{\text{mult}} (m_1 + m_2)}{R_1 + R_2}}$$
+3. Se usa $v_{\text{imp}} = \max(v_{\text{esc}}, v_{\text{sim}})$ para evitar energías subestimadas por pasos discretos.
+4. Energía total de impacto: $E = \frac{1}{2} \mu_m v_{\text{imp}}^2$, expresada también en múltiplos de Chicxulub (`4.2e23 J`).
+
+## 4. Fuerzas de marea y métricas derivadas (`src/physics/orbitalMath.ts`)
+
+- **Fuerza de marea relativa a la Luna actual:**
+  $$T_{\text{rel}} = G_{\text{mult}} \cdot (M_2 \cdot 81.30059) \cdot R_1 \cdot \left(\frac{1}{d_{\text{DL}}}\right)^3$$
+  En estado `Ruptured` o `Collided`, vale `0`.
+- **Gravedad superficial relativa:** `g_rel = G_mult × M / R²`.
+- **Densidad media:** `ρ = 5.51 × M / R³` en `g/cm³`.
+- **Desplazamiento del baricentro respecto a la Tierra:** `d × M2 / (M1 + M2)`.
+
+## 5. Asteroides cercanos (`src/rendering/asteroids.ts`)
+
+Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar y un tirón del sistema Tierra cuando la distancia es menor a `0.25 UA` (amplificado ×120 para que los desvíos sean apreciables en pantalla). Cada cruce por debajo de `0.08 UA` incrementa el contador con un enfriamiento de `45` días. Si un asteroide escapa fuera de `4.5 UA` o cae por debajo de `0.25 UA`, se reinserta cerca de la órbita terrestre.

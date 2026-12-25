@@ -1,0 +1,70 @@
+# 03. Motor de Clima, Atmósfera y Habitabilidad
+
+El modelo climático reside en [climateEngine.ts](file:///c:/laragon/www/the%20earth/src/physics/climateEngine.ts) y opera en escalas de **años y décadas** usando relajación exponencial (`1 - exp(-dt / tau)`), lo que garantiza estabilidad numérica tanto en `Días/s` como en el salto de `+10 Años`.
+
+## 1. Flujo solar y albedo calibrado
+
+El flujo solar relativo a `1 UA` sigue la ley del inverso del cuadrado:
+
+$$F = \frac{1}{\max(0.22, r_{\text{UA}})^2}$$
+
+El albedo planetario dinámico combina superficie base, cobertura de hielo y polvo volcánico/aerosoles del escenario activo:
+
+$$\alpha = \text{clamp}\bigl(0.14,\ 0.84,\ 0.225 + 0.56 \cdot \text{iceCover} + \text{dustAlbedoBoost} \cdot \text{decay}\bigr)$$
+
+La temperatura de equilibrio sin atmósfera se calibra con `BASELINE_BARE_TEMP_K = 255.0 K` y `BASELINE_SOLAR_ABSORBED_FRACTION = 0.7078` para que a `1.00 UA` y `12%` de hielo la temperatura superficial exacta sea **`+14.8 °C`**:
+
+$$T_{\text{bare}} = 255.0 \cdot \left(\frac{F \cdot (1 - \alpha)}{0.7078}\right)^{0.25}$$
+
+> Este valor `0.7078` proviene de `1 - (0.225 + 0.56 × 0.12) = 0.7078`, asegurando que en estado inicial el planeta no derive térmicamente.
+
+## 2. Retención atmosférica y efecto invernadero
+
+- **Gravedad baja (`g_rel < 0.45`):** la atmósfera escapa progresivamente según `(g_rel / 0.45)^1.8` (mínimo `0.03 atm`).
+- **Gravedad alta (`g_rel > 1.25`):** retiene gases más densos hasta `2.2 atm`.
+- **Proximidad solar (`r_UA < 0.55`):** erosión por viento solar (`r_UA / 0.55`, piso `0.25`).
+- **Multiplicador del escenario:** definido en `CLIMATE_SCENARIOS` (p. ej. `1.35` en `Tierra Caliente`).
+- **Constante de tiempo:** `tau = 16 años`.
+
+El calentamiento por invernadero combina tres términos:
+
+1. **Base atmosférica:** `33.0 × atm^0.68 K`.
+2. **Retroalimentación húmeda:** si `T > 30 °C` y queda agua líquida (`> 5%`), suma hasta `95 K`.
+3. **Invernadero desbocado cercano al Sol:** si `F > 1.45` y `atm > 0.25`, suma hasta `180 K`.
+
+## 3. Calentamiento por mareas y escenarios
+
+- **Mareas extremas:** solo aporta calor cuando `tideMult > 25× Luna` (`min(180, ((tideMult - 25) / 35)^0.85 × 3.8) K`).
+- **Escenarios (`src/config/catalogs.ts`):**
+
+| Escenario | Forzamiento (`thermalForcingK`) | Multiplicador atm. | Decaimiento (`decayYears`) | Boost de albedo |
+| --- | --- | --- | --- | --- |
+| `Normal` | `0 K` | `1.0` | Constante (`null`) | `0` |
+| `IceAge` | `-19.5 K` | `1.0` | Constante (`null`) | `0` |
+| `HotEarth` | `+42.0 K` | `1.35` | Constante (`null`) | `0` |
+| `Winter` | `-24.0 K` | `1.0` | `18.0` años | `+0.30` |
+
+En modos lentos (`Días/s`, `Meses/s`) se añade una onda estacional `sin(2 × earthHelioAngle) × (1 - axialStability) × 18 °C`. En saltos rápidos (`Años/s`, `Décadas/s`, `+10 Años`) esa onda se promedia a `0` para evitar artefactos.
+
+## 4. Hielo y océanos líquidos
+
+- **Inercia térmica:** `tau = 4.2 años` con océanos (`liquidWater > 0.2`) y `1.4 años` en planeta seco o helado.
+- **Cobertura de hielo:** curva logística centrada en `1.5 °C` (`100%` bajo `-28 °C`, `0%` sobre `32 °C`, `tau = 7.5 años`).
+- **Ebullición:** empieza en `68 + min(35, atm × 22) °C` y se completa `42 °C` después (`tau = 5.5 años`).
+
+## 5. Probabilidad de vida (0% a 100%)
+
+Se calcula como el producto de cuatro factores normalizados:
+
+$$\text{Vida} = S_{\text{temp}} \cdot S_{\text{grav/atm}} \cdot S_{\text{mareas}} \cdot S_{\text{axial}} \cdot 100$$
+
+| Factor | Óptimo (`100%`) | Penalización |
+| --- | --- | --- |
+| Temperatura / Agua (`S_temp`) | `4 °C` a `26 °C` | Cae hacia `0%` por congelación profunda (`< -85 °C`) o esterilización (`>= 105 °C`). Se multiplica por `0.15` si no queda agua líquida y `T > 75 °C`. |
+| Gravedad / Atmósfera (`S_grav/atm`) | `0.55 <= g_rel <= 1.75` y `0.45 <= atm <= 1.85` | Penaliza tanto atmósferas tenues/baja gravedad como presiones aplastantes. |
+| Mareas (`S_mareas`) | `<= 3× Luna` | Decae suavemente con mareas gigantes (`>= 0.12`). |
+| Estabilidad axial (`S_axial`) | Satélite ligado (`0.94 - 0.96`) | `0.48 + 0.52 × axialStability`; perder la Luna o Tierra Extra reduce la estabilidad hacia `0.22`. |
+
+Excepción extremófila: si la Tierra escapa del Sol (`T < -80 °C`) pero conserva masa `>= 0.4 M⊕`, se mantiene un piso de `3.5%` representando vida microbiana en fuentes geotérmicas subsuperficiales.
+
+Tras una colisión planetaria, la temperatura salta a `1850 °C` y todos los factores caen a `0%`.

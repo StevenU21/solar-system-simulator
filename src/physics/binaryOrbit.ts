@@ -1,0 +1,184 @@
+import { PHYSICS_CONSTANTS } from '../config/constants';
+import { OrbitStatus } from '../config/enums';
+import { BinaryStepResult, SimulationState } from '../types/simulation';
+import {
+  getBinaryMuKm3PerDay2,
+  getCollisionLimitKm,
+  getHillRadiusKm,
+  getSolarAngularVelocityRadPerDay
+} from './orbitalMath';
+
+const INITIAL_GIBBOUS_PHASE_RAD = -1.15;
+
+function hillAcceleration(
+  x: number,
+  y: number,
+  z: number,
+  vx: number,
+  vy: number,
+  muVal: number,
+  omegaSun: number
+) {
+  const r2 = x * x + y * y + z * z;
+  const r = Math.max(2500, Math.sqrt(r2));
+  const invR3 = -muVal / (r * r * r);
+  const omega2 = omegaSun * omegaSun;
+  return {
+    ax: x * invR3 + 2 * omegaSun * vy + 3 * omega2 * x,
+    ay: y * invR3 - 2 * omegaSun * vx,
+    az: z * invR3 - omega2 * z
+  };
+}
+
+export function resetBinaryOrbit(state: SimulationState): BinaryStepResult {
+  const r0 = state.initialDistanceDL * PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
+  const muVal = getBinaryMuKm3PerDay2(state);
+  const omegaSun = state.solar.escaped ? 0 : getSolarAngularVelocityRadPerDay(state);
+
+  const circularInertialVelocity = Math.sqrt(muVal / r0);
+  const rotatingVelocity = Math.max(0, circularInertialVelocity - omegaSun * r0);
+
+  const cosA = Math.cos(INITIAL_GIBBOUS_PHASE_RAD);
+  const sinA = Math.sin(INITIAL_GIBBOUS_PHASE_RAD);
+
+  state.rel = {
+    x: r0 * cosA,
+    y: r0 * sinA,
+    z: 0,
+    vx: -rotatingVelocity * sinA,
+    vy: rotatingVelocity * cosA,
+    vz: 0
+  };
+  state.minDistanceKm = r0;
+  state.maxDistanceKm = r0;
+  state.status = OrbitStatus.Stable;
+
+  if (r0 <= getCollisionLimitKm(state)) {
+    return {
+      collided: true,
+      impactVelocityKmPerDay: circularInertialVelocity,
+      rupturedNow: false
+    };
+  }
+
+  return { collided: false, impactVelocityKmPerDay: 0, rupturedNow: false };
+}
+
+export function stepBinaryHillRK4(
+  state: SimulationState,
+  dtDays: number
+): BinaryStepResult {
+  if (state.status === OrbitStatus.Collided || dtDays <= 0) {
+    return { collided: false, impactVelocityKmPerDay: 0, rupturedNow: false };
+  }
+
+  const muVal = getBinaryMuKm3PerDay2(state);
+  const omegaSun = state.solar.escaped ? 0 : getSolarAngularVelocityRadPerDay(state);
+  const collisionLimitKm = getCollisionLimitKm(state);
+  const hillRadiusKm = getHillRadiusKm(state);
+  let remaining = dtDays;
+  let { x, y, z, vx, vy, vz } = state.rel;
+  let safetyIter = 0;
+
+  while (remaining > 1e-6 && safetyIter < 1200) {
+    safetyIter++;
+    const rCur = Math.max(8000, Math.hypot(x, y, z));
+    const localPeriod =
+      2 * Math.PI * Math.sqrt((rCur * rCur * rCur) / Math.max(1e6, muVal));
+    const hMax = Math.max(0.02, Math.min(0.45, localPeriod / 75));
+    const h = Math.min(remaining, hMax);
+
+    const k1 = hillAcceleration(x, y, z, vx, vy, muVal, omegaSun);
+    const x2 = x + 0.5 * h * vx;
+    const y2 = y + 0.5 * h * vy;
+    const z2 = z + 0.5 * h * vz;
+    const vx2 = vx + 0.5 * h * k1.ax;
+    const vy2 = vy + 0.5 * h * k1.ay;
+    const vz2 = vz + 0.5 * h * k1.az;
+
+    const k2 = hillAcceleration(x2, y2, z2, vx2, vy2, muVal, omegaSun);
+    const x3 = x + 0.5 * h * vx2;
+    const y3 = y + 0.5 * h * vy2;
+    const z3 = z + 0.5 * h * vz2;
+    const vx3 = vx + 0.5 * h * k2.ax;
+    const vy3 = vy + 0.5 * h * k2.ay;
+    const vz3 = vz + 0.5 * h * k2.az;
+
+    const k3 = hillAcceleration(x3, y3, z3, vx3, vy3, muVal, omegaSun);
+    const x4 = x + h * vx3;
+    const y4 = y + h * vy3;
+    const z4 = z + h * vz3;
+    const vx4 = vx + h * k3.ax;
+    const vy4 = vy + h * k3.ay;
+    const vz4 = vz + h * k3.az;
+
+    const k4 = hillAcceleration(x4, y4, z4, vx4, vy4, muVal, omegaSun);
+
+    x += (h / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
+    y += (h / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
+    z += (h / 6) * (vz + 2 * vz2 + 2 * vz3 + vz4);
+    vx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
+    vy += (h / 6) * (k1.ay + 2 * k2.ay + 2 * k3.ay + k4.ay);
+    vz += (h / 6) * (k1.az + 2 * k2.az + 2 * k3.az + k4.az);
+
+    remaining -= h;
+
+    const distNow = Math.hypot(x, y, z);
+    if (distNow <= collisionLimitKm) {
+      state.rel = { x, y, z, vx, vy, vz };
+      return {
+        collided: true,
+        impactVelocityKmPerDay: Math.hypot(vx, vy, vz),
+        rupturedNow: false
+      };
+    }
+
+    const maxClampDistance = hillRadiusKm * 3.8;
+    if (distNow > maxClampDistance) {
+      const scale = maxClampDistance / distNow;
+      x *= scale;
+      y *= scale;
+      z *= scale;
+      vx *= 0.85;
+      vy *= 0.85;
+      vz *= 0.85;
+      break;
+    }
+  }
+
+  state.rel = { x, y, z, vx, vy, vz };
+  const distNow = Math.hypot(x, y, z);
+  if (distNow < state.minDistanceKm) {
+    state.minDistanceKm = distNow;
+  }
+  if (distNow > state.maxDistanceKm) {
+    state.maxDistanceKm = distNow;
+  }
+
+  const prevStatus = state.status;
+  if (distNow > hillRadiusKm * 1.02) {
+    state.status = OrbitStatus.Ruptured;
+  } else if (
+    distNow > hillRadiusKm * 0.56 ||
+    state.maxDistanceKm / Math.max(1, state.minDistanceKm) > 1.48
+  ) {
+    state.status = OrbitStatus.Perturbed;
+  } else {
+    state.status = OrbitStatus.Stable;
+  }
+
+  return {
+    collided: false,
+    impactVelocityKmPerDay: 0,
+    rupturedNow: state.status === OrbitStatus.Ruptured && prevStatus !== OrbitStatus.Ruptured
+  };
+}
+
+export function setCollisionCourseVelocity(state: SimulationState): void {
+  const r = Math.max(1, Math.hypot(state.rel.x, state.rel.y, state.rel.z));
+  const muVal = getBinaryMuKm3PerDay2(state);
+  const fallSpeed = Math.sqrt((2 * muVal) / r) * 0.65;
+  state.rel.vx = -(state.rel.x / r) * fallSpeed;
+  state.rel.vy = -(state.rel.y / r) * fallSpeed;
+  state.rel.vz = -(state.rel.z / r) * fallSpeed;
+}

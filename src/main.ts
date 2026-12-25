@@ -1,0 +1,421 @@
+import '@fontsource/inter/300.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/jetbrains-mono/700.css';
+import './styles/main.css';
+import {
+  BODY_PRESETS,
+  CAMERA_PRESETS,
+  CLIMATE_SCENARIOS,
+  TIME_SCALES
+} from './config/catalogs';
+import { PHYSICS_CONSTANTS, VISUAL_SCALES } from './config/constants';
+import {
+  CameraMode,
+  EditTarget,
+  OrbitStatus,
+  TelemetryTab,
+  ToastVariant
+} from './config/enums';
+import {
+  resetBinaryOrbit,
+  setCollisionCourseVelocity,
+  stepBinaryHillRK4
+} from './physics/binaryOrbit';
+import { stepClimateAndLife } from './physics/climateEngine';
+import { calculateCollisionMetrics } from './physics/collisionPhysics';
+import {
+  computeTelemetrySnapshot,
+  getBinaryMuKm3PerDay2,
+  getCollisionLimitKm
+} from './physics/orbitalMath';
+import {
+  applySolarEscapeImpulse,
+  resetSolarOrbit,
+  stepSolarOrbitRK4
+} from './physics/solarOrbit';
+import { createAsteroids, stepAsteroids } from './rendering/asteroids';
+import {
+  bindCameraInputs,
+  updateCameraTransform
+} from './rendering/cameraController';
+import {
+  clearCollisionDebris,
+  createCollisionEffectsState,
+  spawnCollisionDebris,
+  stepCollisionDebris
+} from './rendering/collisionEffects';
+import {
+  clearBinaryTrails,
+  clearHelioTrail,
+  createSolarScene,
+  stepSolarPlanets,
+  syncCompanionVisuals,
+  syncEarthClimateVisuals,
+  updateSceneTransforms
+} from './rendering/sceneSetup';
+import { renderSkyPreview } from './rendering/skyCanvas';
+import {
+  createInitialSimulationState,
+  resetSimulationState
+} from './state/simulationState';
+import {
+  bindControls,
+  syncCameraButtons,
+  syncClimateButtons,
+  syncCompanionDistanceUI,
+  syncModeControls,
+  syncPhysicsSliders,
+  syncPlayPauseButton,
+  syncSunDistanceUI
+} from './ui/controlsBinder';
+import { requireElement } from './ui/dom';
+import { renderTelemetry, syncSimulationStatusBadge } from './ui/telemetryView';
+import { showToast } from './ui/toast';
+
+function bootstrap(): void {
+  const container = requireElement('canvas-container');
+  const state = createInitialSimulationState(true);
+  const sceneCtx = createSolarScene(container, state.climate.iceCover);
+  const asteroids = createAsteroids(sceneCtx.scene);
+  const collisionEffects = createCollisionEffectsState();
+
+  let lastFrameTime = performance.now();
+  let uiFrameCounter = 0;
+
+  const refreshTelemetry = (): void => {
+    renderTelemetry(state, computeTelemetrySnapshot(state));
+  };
+
+  const handleCollision = (impactVelocityKmPerDay: number): void => {
+    if (state.status === OrbitStatus.Collided) {
+      return;
+    }
+    state.status = OrbitStatus.Collided;
+    state.collision = calculateCollisionMetrics(state, impactVelocityKmPerDay);
+    spawnCollisionDebris(sceneCtx, collisionEffects);
+    stepClimateAndLife(state, 0.1, false);
+    refreshTelemetry();
+    showToast(
+      'Colisión planetaria: ambos cuerpos han quedado destruidos.',
+      ToastVariant.Danger
+    );
+  };
+
+  const rebuildBinaryOrbit = (): void => {
+    clearCollisionDebris(sceneCtx, collisionEffects, state);
+    clearBinaryTrails(sceneCtx);
+    const result = resetBinaryOrbit(state);
+    if (result.collided) {
+      handleCollision(result.impactVelocityKmPerDay);
+    }
+  };
+
+  const rebuildSolarOrbit = (au: number): void => {
+    resetSolarOrbit(state, au);
+    clearHelioTrail(sceneCtx);
+  };
+
+  const selectCameraMode = (mode: CameraMode): void => {
+    state.cameraMode = mode;
+    state.cam.targetDistance = CAMERA_PRESETS[mode].computeTargetDistance(
+      state.initialDistanceDL,
+      VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS
+    );
+    syncCameraButtons(mode);
+  };
+
+  const handleJumpDecade = (): void => {
+    const jumpYears = 10;
+    const totalJumpDays = jumpYears * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
+    const steps = 120;
+    const stepDays = totalJumpDays / steps;
+
+    state.daysElapsed += totalJumpDays;
+
+    for (let i = 0; i < steps; i++) {
+      stepSolarOrbitRK4(state, stepDays);
+      stepClimateAndLife(state, stepDays, true);
+    }
+
+    stepSolarPlanets(sceneCtx, state.gravityMultiplier, totalJumpDays);
+
+    if (state.status !== OrbitStatus.Collided) {
+      const muVal = getBinaryMuKm3PerDay2(state);
+      const rRef = Math.max(
+        PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.25,
+        Math.hypot(state.rel.x, state.rel.y, state.rel.z)
+      );
+      const orbPeriod = 2 * Math.PI * Math.sqrt(Math.pow(rRef, 3) / Math.max(1e6, muVal));
+      const hillAdvanceDays =
+        state.status === OrbitStatus.Ruptured
+          ? 24
+          : Math.min(30, totalJumpDays % Math.max(5, orbPeriod));
+      const hillResult = stepBinaryHillRK4(state, hillAdvanceDays);
+      if (hillResult.collided) {
+        handleCollision(hillResult.impactVelocityKmPerDay);
+      } else if (hillResult.rupturedNow) {
+        showToast(
+          `${state.twinActive ? 'La Tierra Extra' : 'La Luna'} escapó de la Esfera de Hill.`,
+          ToastVariant.Danger
+        );
+      }
+    }
+
+    clearHelioTrail(sceneCtx);
+    syncEarthClimateVisuals(sceneCtx, state);
+    refreshTelemetry();
+    showToast(
+      `Salto +10 años · Temp: ${state.climate.tempC.toFixed(1)} °C · Vida: ${Math.round(state.climate.lifeProb)}%`,
+      ToastVariant.Info
+    );
+  };
+
+  const handleResetSimulation = (): void => {
+    resetSimulationState(state);
+    syncPlayPauseButton(state.paused);
+    syncClimateButtons(state.climate.event);
+    syncSunDistanceUI(state.sunInitialDistanceAU);
+    rebuildSolarOrbit(1.0);
+    syncModeControls(state);
+    syncCompanionVisuals(sceneCtx, state);
+    rebuildBinaryOrbit();
+    syncEarthClimateVisuals(sceneCtx, state);
+    refreshTelemetry();
+    showToast('Simulación reiniciada a condiciones iniciales.', ToastVariant.Info);
+  };
+
+  bindCameraInputs(sceneCtx.renderer.domElement, sceneCtx.camera, sceneCtx.renderer, state);
+
+  bindControls({
+    onSelectMode: (twinActive) => {
+      state.twinActive = twinActive;
+      if (!twinActive) {
+        state.initialDistanceDL = 1.0;
+      } else if (state.initialDistanceDL === 1.0) {
+        state.initialDistanceDL = 2.0;
+      }
+      syncModeControls(state);
+      syncCompanionVisuals(sceneCtx, state);
+      rebuildBinaryOrbit();
+      refreshTelemetry();
+      showToast(
+        twinActive
+          ? 'Modo Planeta Doble activado.'
+          : 'Modo Tierra + Luna activado (1× DL).',
+        ToastVariant.Info
+      );
+    },
+
+    onChangeCompanionDistance: (distanceDL) => {
+      state.initialDistanceDL = distanceDL;
+      syncCompanionDistanceUI(distanceDL);
+      rebuildBinaryOrbit();
+      refreshTelemetry();
+    },
+
+    onLaunchCollisionCourse: () => {
+      if (state.status === OrbitStatus.Collided) {
+        rebuildBinaryOrbit();
+      }
+      setCollisionCourseVelocity(state);
+      state.paused = false;
+      syncPlayPauseButton(false);
+      syncSimulationStatusBadge(state);
+      showToast(
+        `Rumbo de colisión activado: ${state.twinActive ? 'ambas Tierras' : 'Tierra y Luna'} en trayectoria de impacto.`,
+        ToastVariant.Danger
+      );
+    },
+
+    onSelectEditTarget: (target) => {
+      if (target === EditTarget.Twin && !state.twinActive) {
+        return;
+      }
+      state.editTarget = target;
+      syncPhysicsSliders(state);
+    },
+
+    onChangeBodyMass: (mass) => {
+      if (state.editTarget === EditTarget.Earth || !state.twinActive) {
+        state.earthMass = mass;
+      } else {
+        state.twinMass = mass;
+      }
+      requireElement('mass-val').textContent = `${mass.toFixed(2)} M⊕`;
+      refreshTelemetry();
+    },
+
+    onChangeBodyRadius: (radius) => {
+      if (state.editTarget === EditTarget.Earth || !state.twinActive) {
+        state.earthRadius = radius;
+      } else {
+        state.twinRadius = radius;
+      }
+      requireElement('radius-val').textContent = `${radius.toFixed(2)} R⊕`;
+      syncCompanionVisuals(sceneCtx, state);
+      const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
+      if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
+        handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
+      }
+      refreshTelemetry();
+    },
+
+    onChangeGravity: (gravityMultiplier) => {
+      state.gravityMultiplier = gravityMultiplier;
+      requireElement('gravity-val').textContent = `${gravityMultiplier.toFixed(2)}× G`;
+      refreshTelemetry();
+    },
+
+    onApplyBodyPreset: (presetId) => {
+      const preset = BODY_PRESETS[presetId];
+      if (state.editTarget === EditTarget.Earth || !state.twinActive) {
+        state.earthMass = preset.mass;
+        state.earthRadius = preset.radius;
+      } else {
+        state.twinMass = preset.mass;
+        state.twinRadius = preset.radius;
+      }
+      syncPhysicsSliders(state);
+      syncCompanionVisuals(sceneCtx, state);
+      refreshTelemetry();
+    },
+
+    onResetPhysics: () => {
+      state.earthMass = 1.0;
+      state.earthRadius = 1.0;
+      state.twinMass = 1.0;
+      state.twinRadius = 1.0;
+      state.gravityMultiplier = 1.0;
+      syncPhysicsSliders(state);
+      syncCompanionVisuals(sceneCtx, state);
+      rebuildSolarOrbit(state.sunInitialDistanceAU);
+      rebuildBinaryOrbit();
+      refreshTelemetry();
+      showToast('Parámetros físicos restaurados a 1.00×.', ToastVariant.Info);
+    },
+
+    onChangeSunDistance: (au) => {
+      state.sunInitialDistanceAU = au;
+      syncSunDistanceUI(au);
+      rebuildSolarOrbit(au);
+      refreshTelemetry();
+    },
+
+    onEjectSolarOrbit: () => {
+      applySolarEscapeImpulse(state);
+      selectCameraMode(CameraMode.Inner);
+      showToast(
+        'Impulso hiperbólico aplicado: la Tierra abandona la órbita solar.',
+        ToastVariant.Danger
+      );
+    },
+
+    onSelectClimateScenario: (scenario) => {
+      state.climate.event = scenario;
+      state.climate.eventAgeYears = 0;
+      syncClimateButtons(scenario);
+      showToast(
+        `Escenario climático: ${CLIMATE_SCENARIOS[scenario].label}. Usa +10a o acelera el tiempo para ver su evolución.`,
+        ToastVariant.Info
+      );
+    },
+
+    onSelectCameraMode: selectCameraMode,
+
+    onTogglePlayPause: () => {
+      state.paused = !state.paused;
+      syncPlayPauseButton(state.paused);
+      syncSimulationStatusBadge(state);
+    },
+
+    onChangeTimeScale: (scale) => {
+      state.timeScale = scale;
+    },
+
+    onChangeSpeed: (speed) => {
+      state.speedMultiplier = speed;
+    },
+
+    onJumpDecade: handleJumpDecade,
+    onResetSimulation: handleResetSimulation,
+
+    onSelectTelemetryTab: (tab) => {
+      if (tab === TelemetryTab.Sky) {
+        const canvas = requireElement<HTMLCanvasElement>('sky-canvas');
+        renderSkyPreview(canvas, state, computeTelemetrySnapshot(state));
+      }
+    }
+  });
+
+  const animate = (now: number): void => {
+    requestAnimationFrame(animate);
+    const dtSec = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    if (!state.paused) {
+      const scaleConfig = TIME_SCALES[state.timeScale];
+      const dtDays = scaleConfig.baseDaysPerSecond * state.speedMultiplier * dtSec;
+      state.daysElapsed += dtDays;
+
+      const solarResult = stepSolarOrbitRK4(state, dtDays);
+      if (solarResult.escapedNow) {
+        showToast(
+          'La Tierra salió de la órbita solar y se aleja al espacio interestelar.',
+          ToastVariant.Danger
+        );
+      }
+
+      stepClimateAndLife(state, dtDays, scaleConfig.isFastForward);
+      stepSolarPlanets(sceneCtx, state.gravityMultiplier, dtDays);
+
+      if (state.status !== OrbitStatus.Collided) {
+        const hillDt = scaleConfig.isFastForward ? Math.min(dtDays, 8.0) : dtDays;
+        const hillResult = stepBinaryHillRK4(state, hillDt);
+        if (hillResult.collided) {
+          handleCollision(hillResult.impactVelocityKmPerDay);
+        } else if (hillResult.rupturedNow) {
+          showToast(
+            `${state.twinActive ? 'La Tierra Extra' : 'La Luna'} escapó de la Esfera de Hill.`,
+            ToastVariant.Danger
+          );
+        }
+      }
+
+      state.asteroidsDeflected += stepAsteroids(asteroids, state, dtDays);
+      syncEarthClimateVisuals(sceneCtx, state);
+    }
+
+    stepCollisionDebris(collisionEffects, state, dtSec);
+    updateSceneTransforms(sceneCtx, state);
+    updateCameraTransform(sceneCtx, state);
+    sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
+
+    uiFrameCounter++;
+    if (uiFrameCounter % 5 === 0) {
+      refreshTelemetry();
+    }
+  };
+
+  rebuildSolarOrbit(1.0);
+  syncModeControls(state);
+  syncCompanionVisuals(sceneCtx, state);
+  rebuildBinaryOrbit();
+  selectCameraMode(CameraMode.Earth);
+  syncEarthClimateVisuals(sceneCtx, state);
+  refreshTelemetry();
+
+  lastFrameTime = performance.now();
+  requestAnimationFrame(animate);
+}
+
+try {
+  bootstrap();
+} catch (error) {
+  console.error('Error al iniciar la simulación:', error);
+  showToast('Ocurrió un error al inicializar la escena 3D.', ToastVariant.Danger);
+}

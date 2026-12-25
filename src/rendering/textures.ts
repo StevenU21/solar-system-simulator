@@ -1,0 +1,216 @@
+import * as THREE from 'three';
+import { createSeededRandom } from '../utils/random';
+
+export interface DynamicEarthSurface {
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+}
+
+interface ContinentPatch {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  rot: number;
+}
+
+const EARTH_CONTINENT_PATCHES: readonly ContinentPatch[] = (() => {
+  const rand = createSeededRandom(42);
+  const patches: ContinentPatch[] = [];
+  for (let i = 0; i < 42; i++) {
+    patches.push({
+      x: rand(),
+      y: 0.14 + rand() * 0.72,
+      rx: 0.04 + rand() * 0.11,
+      ry: 0.03 + rand() * 0.09,
+      rot: rand() * Math.PI
+    });
+  }
+  return patches;
+})();
+
+export function createDynamicEarthSurface(): DynamicEarthSurface {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    throw new Error('Could not acquire 2D canvas context for Earth texture');
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { canvas, context, texture };
+}
+
+export function renderDynamicEarthTexture(
+  surface: DynamicEarthSurface,
+  iceCover: number,
+  heatFactor: number,
+  dustFactor: number
+): void {
+  const { canvas, context: ctx, texture } = surface;
+  const w = canvas.width;
+  const h = canvas.height;
+
+  const oceanR = Math.round(11 + heatFactor * 145);
+  const oceanG = Math.round(58 + heatFactor * 38);
+  const oceanB = Math.round(135 - heatFactor * 95);
+  ctx.fillStyle = `rgb(${oceanR},${oceanG},${oceanB})`;
+  ctx.fillRect(0, 0, w, h);
+
+  const landR = Math.round(38 + heatFactor * 140 + dustFactor * 55);
+  const landG = Math.round(125 - heatFactor * 32 - dustFactor * 40);
+  const landB = Math.round(62 - heatFactor * 28 + dustFactor * 18);
+  ctx.fillStyle = `rgb(${landR},${landG},${landB})`;
+
+  for (const patch of EARTH_CONTINENT_PATCHES) {
+    ctx.save();
+    ctx.translate(patch.x * w, patch.y * h);
+    ctx.rotate(patch.rot);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, patch.rx * w, patch.ry * h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (iceCover > 0.01) {
+    const capH = Math.min(h * 0.52, iceCover * h * 0.54);
+    const topGrad = ctx.createLinearGradient(0, 0, 0, capH);
+    topGrad.addColorStop(0, 'rgba(241, 249, 255, 0.98)');
+    topGrad.addColorStop(0.75, 'rgba(224, 242, 254, 0.92)');
+    topGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, w, capH);
+
+    const botGrad = ctx.createLinearGradient(0, h, 0, h - capH);
+    botGrad.addColorStop(0, 'rgba(241, 249, 255, 0.98)');
+    botGrad.addColorStop(0.75, 'rgba(224, 242, 254, 0.92)');
+    botGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+    ctx.fillStyle = botGrad;
+    ctx.fillRect(0, h - capH, w, capH);
+
+    if (iceCover > 0.9) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${Math.min(0.92, (iceCover - 0.85) * 6)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  const randC = createSeededRandom(101);
+  const cloudColor =
+    dustFactor > 0.2
+      ? `rgba(148, 138, 128, ${(0.28 + dustFactor * 0.45).toFixed(2)})`
+      : `rgba(255, 255, 255, ${(0.22 + (1 - heatFactor) * 0.14).toFixed(2)})`;
+  ctx.fillStyle = cloudColor;
+  for (let i = 0; i < 36; i++) {
+    const cx = randC() * w;
+    const cy = randC() * h;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 18 + randC() * 42, 3 + randC() * 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  texture.needsUpdate = true;
+}
+
+export function createPlanetTexture(kind: 'twin' | 'moon' | 'sun'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error(`Could not acquire 2D canvas context for ${kind} texture`);
+  }
+
+  const seed = kind === 'twin' ? 909 : kind === 'moon' ? 303 : 555;
+  const rand = createSeededRandom(seed);
+
+  if (kind === 'twin') {
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#15803d';
+    for (let i = 0; i < 38; i++) {
+      ctx.save();
+      ctx.translate(rand() * 512, 30 + rand() * 196);
+      ctx.rotate(rand() * Math.PI);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18 + rand() * 52, 10 + rand() * 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
+    ctx.fillRect(0, 0, 512, 16);
+    ctx.fillRect(0, 240, 512, 16);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
+    for (let i = 0; i < 30; i++) {
+      ctx.beginPath();
+      ctx.ellipse(rand() * 512, rand() * 256, 20 + rand() * 44, 4 + rand() * 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'moon') {
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = 'rgba(71, 85, 105, 0.55)';
+    for (let i = 0; i < 16; i++) {
+      ctx.beginPath();
+      ctx.arc(rand() * 512, rand() * 256, 15 + rand() * 35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 95; i++) {
+      const x = rand() * 512;
+      const y = rand() * 256;
+      const r = 2 + rand() * 10;
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.45)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  } else {
+    const grad = ctx.createRadialGradient(256, 128, 10, 256, 128, 256);
+    grad.addColorStop(0, '#fef9c3');
+    grad.addColorStop(0.5, '#facc15');
+    grad.addColorStop(1, '#ea580c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(194,65,12,0.25)';
+      ctx.beginPath();
+      ctx.arc(rand() * 512, rand() * 256, 4 + rand() * 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function createGlowSpriteTexture(
+  innerColor: string,
+  outerColor: string
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not acquire 2D canvas context for glow texture');
+  }
+
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(0.4, outerColor);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}

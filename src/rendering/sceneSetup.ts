@@ -5,9 +5,7 @@ import { CameraMode, OrbitStatus } from '../config/enums';
 import { computeClimateVisualFactors } from '../physics/climateEngine';
 import {
   computeTidalMultiplier,
-  getCompanionMassEarthUnits,
-  getHillRadiusKm,
-  getPrimaryMassEarthUnits
+  getHillRadiusKm
 } from '../physics/orbitalMath';
 import { SimulationState, SolarPlanetConfig } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
@@ -43,18 +41,14 @@ export interface SceneContext {
   earthMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   earthAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   earthTideBulge: THREE.Mesh;
-  companionMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
-  companionAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  companionTideBulge: THREE.Mesh;
+  moonMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   barycenterMarker: THREE.Mesh;
   hillRingMesh: THREE.Line;
   earthTrail: TrailBuffer;
-  companionTrail: TrailBuffer;
+  moonTrail: TrailBuffer;
   earthHelioTrail: TrailBuffer;
   planets: SolarPlanetEntity[];
   earthSurface: DynamicEarthSurface;
-  twinTexture: THREE.CanvasTexture;
-  moonTexture: THREE.CanvasTexture;
 }
 
 function buildStarLayer(
@@ -278,7 +272,6 @@ export function createSolarScene(
   const earthSurface = createDynamicEarthSurface();
   renderDynamicEarthTexture(earthSurface, initialIceCover, 0, 0);
 
-  const twinTexture = createPlanetTexture('twin');
   const moonTexture = createPlanetTexture('moon');
 
   const earthMesh = new THREE.Mesh(
@@ -310,33 +303,17 @@ export function createSolarScene(
   );
   earthSystemGroup.add(earthTideBulge);
 
-  const companionMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS, 36, 36),
+  const moonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(VISUAL_SCALES.MOON_VISUAL_RADIUS, 32, 32),
     new THREE.MeshStandardMaterial({
-      map: twinTexture,
-      emissive: 0x0b1729,
-      emissiveIntensity: 0.34,
-      roughness: 0.72,
-      metalness: 0.06
+      map: moonTexture,
+      emissive: 0x111827,
+      emissiveIntensity: 0.24,
+      roughness: 0.78,
+      metalness: 0.04
     })
   );
-  earthSystemGroup.add(companionMesh);
-
-  const companionAtmoMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS * 1.055, 32, 32),
-    createAtmosphereMaterial(0x7dd3fc, 0.68, 2.7)
-  );
-  earthSystemGroup.add(companionAtmoMesh);
-
-  const companionTideBulge = new THREE.Mesh(
-    new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS * 1.03, 24, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.2
-    })
-  );
-  earthSystemGroup.add(companionTideBulge);
+  earthSystemGroup.add(moonMesh);
 
   const barycenterMarker = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.32, 0),
@@ -358,8 +335,8 @@ export function createSolarScene(
   const earthTrail = createTrail(0x34d399, 0.55);
   earthSystemGroup.add(earthTrail.line);
 
-  const companionTrail = createTrail(0x38bdf8, 0.72);
-  earthSystemGroup.add(companionTrail.line);
+  const moonTrail = createTrail(0x38bdf8, 0.72);
+  earthSystemGroup.add(moonTrail.line);
 
   return {
     scene,
@@ -371,18 +348,14 @@ export function createSolarScene(
     earthMesh,
     earthAtmoMesh,
     earthTideBulge,
-    companionMesh,
-    companionAtmoMesh,
-    companionTideBulge,
+    moonMesh,
     barycenterMarker,
     hillRingMesh,
     earthTrail,
-    companionTrail,
+    moonTrail,
     earthHelioTrail,
     planets,
-    earthSurface,
-    twinTexture,
-    moonTexture
+    earthSurface
   };
 }
 
@@ -393,34 +366,14 @@ export function clearHelioTrail(ctx: SceneContext): void {
 
 export function clearBinaryTrails(ctx: SceneContext): void {
   ctx.earthTrail.points = [];
-  ctx.companionTrail.points = [];
+  ctx.moonTrail.points = [];
   ctx.earthTrail.line.geometry.setFromPoints([]);
-  ctx.companionTrail.line.geometry.setFromPoints([]);
+  ctx.moonTrail.line.geometry.setFromPoints([]);
 }
 
-export function syncCompanionVisuals(ctx: SceneContext, state: SimulationState): void {
+export function syncEarthScale(ctx: SceneContext, state: SimulationState): void {
   ctx.earthMesh.scale.setScalar(state.earthRadius);
   ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
-
-  if (state.twinActive) {
-    ctx.companionMesh.material.map = ctx.twinTexture;
-    ctx.companionMesh.material.emissive.setHex(0x0b1729);
-    ctx.companionMesh.material.emissiveIntensity = 0.34;
-    ctx.companionMesh.material.needsUpdate = true;
-    ctx.companionMesh.scale.setScalar(state.twinRadius);
-    ctx.companionAtmoMesh.scale.setScalar(state.twinRadius);
-    ctx.companionAtmoMesh.visible = state.status !== OrbitStatus.Collided;
-    ctx.companionTideBulge.visible = state.status !== OrbitStatus.Collided;
-  } else {
-    ctx.companionMesh.material.map = ctx.moonTexture;
-    ctx.companionMesh.material.emissive.setHex(0x111827);
-    ctx.companionMesh.material.emissiveIntensity = 0.24;
-    ctx.companionMesh.material.needsUpdate = true;
-    const moonScale = VISUAL_SCALES.MOON_VISUAL_RADIUS / VISUAL_SCALES.EARTH_VISUAL_RADIUS;
-    ctx.companionMesh.scale.setScalar(moonScale);
-    ctx.companionAtmoMesh.visible = false;
-    ctx.companionTideBulge.visible = false;
-  }
 }
 
 export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationState): void {
@@ -490,8 +443,8 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   const uTz = -Math.cos(th);
 
   const kmToVis = VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
-  const m1 = getPrimaryMassEarthUnits(state);
-  const m2 = getCompanionMassEarthUnits(state);
+  const m1 = state.earthMass;
+  const m2 = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const mTot = m1 + m2;
 
   const relVisX = (state.rel.x * uRx + state.rel.y * uTx) * kmToVis;
@@ -499,7 +452,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   const relVisZ = (state.rel.x * uRz + state.rel.y * uTz) * kmToVis;
 
   const earthFactor = -m2 / mTot;
-  const companionFactor = m1 / mTot;
+  const moonFactor = m1 / mTot;
 
   if (state.status !== OrbitStatus.Collided) {
     ctx.earthMesh.position.set(
@@ -510,13 +463,11 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     ctx.earthAtmoMesh.position.copy(ctx.earthMesh.position);
     ctx.earthTideBulge.position.copy(ctx.earthMesh.position);
 
-    ctx.companionMesh.position.set(
-      relVisX * companionFactor,
-      relVisY * companionFactor,
-      relVisZ * companionFactor
+    ctx.moonMesh.position.set(
+      relVisX * moonFactor,
+      relVisY * moonFactor,
+      relVisZ * moonFactor
     );
-    ctx.companionAtmoMesh.position.copy(ctx.companionMesh.position);
-    ctx.companionTideBulge.position.copy(ctx.companionMesh.position);
 
     const currDistDL = Math.max(
       0.25,
@@ -529,30 +480,13 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       state.earthRadius,
       state.earthRadius * bulgeStretch
     );
-    ctx.earthTideBulge.lookAt(ctx.companionMesh.getWorldPosition(new THREE.Vector3()));
-
-    if (state.twinActive) {
-      const twinTide =
-        state.status === OrbitStatus.Ruptured
-          ? 0
-          : (state.gravityMultiplier *
-              (m1 * PHYSICS_CONSTANTS.EARTH_TO_MOON_MASS_RATIO) *
-              state.twinRadius) /
-            Math.pow(currDistDL, 3);
-      const twinStretch = 1.0 + Math.min(0.45, Math.log10(1 + twinTide) * 0.14);
-      ctx.companionTideBulge.scale.set(
-        state.twinRadius,
-        state.twinRadius,
-        state.twinRadius * twinStretch
-      );
-      ctx.companionTideBulge.lookAt(ctx.earthMesh.getWorldPosition(new THREE.Vector3()));
-    }
+    ctx.earthTideBulge.lookAt(ctx.moonMesh.getWorldPosition(new THREE.Vector3()));
 
     ctx.earthMesh.rotation.y += 0.012;
-    ctx.companionMesh.rotation.y += 0.01;
+    ctx.moonMesh.rotation.y += 0.01;
 
     appendTrailPoint(ctx.earthTrail, ctx.earthMesh.position, 0.25, 180);
-    appendTrailPoint(ctx.companionTrail, ctx.companionMesh.position, 0.25, 220);
+    appendTrailPoint(ctx.moonTrail, ctx.moonMesh.position, 0.25, 220);
   }
 
   const rHillVis = getHillRadiusKm(state) * kmToVis;

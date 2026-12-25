@@ -8,18 +8,18 @@ export interface LabelsOverlay {
   container: HTMLElement;
   sun: HTMLDivElement;
   earth: HTMLDivElement;
-  companion: HTMLDivElement;
-  companionText: HTMLSpanElement;
+  moon: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
 const projectedVec = new THREE.Vector3();
+const worldPosScratch = new THREE.Vector3();
 
 function createLabelElement(
   text: string,
   dotClass: string,
   textClass: string
-): { root: HTMLDivElement; textSpan: HTMLSpanElement } {
+): HTMLDivElement {
   const root = document.createElement('div');
   root.className = 'absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap';
   root.style.willChange = 'transform';
@@ -34,7 +34,7 @@ function createLabelElement(
 
   root.appendChild(dot);
   root.appendChild(textSpan);
-  return { root, textSpan };
+  return root;
 }
 
 export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
@@ -45,21 +45,21 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
     'w-1.5 h-1.5 rounded-full bg-amber-300/90',
     'text-[10px] font-mono-tech text-amber-200/80 tracking-wider uppercase'
   );
-  container.appendChild(sun.root);
+  container.appendChild(sun);
 
   const earth = createLabelElement(
     'Tierra',
     'w-2 h-2 rounded-full border border-[#67b7ff] bg-[#67b7ff]/15',
     'text-[10px] font-mono-tech font-medium text-[#e6edf3] tracking-wider uppercase'
   );
-  container.appendChild(earth.root);
+  container.appendChild(earth);
 
-  const companion = createLabelElement(
-    'Tierra Extra',
+  const moon = createLabelElement(
+    'Luna',
     'w-1.5 h-1.5 rounded-full border border-zinc-400/80',
     'text-[10px] font-mono-tech text-zinc-300 tracking-wider uppercase'
   );
-  container.appendChild(companion.root);
+  container.appendChild(moon);
 
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
@@ -68,18 +68,11 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
       'w-1 h-1 rounded-full bg-zinc-400/70',
       'text-[10px] font-mono-tech text-zinc-400 tracking-wider uppercase'
     );
-    container.appendChild(label.root);
-    planets.set(config.name, label.root);
+    container.appendChild(label);
+    planets.set(config.name, label);
   }
 
-  return {
-    container,
-    sun: sun.root,
-    earth: earth.root,
-    companion: companion.root,
-    companionText: companion.textSpan,
-    planets
-  };
+  return { container, sun, earth, moon, planets };
 }
 
 function positionLabel(
@@ -109,8 +102,6 @@ function positionLabel(
   element.style.display = 'flex';
   element.style.transform = `translate3d(${screenX.toFixed(1)}px, ${screenY.toFixed(1)}px, 0) translate(-50%, -135%)`;
 }
-
-const worldPosScratch = new THREE.Vector3();
 
 export function updateLabelsOverlay(
   overlay: LabelsOverlay,
@@ -143,12 +134,10 @@ export function updateLabelsOverlay(
   }
 
   if (state.cameraMode === CameraMode.Earth && state.status !== OrbitStatus.Collided) {
-    overlay.companionText.textContent = state.twinActive ? 'Tierra Extra' : 'Luna';
-    ctx.companionMesh.getWorldPosition(worldPosScratch);
-    const compOffset = state.twinActive ? state.twinRadius * 2.2 : 1.5;
-    positionLabel(overlay.companion, worldPosScratch, ctx.camera, width, height, compOffset);
+    ctx.moonMesh.getWorldPosition(worldPosScratch);
+    positionLabel(overlay.moon, worldPosScratch, ctx.camera, width, height, 1.5);
   } else {
-    overlay.companion.style.display = 'none';
+    overlay.moon.style.display = 'none';
   }
 
   for (const planet of ctx.planets) {

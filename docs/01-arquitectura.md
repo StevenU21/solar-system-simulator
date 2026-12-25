@@ -1,6 +1,6 @@
 # 01. Arquitectura del Proyecto
 
-Este proyecto nació como un archivo HTML monolítico de ~2,940 líneas ([simulador_3d_sistema_solar_y_tierra_gemela_1.html](file:///c:/laragon/www/the%20earth/simulador_3d_sistema_solar_y_tierra_gemela_1.html)), conservado como respaldo. Fue refactorizado a **Vite + TypeScript + Three.js** manteniendo un diseño plano, legible para humanos y libre de sobre-ingeniería (sin frameworks de UI, sin EventBus, sin contenedores DI).
+Este proyecto nació como un archivo HTML monolítico de ~2,940 líneas y fue refactorizado a **Vite + TypeScript + Three.js**, enfocado exclusivamente en el sistema **Tierra + Luna**, con un diseño plano, legible para humanos y libre de sobre-ingeniería (sin frameworks de UI, sin EventBus, sin contenedores DI).
 
 ## Cómo ejecutar el proyecto
 
@@ -77,11 +77,11 @@ the earth/
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |
 | Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill, límite de colisión, mareas, fase iluminada y `TelemetrySnapshot`. |
 | Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo y escape solar hiperbólico. |
-| Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna/Tierra Extra) y rumbo de colisión. |
+| Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna) y rumbo de colisión. |
 | Física (pura) | `src/physics/collisionPhysics.ts` | Energía cinética reducida, velocidad mínima de escape mutuo y equivalencia en impactos Chicxulub. |
 | Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, calentamiento por mareas, atmósfera, estabilidad axial y probabilidad de vida. |
-| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (Tierra dinámica, Tierra Extra, Luna, Sol, corona solar y estrellas radiales) en espacio de color `SRGBColorSpace`. |
-| Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra y la Tierra Extra. |
+| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (Tierra dinámica, Luna, Sol, corona solar y estrellas radiales) en espacio de color `SRGBColorSpace`. |
+| Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Escena Three.js, luces PBR modernas, estrellas en dos capas, corona solar tricapa, estelas orbitales y sincronización visual. |
 | Renderizado | `src/rendering/asteroids.ts` | Generación e integración simplificada de 36 asteroides cercanos afectados por el sistema Tierra. |
 | Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva de plasma, anillo ígneo, 54 fragmentos 3D y 900 partículas incandescentes. |

@@ -114,7 +114,7 @@ export function renderDynamicEarthTexture(
   texture.needsUpdate = true;
 }
 
-export function createPlanetTexture(kind: 'twin' | 'moon' | 'sun'): THREE.CanvasTexture {
+export function createPlanetTexture(kind: 'moon' | 'sun'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
@@ -123,32 +123,9 @@ export function createPlanetTexture(kind: 'twin' | 'moon' | 'sun'): THREE.Canvas
     throw new Error(`Could not acquire 2D canvas context for ${kind} texture`);
   }
 
-  const seed = kind === 'twin' ? 909 : kind === 'moon' ? 303 : 555;
-  const rand = createSeededRandom(seed);
+  const rand = createSeededRandom(kind === 'moon' ? 303 : 555);
 
-  if (kind === 'twin') {
-    ctx.fillStyle = '#0c4a6e';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = '#15803d';
-    for (let i = 0; i < 38; i++) {
-      ctx.save();
-      ctx.translate(rand() * 512, 30 + rand() * 196);
-      ctx.rotate(rand() * Math.PI);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 18 + rand() * 52, 10 + rand() * 24, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
-    ctx.fillRect(0, 0, 512, 16);
-    ctx.fillRect(0, 240, 512, 16);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
-    for (let i = 0; i < 30; i++) {
-      ctx.beginPath();
-      ctx.ellipse(rand() * 512, rand() * 256, 20 + rand() * 44, 4 + rand() * 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (kind === 'moon') {
+  if (kind === 'moon') {
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(0, 0, 512, 256);
     ctx.fillStyle = 'rgba(71, 85, 105, 0.55)';

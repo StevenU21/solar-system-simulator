@@ -10,7 +10,6 @@ Toda la simulación numérica vive en `src/physics/` sin dependencias de Three.j
 | `ASTRONOMICAL_UNIT_KM` | `149597870` km | Unidad de distancia heliocéntrica (`1 UA`). |
 | `EARTH_RADIUS_KM` | `6371` km | Radio terrestre (`1 R⊕`). |
 | `MOON_RADIUS_KM` | `1737.4` km | Radio lunar. |
-| `EARTH_TO_MOON_MASS_RATIO` | `81.30059` | Relación masa Tierra / Luna usada en fuerzas de marea. |
 | `MOON_MASS_IN_EARTH_MASSES` | `1 / 81.30059` | Masa de la Luna en unidades de `M⊕`. |
 | `EARTH_MASS_KG` | `5.9722e24` kg | Masa terrestre para energía de impacto en julios. |
 | `SUN_MASS_IN_EARTH_MASSES` | `332946.0` | Relación masa Sol / Tierra para la Esfera de Hill y asteroides. |
@@ -35,7 +34,7 @@ $$\vec{a}(\vec{r}) = -\frac{\mu_\odot}{r^3} \vec{r}, \qquad \mu_\odot = G_{\text
 
 ## 2. Sistema binario en el marco rotante de Hill (`src/physics/binaryOrbit.ts`)
 
-La órbita del acompañante (Tierra Extra o Luna) alrededor de Nuestra Tierra se modela mediante la **aproximación de Hill de 3 cuerpos** en kilómetros y días. El eje `+X` apunta radialmente hacia afuera del Sol (Luna/Tierra Llena) y `-X` hacia el Sol (Nueva/Eclipse).
+La órbita de la Luna alrededor de la Tierra se modela mediante la **aproximación de Hill de 3 cuerpos** en kilómetros y días. El eje `+X` apunta radialmente hacia afuera del Sol (Luna Llena) y `-X` hacia el Sol (Luna Nueva/Eclipse).
 
 Las aceleraciones incluyen gravedad mutua, fuerza de Coriolis y marea solar:
 
@@ -73,7 +72,7 @@ Al impactar:
 ## 4. Fuerzas de marea y métricas derivadas (`src/physics/orbitalMath.ts`)
 
 - **Fuerza de marea relativa a la Luna actual:**
-  $$T_{\text{rel}} = G_{\text{mult}} \cdot (M_2 \cdot 81.30059) \cdot R_1 \cdot \left(\frac{1}{d_{\text{DL}}}\right)^3$$
+  $$T_{\text{rel}} = G_{\text{mult}} \cdot R_1 \cdot \left(\frac{1}{d_{\text{DL}}}\right)^3$$
   En estado `Ruptured` o `Collided`, vale `0`.
 - **Gravedad superficial relativa:** `g_rel = G_mult × M / R²`.
 - **Densidad media:** `ρ = 5.51 × M / R³` en `g/cm³`.

@@ -52,9 +52,7 @@ export function clearCollisionDebris(
   ctx.earthMesh.visible = true;
   ctx.earthAtmoMesh.visible = true;
   ctx.earthTideBulge.visible = true;
-  ctx.companionMesh.visible = true;
-  ctx.companionAtmoMesh.visible = state.twinActive;
-  ctx.companionTideBulge.visible = state.twinActive;
+  ctx.moonMesh.visible = true;
 }
 
 export function spawnCollisionDebris(
@@ -64,12 +62,10 @@ export function spawnCollisionDebris(
   ctx.earthMesh.visible = false;
   ctx.earthAtmoMesh.visible = false;
   ctx.earthTideBulge.visible = false;
-  ctx.companionMesh.visible = false;
-  ctx.companionAtmoMesh.visible = false;
-  ctx.companionTideBulge.visible = false;
+  ctx.moonMesh.visible = false;
 
   const debrisGroup = new THREE.Group();
-  const impactPos = ctx.earthMesh.position.clone().lerp(ctx.companionMesh.position, 0.5);
+  const impactPos = ctx.earthMesh.position.clone().lerp(ctx.moonMesh.position, 0.5);
   debrisGroup.position.copy(impactPos);
   ctx.earthSystemGroup.add(debrisGroup);
 

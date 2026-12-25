@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
-import {
-  getCompanionMassEarthUnits,
-  getPrimaryMassEarthUnits
-} from '../physics/orbitalMath';
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 
@@ -64,7 +60,7 @@ export function stepAsteroids(
 
   const step = Math.min(dtDays, 4.0);
   const muSun = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
-  const totalSystemMass = getPrimaryMassEarthUnits(state) + getCompanionMassEarthUnits(state);
+  const totalSystemMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const ex = state.solar.xAU;
   const ez = state.solar.zAU;
   let deflections = 0;

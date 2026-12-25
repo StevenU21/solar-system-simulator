@@ -1,7 +1,6 @@
 import {
   CameraMode,
   ClimateScenario,
-  EditTarget,
   OrbitStatus,
   TimeScale
 } from '../config/enums';
@@ -74,13 +73,9 @@ export interface CameraState {
 }
 
 export interface SimulationState {
-  twinActive: boolean;
-  editTarget: EditTarget;
   initialDistanceDL: number;
   earthMass: number;
   earthRadius: number;
-  twinMass: number;
-  twinRadius: number;
   gravityMultiplier: number;
   sunInitialDistanceAU: number;
   solar: SolarOrbitState;
@@ -134,7 +129,7 @@ export interface TimeScaleConfig {
   readonly isFastForward: boolean;
 }
 
-export interface CompanionPhaseInfo {
+export interface MoonPhaseInfo {
   illum: number;
   illumPct: number;
   isWaxing: boolean;
@@ -145,7 +140,7 @@ export interface CompanionPhaseInfo {
 export interface TelemetrySnapshot {
   yearsElapsed: number;
   primaryMass: number;
-  companionMass: number;
+  moonMass: number;
   totalMass: number;
   currentDistanceKm: number;
   currentDistanceDL: number;
@@ -156,8 +151,8 @@ export interface TelemetrySnapshot {
   barycenterOffsetKm: number;
   earthSurfaceGravityRel: number;
   earthDensityGcm3: number;
-  companionSurfaceGravityRel: number;
-  companionDensityGcm3: number;
+  moonSurfaceGravityRel: number;
+  moonDensityGcm3: number;
   jupiterMassPct: number;
   sunMassPct: number;
   planetaryPullFactor: number;
@@ -166,7 +161,7 @@ export interface TelemetrySnapshot {
   angularSizeDegrees: number;
   fullBrightnessMultiplier: number;
   liveBrightnessMultiplier: number;
-  phase: CompanionPhaseInfo;
+  phase: MoonPhaseInfo;
 }
 
 export interface SolarStepResult {

@@ -63,7 +63,7 @@ $$\text{Vida} = S_{\text{temp}} \cdot S_{\text{grav/atm}} \cdot S_{\text{mareas}
 | Temperatura / Agua (`S_temp`) | `4 °C` a `26 °C` | Cae hacia `0%` por congelación profunda (`< -85 °C`) o esterilización (`>= 105 °C`). Se multiplica por `0.15` si no queda agua líquida y `T > 75 °C`. |
 | Gravedad / Atmósfera (`S_grav/atm`) | `0.55 <= g_rel <= 1.75` y `0.45 <= atm <= 1.85` | Penaliza tanto atmósferas tenues/baja gravedad como presiones aplastantes. |
 | Mareas (`S_mareas`) | `<= 3× Luna` | Decae suavemente con mareas gigantes (`>= 0.12`). |
-| Estabilidad axial (`S_axial`) | Satélite ligado (`0.94 - 0.96`) | `0.48 + 0.52 × axialStability`; perder la Luna o Tierra Extra reduce la estabilidad hacia `0.22`. |
+| Estabilidad axial (`S_axial`) | Luna ligada (`0.96`) | `0.48 + 0.52 × axialStability`; perder la Luna reduce la estabilidad hacia `0.22`. |
 
 Excepción extremófila: si la Tierra escapa del Sol (`T < -80 °C`) pero conserva masa `>= 0.4 M⊕`, se mantiene un piso de `3.5%` representando vida microbiana en fuentes geotérmicas subsuperficiales.
 

@@ -2,13 +2,12 @@ import { PHYSICS_CONSTANTS } from '../config/constants';
 import {
   CameraMode,
   ClimateScenario,
-  EditTarget,
   OrbitStatus,
   TimeScale
 } from '../config/enums';
 import { ClimateState, SimulationState } from '../types/simulation';
 
-export function createInitialClimateState(twinActive: boolean): ClimateState {
+export function createInitialClimateState(): ClimateState {
   return {
     event: ClimateScenario.Normal,
     eventAgeYears: 0,
@@ -18,7 +17,7 @@ export function createInitialClimateState(twinActive: boolean): ClimateState {
     iceCover: 0.12,
     liquidWater: 0.88,
     atmosphere: 1.0,
-    axialStability: twinActive ? 0.94 : 0.96,
+    axialStability: 0.96,
     lifeProb: 96,
     factors: { temp: 100, grav: 100, tides: 100, axial: 96 },
     lastTextureIce: -1,
@@ -27,15 +26,11 @@ export function createInitialClimateState(twinActive: boolean): ClimateState {
   };
 }
 
-export function createInitialSimulationState(twinActive = true): SimulationState {
+export function createInitialSimulationState(): SimulationState {
   return {
-    twinActive,
-    editTarget: EditTarget.Earth,
-    initialDistanceDL: twinActive ? 2.0 : 1.0,
+    initialDistanceDL: 1.0,
     earthMass: 1.0,
     earthRadius: 1.0,
-    twinMass: 1.0,
-    twinRadius: 1.0,
     gravityMultiplier: 1.0,
     sunInitialDistanceAU: 1.0,
     solar: {
@@ -63,7 +58,7 @@ export function createInitialSimulationState(twinActive = true): SimulationState
     speedMultiplier: 1.0,
     daysElapsed: 0,
     asteroidsDeflected: 0,
-    climate: createInitialClimateState(twinActive),
+    climate: createInitialClimateState(),
     cameraMode: CameraMode.Earth,
     cam: {
       yaw: 0.65,
@@ -80,11 +75,10 @@ export function createInitialSimulationState(twinActive = true): SimulationState
 }
 
 export function resetSimulationState(state: SimulationState): void {
-  const preservedTwinActive = state.twinActive;
   const preservedCameraMode = state.cameraMode;
   const preservedCam = state.cam;
   const preservedShowLabels = state.showLabels;
-  const fresh = createInitialSimulationState(preservedTwinActive);
+  const fresh = createInitialSimulationState();
   Object.assign(state, fresh);
   state.cameraMode = preservedCameraMode;
   state.cam = preservedCam;

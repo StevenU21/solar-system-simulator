@@ -6,10 +6,6 @@ import {
   ClimateVisualFactors,
   SimulationState
 } from '../types/simulation';
-import {
-  getCompanionMassEarthUnits,
-  getPrimaryMassEarthUnits
-} from './orbitalMath';
 
 function computeScenarioDecay(climate: ClimateState): number {
   const scenario = CLIMATE_SCENARIOS[climate.event];
@@ -79,8 +75,7 @@ export function stepClimateAndLife(
   const scenario = CLIMATE_SCENARIOS[c.event];
   const scenarioDecay = computeScenarioDecay(c);
 
-  const m1 = getPrimaryMassEarthUnits(state);
-  const m2 = getCompanionMassEarthUnits(state);
+  const m1 = state.earthMass;
   const r1 = state.earthRadius;
   const earthGravityRel = state.gravityMultiplier * (m1 / (r1 * r1));
   const rAU = Math.max(0.22, state.solar.rAU);
@@ -91,10 +86,7 @@ export function stepClimateAndLife(
   const tideMult =
     state.status === OrbitStatus.Ruptured
       ? 0.02
-      : (state.gravityMultiplier *
-          (m2 * PHYSICS_CONSTANTS.EARTH_TO_MOON_MASS_RATIO) *
-          r1) /
-        Math.pow(Math.max(0.22, currDistDL), 3);
+      : (state.gravityMultiplier * r1) / Math.pow(Math.max(0.22, currDistDL), 3);
 
   let targetAtmo = 1.0;
   if (earthGravityRel < 0.45) {
@@ -108,7 +100,7 @@ export function stepClimateAndLife(
   targetAtmo = Math.min(2.2, targetAtmo * scenario.atmosphereMultiplier);
   c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 16.0));
 
-  let targetAxial = state.twinActive ? 0.94 : 0.96;
+  let targetAxial = 0.96;
   if (state.status === OrbitStatus.Ruptured) {
     targetAxial = 0.22;
   } else if (state.status === OrbitStatus.Perturbed) {

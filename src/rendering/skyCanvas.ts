@@ -130,11 +130,7 @@ export function renderSkyPreview(
 
   const currentDistKm = Math.max(12000, telemetry.currentDistanceKm);
   const currentDistDL = currentDistKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
-  const bodyRadiusKm = state.twinActive
-    ? state.twinRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM
-    : PHYSICS_CONSTANTS.MOON_RADIUS_KM;
-  const relativeSize =
-    bodyRadiusKm / PHYSICS_CONSTANTS.MOON_RADIUS_KM / Math.max(0.25, currentDistDL);
+  const relativeSize = 1 / Math.max(0.25, currentDistDL);
   const drawRadius = Math.max(3, Math.min(52, refRadius * relativeSize));
 
   if (phase.isSolarEclipse) {
@@ -154,7 +150,7 @@ export function renderSkyPreview(
     ctx.arc(targetX, targetY, drawRadius * 1.85, 0, Math.PI * 2);
     ctx.fill();
   } else if (phase.illum > 0.05) {
-    const glowAlpha = (state.twinActive ? 0.48 : 0.28) * phase.illum;
+    const glowAlpha = 0.28 * phase.illum;
     const glow = ctx.createRadialGradient(
       targetX,
       targetY,
@@ -163,10 +159,7 @@ export function renderSkyPreview(
       targetY,
       drawRadius * 2.1
     );
-    const inner = state.twinActive
-      ? `rgba(56, 189, 248, ${glowAlpha.toFixed(2)})`
-      : `rgba(203, 213, 225, ${glowAlpha.toFixed(2)})`;
-    glow.addColorStop(0, inner);
+    glow.addColorStop(0, `rgba(203, 213, 225, ${glowAlpha.toFixed(2)})`);
     glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -183,18 +176,11 @@ export function renderSkyPreview(
     targetY,
     drawRadius
   );
-  if (state.twinActive) {
-    discGrad.addColorStop(0, '#bae6fd');
-    discGrad.addColorStop(0.5, '#0ea5e9');
-    discGrad.addColorStop(1, '#0f766e');
-  } else {
-    discGrad.addColorStop(0, '#f8fafc');
-    discGrad.addColorStop(0.7, '#cbd5e1');
-    discGrad.addColorStop(1, '#64748b');
-  }
+  discGrad.addColorStop(0, '#f8fafc');
+  discGrad.addColorStop(0.7, '#cbd5e1');
+  discGrad.addColorStop(1, '#64748b');
 
-  const nightFill = state.twinActive ? '#061527' : '#0b1120';
-  drawPhasedDisc(ctx, targetX, targetY, drawRadius, phase.illum, phase.isWaxing, discGrad, nightFill);
+  drawPhasedDisc(ctx, targetX, targetY, drawRadius, phase.illum, phase.isWaxing, discGrad, '#0b1120');
 
   ctx.fillStyle = '#e2e8f0';
   const label =
@@ -202,8 +188,6 @@ export function renderSkyPreview(
       ? 'Escapando al espacio'
       : phase.isSolarEclipse
         ? 'Eclipse Solar'
-        : state.twinActive
-          ? 'Tierra Extra'
-          : 'Luna simulada';
+        : 'Luna simulada';
   ctx.fillText(label, targetX, Math.min(h - 30, targetY + drawRadius + 16));
 }

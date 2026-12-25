@@ -4,7 +4,6 @@ import {
   BodyPresetId,
   CameraMode,
   ClimateScenario,
-  EditTarget,
   TelemetryTab,
   TimeScale
 } from '../config/enums';
@@ -12,10 +11,8 @@ import { SimulationState } from '../types/simulation';
 import { requireElement } from './dom';
 
 export interface ControlActions {
-  onSelectMode: (twinActive: boolean) => void;
-  onChangeCompanionDistance: (distanceDL: number) => void;
+  onChangeMoonDistance: (distanceDL: number) => void;
   onLaunchCollisionCourse: () => void;
-  onSelectEditTarget: (target: EditTarget) => void;
   onChangeBodyMass: (mass: number) => void;
   onChangeBodyRadius: (radius: number) => void;
   onChangeGravity: (gravityMultiplier: number) => void;
@@ -40,65 +37,17 @@ const PAUSE_ICON_SVG =
   '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>';
 
 export function syncPhysicsSliders(state: SimulationState): void {
-  const isEarth = state.editTarget === EditTarget.Earth || !state.twinActive;
-  const massVal = isEarth ? state.earthMass : state.twinMass;
-  const radiusVal = isEarth ? state.earthRadius : state.twinRadius;
+  requireElement<HTMLInputElement>('mass-slider').value = state.earthMass.toFixed(2);
+  requireElement('mass-val').textContent = `${state.earthMass.toFixed(2)} M⊕`;
 
-  requireElement('mass-label').textContent = isEarth
-    ? 'Masa (Nuestra Tierra)'
-    : 'Masa (Tierra Extra)';
-  requireElement<HTMLInputElement>('mass-slider').value = massVal.toFixed(2);
-  requireElement('mass-val').textContent = `${massVal.toFixed(2)} M⊕`;
-
-  requireElement('radius-label').textContent = isEarth
-    ? 'Tamaño (Nuestra Tierra)'
-    : 'Tamaño (Tierra Extra)';
-  requireElement<HTMLInputElement>('radius-slider').value = radiusVal.toFixed(2);
-  requireElement('radius-val').textContent = `${radiusVal.toFixed(2)} R⊕`;
+  requireElement<HTMLInputElement>('radius-slider').value = state.earthRadius.toFixed(2);
+  requireElement('radius-val').textContent = `${state.earthRadius.toFixed(2)} R⊕`;
 
   requireElement<HTMLInputElement>('gravity-slider').value = state.gravityMultiplier.toFixed(2);
   requireElement('gravity-val').textContent = `${state.gravityMultiplier.toFixed(2)}× G`;
-
-  const btnEditEarth = requireElement<HTMLButtonElement>('btn-edit-earth');
-  const btnEditTwin = requireElement<HTMLButtonElement>('btn-edit-twin');
-  if (isEarth) {
-    btnEditEarth.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-100 bg-white/[0.1] transition';
-    btnEditTwin.className = `py-1 px-2 rounded text-[11px] font-medium transition ${
-      state.twinActive
-        ? 'text-zinc-400 hover:text-zinc-200'
-        : 'text-zinc-600 opacity-50 cursor-not-allowed'
-    }`;
-  } else {
-    btnEditTwin.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-100 bg-white/[0.1] transition';
-    btnEditEarth.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition';
-  }
-  btnEditTwin.disabled = !state.twinActive;
 }
 
-export function syncModeControls(state: SimulationState): void {
-  const btnSolo = requireElement('btn-mode-solo');
-  const btnTwin = requireElement('btn-mode-twin');
-  const modeBadge = requireElement('mode-badge');
-  const distLabel = requireElement('dist-label');
-
-  if (state.twinActive) {
-    btnTwin.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-100 bg-white/[0.1] transition';
-    btnSolo.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition';
-    modeBadge.textContent = 'Planeta Doble';
-    distLabel.textContent = 'Distancia Tierra Extra';
-  } else {
-    btnSolo.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-100 bg-white/[0.1] transition';
-    btnTwin.className = 'py-1 px-2 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition';
-    modeBadge.textContent = 'Tierra Solitaria';
-    distLabel.textContent = 'Distancia de la Luna';
-    state.editTarget = EditTarget.Earth;
-  }
-
-  syncCompanionDistanceUI(state.initialDistanceDL);
-  syncPhysicsSliders(state);
-}
-
-export function syncCompanionDistanceUI(distanceDL: number): void {
+export function syncMoonDistanceUI(distanceDL: number): void {
   requireElement<HTMLInputElement>('dist-slider').value = distanceDL.toFixed(2);
   requireElement('dist-val').textContent = `${distanceDL.toFixed(2)}× DL`;
   requireElement('dist-km-val').textContent =
@@ -234,30 +183,20 @@ export function bindControls(actions: ControlActions): void {
     }
   });
 
-  requireElement('btn-mode-solo').addEventListener('click', () => actions.onSelectMode(false));
-  requireElement('btn-mode-twin').addEventListener('click', () => actions.onSelectMode(true));
-
   requireElement<HTMLInputElement>('dist-slider').addEventListener('input', (event) => {
     const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeCompanionDistance(value);
+    actions.onChangeMoonDistance(value);
   });
 
   document.querySelectorAll<HTMLButtonElement>('.dist-preset').forEach((btn) => {
     btn.addEventListener('click', () => {
       const value = parseFloat(btn.dataset.dist ?? '1.0');
-      actions.onChangeCompanionDistance(value);
+      actions.onChangeMoonDistance(value);
     });
   });
 
   requireElement('btn-collision-course').addEventListener('click', () =>
     actions.onLaunchCollisionCourse()
-  );
-
-  requireElement('btn-edit-earth').addEventListener('click', () =>
-    actions.onSelectEditTarget(EditTarget.Earth)
-  );
-  requireElement('btn-edit-twin').addEventListener('click', () =>
-    actions.onSelectEditTarget(EditTarget.Twin)
   );
 
   requireElement<HTMLInputElement>('mass-slider').addEventListener('input', (event) => {

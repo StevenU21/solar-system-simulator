@@ -38,16 +38,16 @@ Al usar Three.js r172+ desde npm (migrado desde r128), se aplican dos ajustes pa
 No se descargan imágenes externas. Todo se pinta en `Canvas 2D` con semilla determinista (`createSeededRandom`):
 
 - **Tierra dinámica (`512×256`):** 42 parches continentales fijos. Se repinta solo cuando el hielo o el calor cambian más de `0.025` (o hay polvo volcánico activo), evitando coste innecesario por frame.
-- **Tierra Extra / Luna / Sol:** se generan una vez al iniciar la escena.
+- **Luna / Sol:** se generan una vez al iniciar la escena.
 - **Corona solar tricapa y estrellas radiales:** sprites aditivos (`innerHalo`, corona con rayos procedurales `createSolarCoronaTexture()` en rotación lenta y halo exterior) junto con un campo estelar en dos capas usando `createStarDotTexture()`.
 
 ### Atmósfera Fresnel y lado nocturno legible (`src/rendering/atmosphere.ts`)
 
-Un `ShaderMaterial` aditivo (`FrontSide`, `depthWrite: false`) calcula el borde Fresnel modulado por el ángulo hacia el Sol: mantiene un contorno sutil (`0.28`) incluso en el lado nocturno y se intensifica (`1.15`) en el terminador diurno. Los materiales `MeshStandardMaterial` de la Tierra y su acompañante añaden un `emissive` tenue (`0x0b1729`) para conservar legibilidad en fases cercanas a `0%`.
+Un `ShaderMaterial` aditivo (`FrontSide`, `depthWrite: false`) calcula el borde Fresnel modulado por el ángulo hacia el Sol: mantiene un contorno sutil (`0.28`) incluso en el lado nocturno y se intensifica (`1.15`) en el terminador diurno. Los materiales `MeshStandardMaterial` de la Tierra y la Luna añaden un `emissive` tenue (`0x0b1729` / `0x111827`) para conservar legibilidad en fases cercanas a `0%`.
 
 ### Etiquetas 2D proyectadas (`src/rendering/labelsOverlay.ts`)
 
-Proyecta las posiciones 3D del Sol, los planetas exteriores/interiores, la Tierra (con retículo azul) y su acompañante a coordenadas de pantalla mediante `Vector3.project(camera)`. En vista `Tierra` muestra `Tierra` y `Tierra Extra`/`Luna`; en `Interior` y `Sistema` oculta el acompañante para evitar solapamientos y muestra `Sol` y los planetas del catálogo.
+Proyecta las posiciones 3D del Sol, los planetas exteriores/interiores, la Tierra (con retículo azul) y la Luna a coordenadas de pantalla mediante `Vector3.project(camera)`. En vista `Tierra` muestra `Tierra` y `Luna`; en `Interior` y `Sistema` oculta la Luna para evitar solapamientos y muestra `Sol` y los planetas del catálogo.
 
 ### Gráfica histórica de clima y vida (`src/rendering/climateChart.ts`)
 

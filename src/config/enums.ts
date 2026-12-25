@@ -18,11 +18,6 @@ export enum TimeScale {
   Decades = 'decades'
 }
 
-export enum EditTarget {
-  Earth = 'earth',
-  Twin = 'twin'
-}
-
 export enum ClimateScenario {
   Normal = 'normal',
   IceAge = 'ice_age',

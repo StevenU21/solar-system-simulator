@@ -16,7 +16,6 @@ import {
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from './config/constants';
 import {
   CameraMode,
-  EditTarget,
   OrbitStatus,
   TelemetryTab,
   ToastVariant
@@ -59,8 +58,8 @@ import {
   clearHelioTrail,
   createSolarScene,
   stepSolarPlanets,
-  syncCompanionVisuals,
   syncEarthClimateVisuals,
+  syncEarthScale,
   updateSceneTransforms
 } from './rendering/sceneSetup';
 import { renderSkyPreview } from './rendering/skyCanvas';
@@ -72,9 +71,8 @@ import {
   bindControls,
   syncCameraButtons,
   syncClimateButtons,
-  syncCompanionDistanceUI,
   syncLabelsButton,
-  syncModeControls,
+  syncMoonDistanceUI,
   syncPhysicsSliders,
   syncPlayPauseButton,
   syncSunDistanceUI
@@ -85,7 +83,7 @@ import { showToast } from './ui/toast';
 
 function bootstrap(): void {
   const container = requireElement('canvas-container');
-  const state = createInitialSimulationState(true);
+  const state = createInitialSimulationState();
   const sceneCtx = createSolarScene(container, state.climate.iceCover);
   const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'));
   const asteroids = createAsteroids(sceneCtx.scene);
@@ -108,7 +106,7 @@ function bootstrap(): void {
     stepClimateAndLife(state, 0.1, false);
     refreshTelemetry();
     showToast(
-      'Colisión planetaria: ambos cuerpos han quedado destruidos.',
+      'Colisión planetaria: la Tierra y la Luna han quedado destruidas.',
       ToastVariant.Danger
     );
   };
@@ -166,10 +164,7 @@ function bootstrap(): void {
       if (hillResult.collided) {
         handleCollision(hillResult.impactVelocityKmPerDay);
       } else if (hillResult.rupturedNow) {
-        showToast(
-          `${state.twinActive ? 'La Tierra Extra' : 'La Luna'} escapó de la Esfera de Hill.`,
-          ToastVariant.Danger
-        );
+        showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
       }
     }
 
@@ -188,8 +183,9 @@ function bootstrap(): void {
     syncClimateButtons(state.climate.event);
     syncSunDistanceUI(state.sunInitialDistanceAU);
     rebuildSolarOrbit(1.0);
-    syncModeControls(state);
-    syncCompanionVisuals(sceneCtx, state);
+    syncMoonDistanceUI(state.initialDistanceDL);
+    syncPhysicsSliders(state);
+    syncEarthScale(sceneCtx, state);
     rebuildBinaryOrbit();
     syncEarthClimateVisuals(sceneCtx, state);
     refreshTelemetry();
@@ -199,28 +195,9 @@ function bootstrap(): void {
   bindCameraInputs(sceneCtx.renderer.domElement, sceneCtx.camera, sceneCtx.renderer, state);
 
   bindControls({
-    onSelectMode: (twinActive) => {
-      state.twinActive = twinActive;
-      if (!twinActive) {
-        state.initialDistanceDL = 1.0;
-      } else if (state.initialDistanceDL === 1.0) {
-        state.initialDistanceDL = 2.0;
-      }
-      syncModeControls(state);
-      syncCompanionVisuals(sceneCtx, state);
-      rebuildBinaryOrbit();
-      refreshTelemetry();
-      showToast(
-        twinActive
-          ? 'Modo Planeta Doble activado.'
-          : 'Modo Tierra + Luna activado (1× DL).',
-        ToastVariant.Info
-      );
-    },
-
-    onChangeCompanionDistance: (distanceDL) => {
+    onChangeMoonDistance: (distanceDL) => {
       state.initialDistanceDL = distanceDL;
-      syncCompanionDistanceUI(distanceDL);
+      syncMoonDistanceUI(distanceDL);
       rebuildBinaryOrbit();
       refreshTelemetry();
     },
@@ -234,37 +211,21 @@ function bootstrap(): void {
       syncPlayPauseButton(false);
       syncSimulationStatusBadge(state);
       showToast(
-        `Rumbo de colisión activado: ${state.twinActive ? 'ambas Tierras' : 'Tierra y Luna'} en trayectoria de impacto.`,
+        'Rumbo de colisión activado: la Tierra y la Luna en trayectoria de impacto.',
         ToastVariant.Danger
       );
     },
 
-    onSelectEditTarget: (target) => {
-      if (target === EditTarget.Twin && !state.twinActive) {
-        return;
-      }
-      state.editTarget = target;
-      syncPhysicsSliders(state);
-    },
-
     onChangeBodyMass: (mass) => {
-      if (state.editTarget === EditTarget.Earth || !state.twinActive) {
-        state.earthMass = mass;
-      } else {
-        state.twinMass = mass;
-      }
+      state.earthMass = mass;
       requireElement('mass-val').textContent = `${mass.toFixed(2)} M⊕`;
       refreshTelemetry();
     },
 
     onChangeBodyRadius: (radius) => {
-      if (state.editTarget === EditTarget.Earth || !state.twinActive) {
-        state.earthRadius = radius;
-      } else {
-        state.twinRadius = radius;
-      }
+      state.earthRadius = radius;
       requireElement('radius-val').textContent = `${radius.toFixed(2)} R⊕`;
-      syncCompanionVisuals(sceneCtx, state);
+      syncEarthScale(sceneCtx, state);
       const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
       if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
         handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
@@ -280,26 +241,19 @@ function bootstrap(): void {
 
     onApplyBodyPreset: (presetId) => {
       const preset = BODY_PRESETS[presetId];
-      if (state.editTarget === EditTarget.Earth || !state.twinActive) {
-        state.earthMass = preset.mass;
-        state.earthRadius = preset.radius;
-      } else {
-        state.twinMass = preset.mass;
-        state.twinRadius = preset.radius;
-      }
+      state.earthMass = preset.mass;
+      state.earthRadius = preset.radius;
       syncPhysicsSliders(state);
-      syncCompanionVisuals(sceneCtx, state);
+      syncEarthScale(sceneCtx, state);
       refreshTelemetry();
     },
 
     onResetPhysics: () => {
       state.earthMass = 1.0;
       state.earthRadius = 1.0;
-      state.twinMass = 1.0;
-      state.twinRadius = 1.0;
       state.gravityMultiplier = 1.0;
       syncPhysicsSliders(state);
-      syncCompanionVisuals(sceneCtx, state);
+      syncEarthScale(sceneCtx, state);
       rebuildSolarOrbit(state.sunInitialDistanceAU);
       rebuildBinaryOrbit();
       refreshTelemetry();
@@ -394,10 +348,7 @@ function bootstrap(): void {
         if (hillResult.collided) {
           handleCollision(hillResult.impactVelocityKmPerDay);
         } else if (hillResult.rupturedNow) {
-          showToast(
-            `${state.twinActive ? 'La Tierra Extra' : 'La Luna'} escapó de la Esfera de Hill.`,
-            ToastVariant.Danger
-          );
+          showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
         }
       }
 
@@ -418,8 +369,9 @@ function bootstrap(): void {
   };
 
   rebuildSolarOrbit(1.0);
-  syncModeControls(state);
-  syncCompanionVisuals(sceneCtx, state);
+  syncMoonDistanceUI(state.initialDistanceDL);
+  syncPhysicsSliders(state);
+  syncEarthScale(sceneCtx, state);
   rebuildBinaryOrbit();
   selectCameraMode(CameraMode.Earth);
   syncLabelsButton(state.showLabels);

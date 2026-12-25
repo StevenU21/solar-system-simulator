@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema Tierra — Simulador Orbital y Climático</title>
-  <script type="module" crossorigin src="./assets/index-cXV-xzkP.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-3LceKRpJ.css">
+  <script type="module" crossorigin src="./assets/index-Bee5XJbK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dp8H2TWF.css">
 </head>
 <body class="overflow-hidden">
     <div id="canvas-container"></div>
@@ -151,27 +151,19 @@
         <div class="overflow-y-auto custom-scroll flex-1 divide-y divide-white/[0.06]">
             <section class="px-3.5 py-3 space-y-2.5">
                 <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Acompañante</span>
-                    <span id="mode-badge" class="text-[10px] font-mono-tech text-zinc-400">Planeta Doble</span>
-                </div>
-                <div class="grid grid-cols-2 gap-1 bg-white/[0.03] p-0.5 rounded-md border border-white/[0.06]">
-                    <button id="btn-mode-solo" class="py-1 px-2 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition">
-                        Tierra + Luna
-                    </button>
-                    <button id="btn-mode-twin" class="py-1 px-2 rounded text-[11px] font-medium text-zinc-100 bg-white/[0.1] transition">
-                        Tierra Doble
-                    </button>
+                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Órbita Lunar</span>
+                    <span class="text-[10px] font-mono-tech text-zinc-400">Tierra + Luna</span>
                 </div>
 
                 <div class="space-y-1.5">
                     <div class="flex items-center justify-between text-[11px]">
-                        <span id="dist-label" class="text-zinc-400">Distancia Tierra Extra</span>
-                        <span id="dist-val" class="font-mono-tech font-medium text-[#67b7ff]">2.00× DL</span>
+                        <span class="text-zinc-400">Distancia de la Luna</span>
+                        <span id="dist-val" class="font-mono-tech font-medium text-[#67b7ff]">1.00× DL</span>
                     </div>
-                    <input id="dist-slider" type="range" min="0.25" max="3.80" step="0.05" value="2.00">
+                    <input id="dist-slider" type="range" min="0.25" max="3.80" step="0.05" value="1.00">
                     <div class="flex justify-between text-[10px] text-zinc-500 font-mono-tech">
                         <span>0.25×</span>
-                        <span id="dist-km-val" class="text-zinc-400">768,800 km</span>
+                        <span id="dist-km-val" class="text-zinc-400">384,400 km</span>
                         <span>3.80×</span>
                     </div>
                 </div>
@@ -196,23 +188,14 @@
 
             <section class="px-3.5 py-3 space-y-2.5">
                 <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Física Planetaria</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Física de la Tierra</span>
                     <button id="btn-reset-phys" class="text-[10px] text-zinc-400 hover:text-[#67b7ff] font-medium transition">Restaurar 1×</button>
-                </div>
-
-                <div class="grid grid-cols-2 gap-1 bg-white/[0.03] p-0.5 rounded-md border border-white/[0.06]">
-                    <button id="btn-edit-earth" class="py-1 px-2 rounded text-[11px] font-medium text-zinc-100 bg-white/[0.1] transition">
-                        Nuestra Tierra
-                    </button>
-                    <button id="btn-edit-twin" class="py-1 px-2 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition">
-                        Tierra Extra
-                    </button>
                 </div>
 
                 <div class="space-y-2">
                     <div class="space-y-1">
                         <div class="flex items-center justify-between text-[11px]">
-                            <span id="mass-label" class="text-zinc-400">Masa (Nuestra Tierra)</span>
+                            <span class="text-zinc-400">Masa</span>
                             <span id="mass-val" class="font-mono-tech font-medium text-zinc-200">1.00 M⊕</span>
                         </div>
                         <input id="mass-slider" type="range" min="0.05" max="10.00" step="0.05" value="1.00">
@@ -220,7 +203,7 @@
 
                     <div class="space-y-1">
                         <div class="flex items-center justify-between text-[11px]">
-                            <span id="radius-label" class="text-zinc-400">Tamaño (Nuestra Tierra)</span>
+                            <span class="text-zinc-400">Tamaño / Radio</span>
                             <span id="radius-val" class="font-mono-tech font-medium text-zinc-200">1.00 R⊕</span>
                         </div>
                         <input id="radius-slider" type="range" min="0.35" max="2.50" step="0.05" value="1.00">
@@ -416,23 +399,23 @@
                 <div class="grid grid-cols-2 divide-x divide-y divide-white/[0.06]">
                     <div class="px-3.5 py-2.5">
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Separación</div>
-                        <div id="orb-dist-now" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">2.00× DL</div>
-                        <div id="orb-dist-km" class="text-[10px] text-zinc-500 font-mono-tech">768,800 km</div>
+                        <div id="orb-dist-now" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.00× DL</div>
+                        <div id="orb-dist-km" class="text-[10px] text-zinc-500 font-mono-tech">384,400 km</div>
                     </div>
                     <div class="px-3.5 py-2.5">
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Esfera de Hill</div>
-                        <div id="orb-hill-pct" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">40.7%</div>
-                        <div id="orb-hill-km" class="text-[10px] text-zinc-500 font-mono-tech">R_Hill: 1.89M km</div>
+                        <div id="orb-hill-pct" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">25.7%</div>
+                        <div id="orb-hill-km" class="text-[10px] text-zinc-500 font-mono-tech">R_Hill: 1.50M km</div>
                     </div>
                     <div class="px-3.5 py-2.5">
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Fuerza de Marea</div>
-                        <div id="orb-tide" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">10.2× Luna</div>
-                        <div id="orb-tide-desc" class="text-[10px] text-zinc-500">Mareas extremas</div>
+                        <div id="orb-tide" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.0× Luna</div>
+                        <div id="orb-tide-desc" class="text-[10px] text-zinc-500">Mareas moderadas</div>
                     </div>
                     <div class="px-3.5 py-2.5">
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Periodo Orbital</div>
-                        <div id="orb-period" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">54.7 días</div>
-                        <div id="orb-bary" class="text-[10px] text-zinc-500 font-mono-tech">Baricentro: 384k km</div>
+                        <div id="orb-period" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">27.3 días</div>
+                        <div id="orb-bary" class="text-[10px] text-zinc-500 font-mono-tech">Baricentro: 4.7k km</div>
                     </div>
                 </div>
 
@@ -447,12 +430,12 @@
                         <span id="phys-earth-dens">5.51 g/cm³</span>
                     </div>
                     <div class="flex justify-between font-mono-tech pt-2 border-t border-white/[0.06]">
-                        <span id="phys-comp-label" class="text-zinc-400">Tierra Extra</span>
-                        <span id="phys-comp-g" class="text-zinc-200">9.81 m/s² (1.00 g)</span>
+                        <span class="text-zinc-400">La Luna</span>
+                        <span id="phys-moon-g" class="text-zinc-200">1.62 m/s² (0.17 g)</span>
                     </div>
                     <div class="flex justify-between font-mono-tech text-[10px] text-zinc-500">
                         <span>Densidad media</span>
-                        <span id="phys-comp-dens">5.51 g/cm³</span>
+                        <span id="phys-moon-dens">3.34 g/cm³</span>
                     </div>
                 </div>
             </div>
@@ -461,25 +444,25 @@
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex items-baseline justify-between">
                         <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Masa del Sistema</span>
-                        <span id="sys-total-mass" class="text-base font-semibold font-mono-tech text-zinc-100">2.00 M⊕</span>
+                        <span id="sys-total-mass" class="text-base font-semibold font-mono-tech text-zinc-100">1.01 M⊕</span>
                     </div>
-                    <div class="text-[10px] font-mono-tech text-zinc-500" id="sys-jupiter-ratio">0.63% de Júpiter · 0.0006% del Sol</div>
+                    <div class="text-[10px] font-mono-tech text-zinc-500" id="sys-jupiter-ratio">0.32% de Júpiter · 0.0003% del Sol</div>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
                         <span class="font-medium text-zinc-200">Venus (0.72 UA)</span>
-                        <span id="imp-venus-pull" class="font-mono-tech text-[#67b7ff]">2.00× tirón</span>
+                        <span id="imp-venus-pull" class="font-mono-tech text-[#67b7ff]">1.01× tirón</span>
                     </div>
-                    <p id="imp-venus-desc" class="text-[10px] text-zinc-400 leading-relaxed">Perturbación secular duplicada; alteración gradual de excentricidad en escalas de millones de años.</p>
+                    <p id="imp-venus-desc" class="text-[10px] text-zinc-400 leading-relaxed">Perturbación sutil acumulada durante millones de años en la resonancia interior.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
                         <span class="font-medium text-zinc-200">Marte (1.52 UA)</span>
-                        <span id="imp-mars-pull" class="font-mono-tech text-[#67b7ff]">2.00× tirón</span>
+                        <span id="imp-mars-pull" class="font-mono-tech text-[#67b7ff]">1.01× tirón</span>
                     </div>
-                    <p id="imp-mars-desc" class="text-[10px] text-zinc-400 leading-relaxed">Ciclos climáticos (Milankovitch) más amplios al cruzar cerca del baricentro doble.</p>
+                    <p id="imp-mars-desc" class="text-[10px] text-zinc-400 leading-relaxed">Amplificación moderada de los ciclos orbitales y climáticos marcianos.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
@@ -511,19 +494,19 @@
                 <div class="grid grid-cols-2 divide-x divide-white/[0.06]">
                     <div class="px-3.5 py-2.5">
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Diámetro Aparente</div>
-                        <div id="sky-ang-size" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.83× Luna</div>
-                        <div id="sky-deg" class="text-[10px] text-zinc-500 font-mono-tech">0.95° en el cielo</div>
+                        <div id="sky-ang-size" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.00× Luna</div>
+                        <div id="sky-deg" class="text-[10px] text-zinc-500 font-mono-tech">0.52° en el cielo</div>
                     </div>
                     <div class="px-3.5 py-2.5">
                         <div class="text-[10px] uppercase tracking-wider text-zinc-500">Brillo Relativo</div>
-                        <div id="sky-brightness" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">5.9× Luna</div>
-                        <div id="sky-bright-max" class="text-[10px] text-zinc-500 font-mono-tech">Máx. llena: 8.4×</div>
+                        <div id="sky-brightness" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">0.6× Luna</div>
+                        <div id="sky-bright-max" class="text-[10px] text-zinc-500 font-mono-tech">Máx. llena: 1.0×</div>
                     </div>
                 </div>
 
                 <div class="px-3.5 py-3">
                     <p id="sky-desc" class="text-[11px] text-zinc-400 leading-relaxed pl-2.5 border-l-2 border-white/15">
-                        La Tierra Extra cambia de fase a lo largo de su órbita alrededor del baricentro.
+                        La Luna cambia de fase a lo largo de su órbita alrededor de la Tierra.
                     </p>
                 </div>
             </div>

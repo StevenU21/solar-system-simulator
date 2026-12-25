@@ -215,17 +215,14 @@ function renderOrbitTab(
     `Baricentro: ${(telemetry.barycenterOffsetKm / 1000).toFixed(1)}k km`;
 
   const gEarth = telemetry.earthSurfaceGravityRel;
-  const gComp = telemetry.companionSurfaceGravityRel;
+  const gMoon = telemetry.moonSurfaceGravityRel;
   requireElement('phys-earth-g').textContent =
     `${(gEarth * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gEarth.toFixed(2)} g)`;
   requireElement('phys-earth-dens').textContent = `${telemetry.earthDensityGcm3.toFixed(2)} g/cm³`;
-  requireElement('phys-comp-label').textContent = state.twinActive
-    ? 'Tierra Extra'
-    : 'La Luna';
-  requireElement('phys-comp-g').textContent =
-    `${(gComp * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gComp.toFixed(2)} g)`;
-  requireElement('phys-comp-dens').textContent =
-    `${telemetry.companionDensityGcm3.toFixed(2)} g/cm³`;
+  requireElement('phys-moon-g').textContent =
+    `${(gMoon * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gMoon.toFixed(2)} g)`;
+  requireElement('phys-moon-dens').textContent =
+    `${telemetry.moonDensityGcm3.toFixed(2)} g/cm³`;
 }
 
 function renderPlanetsTab(
@@ -281,12 +278,10 @@ function renderSkyTab(
 
     const desc =
       state.status === OrbitStatus.Ruptured
-        ? 'Al escapar de la órbita, el astro se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
+        ? 'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
         : phase.isSolarEclipse
-          ? `Alineación directa con el Sol: ${state.twinActive ? 'la Tierra Extra' : 'la Luna'} produce un eclipse solar desde nuestra perspectiva.`
-          : state.twinActive
-            ? `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): un disco azulado ${telemetry.angularSizeMultiplier.toFixed(1)}× más ancho que la Luna con un ciclo de ~${Math.round(telemetry.orbitalPeriodDays)} días.`
-            : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
+          ? 'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
+          : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
     requireElement('sky-desc').textContent = desc;
   }
 

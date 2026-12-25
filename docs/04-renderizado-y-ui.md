@@ -53,14 +53,16 @@ Proyecta las posiciones 3D del Sol, los planetas exteriores/interiores, la Tierr
 
 `climateEngine.ts` registra hasta `140` muestras (`ClimateHistoryPoint`) cada `>= 0.08` años (o de inmediato en colisión). `climateChart.ts` dibuja en Canvas 2D la serie de probabilidad de vida (`0–100%`, verde) y la temperatura superficial (escala dinámica con línea `0 °C`, azul `#67b7ff`).
 
-## 4. Efectos de colisión 3D (`src/rendering/collisionEffects.ts`)
+## 4. Evolución post-colisión, anillo lunar y Proto-Luna 3D (`src/rendering/collisionEffects.ts`)
 
-Al detectar un impacto se ocultan ambos planetas, sus atmósferas y abultamientos de marea, y se crea un `THREE.Group` en el punto medio que contiene:
+Al detectar un impacto lunar, la Tierra **permanece visible** en su órbita solar mientras la Luna se desintegra formando un **anillo de escombros inclinado** (`createDebrisRingTexture()`):
 
-- Destello `PointLight(0xffedd5, 9.0, 45, 0)` con decaimiento exponencial.
-- Esfera de onda expansiva de plasma y anillo ígneo aditivos.
-- `54` fragmentos dodecaédricos (magma y roca) con arrastre viscoso y ligera rotación orbital.
-- `900` partículas incandescentes en un único `BufferGeometry` de puntos.
+- Destello `PointLight(0xffedd5, 11.0, 55, 0)` con decaimiento exponencial y onda expansiva aditiva.
+- `64` fragmentos dodecaédricos y `960` partículas circulares suaves (`createStarDotTexture()`): ~86% se asientan en órbita ecuatorial y ~14% escapan al espacio.
+- **Enfriamiento físico del anillo (`tau = 9 años`):** fragmentos, partículas (actualizando su `BufferAttribute` de color) y el disco pasan de naranja incandescente a **roca gris lunar** sin emisión roja residual, mientras el anillo se aplana y adelgaza durante siglos.
+- **Superficie terrestre coherente (`renderPostCollisionEarthTexture`):** bajo el punto de Draper (`525 °C`) desaparece por completo la incandescencia roja; según la temperatura y atmósfera retenida se muestran basalto oscuro, océanos primordiales o casquetes helados.
+- **Proto-Luna exterior (`120–540` años) y disipación del anillo (`1,000–10,000` años):** fuera del límite de Roche crece una Proto-Luna sincronizada con la fase real de la pestaña **Cielo** y con métricas reales en **Órbita**, mientras el anillo interior se disipa progresivamente (`ringRemaining`) y la vida renace devolviendo vegetación verdosa (`Tierra · Renacida`).
+- Los planetas interiores con física N-cuerpos (`Mercurio`, `Venus`, `Marte`) dibujan estelas suaves que permiten comparar su trayectoria real contra los anillos circulares de referencia.
 
 ## 5. Cámara orbital (`src/rendering/cameraController.ts`)
 

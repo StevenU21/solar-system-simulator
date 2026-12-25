@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { SOLAR_PLANETS } from '../config/catalogs';
 import { CameraMode, OrbitStatus } from '../config/enums';
 import { SimulationState } from '../types/simulation';
+import { CollisionEffectsState } from './collisionEffects';
 import { SceneContext } from './sceneSetup';
 
 export interface LabelsOverlay {
   container: HTMLElement;
   sun: HTMLDivElement;
   earth: HTMLDivElement;
+  earthText: HTMLSpanElement;
   moon: HTMLDivElement;
+  protoMoon: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
@@ -19,7 +22,7 @@ function createLabelElement(
   text: string,
   dotClass: string,
   textClass: string
-): HTMLDivElement {
+): { root: HTMLDivElement; textSpan: HTMLSpanElement } {
   const root = document.createElement('div');
   root.className = 'absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap';
   root.style.willChange = 'transform';
@@ -34,7 +37,7 @@ function createLabelElement(
 
   root.appendChild(dot);
   root.appendChild(textSpan);
-  return root;
+  return { root, textSpan };
 }
 
 export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
@@ -45,34 +48,49 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
     'w-1.5 h-1.5 rounded-full bg-amber-300/90',
     'text-[10px] font-mono-tech text-amber-200/80 tracking-wider uppercase'
   );
-  container.appendChild(sun);
+  container.appendChild(sun.root);
 
   const earth = createLabelElement(
     'Tierra',
-    'w-2 h-2 rounded-full border border-[#67b7ff] bg-[#67b7ff]/15',
-    'text-[10px] font-mono-tech font-medium text-[#e6edf3] tracking-wider uppercase'
+    'w-2 h-2 rounded-full border border-[#5eb8ff] bg-[#5eb8ff]/15',
+    'text-[10px] font-mono-tech font-medium text-[#f1f5f9] tracking-wider uppercase'
   );
-  container.appendChild(earth);
+  container.appendChild(earth.root);
 
   const moon = createLabelElement(
     'Luna',
-    'w-1.5 h-1.5 rounded-full border border-zinc-400/80',
-    'text-[10px] font-mono-tech text-zinc-300 tracking-wider uppercase'
+    'w-1.5 h-1.5 rounded-full border border-slate-300/80',
+    'text-[10px] font-mono-tech text-slate-200 tracking-wider uppercase'
   );
-  container.appendChild(moon);
+  container.appendChild(moon.root);
+
+  const protoMoon = createLabelElement(
+    'Proto-Luna',
+    'w-1.5 h-1.5 rounded-full border border-[#f4b860]/80',
+    'text-[10px] font-mono-tech text-[#f4b860]/90 tracking-wider uppercase'
+  );
+  container.appendChild(protoMoon.root);
 
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
       config.name,
-      'w-1 h-1 rounded-full bg-zinc-400/70',
-      'text-[10px] font-mono-tech text-zinc-400 tracking-wider uppercase'
+      'w-1 h-1 rounded-full bg-slate-300/70',
+      'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase'
     );
-    container.appendChild(label);
-    planets.set(config.name, label);
+    container.appendChild(label.root);
+    planets.set(config.name, label.root);
   }
 
-  return { container, sun, earth, moon, planets };
+  return {
+    container,
+    sun: sun.root,
+    earth: earth.root,
+    earthText: earth.textSpan,
+    moon: moon.root,
+    protoMoon: protoMoon.root,
+    planets
+  };
 }
 
 function positionLabel(
@@ -106,6 +124,7 @@ function positionLabel(
 export function updateLabelsOverlay(
   overlay: LabelsOverlay,
   ctx: SceneContext,
+  effects: CollisionEffectsState,
   state: SimulationState
 ): void {
   if (!state.showLabels) {
@@ -125,19 +144,43 @@ export function updateLabelsOverlay(
     overlay.sun.style.display = 'none';
   }
 
-  if (state.status !== OrbitStatus.Collided) {
-    ctx.earthMesh.getWorldPosition(worldPosScratch);
-    const earthOffset = state.cameraMode === CameraMode.Earth ? state.earthRadius * 2.2 : 3.2;
-    positionLabel(overlay.earth, worldPosScratch, ctx.camera, width, height, earthOffset);
+  if (state.status === OrbitStatus.Collided) {
+    if (state.climate.tempC > 525) {
+      overlay.earthText.textContent = 'Tierra · Magma';
+    } else if (state.climate.lifeProb >= 15) {
+      overlay.earthText.textContent = 'Tierra · Renacida';
+    } else if (state.climate.iceCover > 0.35) {
+      overlay.earthText.textContent = 'Tierra · Helada';
+    } else if (state.climate.liquidWater > 0.2) {
+      overlay.earthText.textContent = 'Tierra · Primordial';
+    } else {
+      overlay.earthText.textContent = 'Tierra · Basalto';
+    }
   } else {
-    overlay.earth.style.display = 'none';
+    overlay.earthText.textContent = 'Tierra';
   }
+  ctx.earthMesh.getWorldPosition(worldPosScratch);
+  const earthOffset = state.cameraMode === CameraMode.Earth ? state.earthRadius * 2.2 : 3.2;
+  positionLabel(overlay.earth, worldPosScratch, ctx.camera, width, height, earthOffset);
 
   if (state.cameraMode === CameraMode.Earth && state.status !== OrbitStatus.Collided) {
     ctx.moonMesh.getWorldPosition(worldPosScratch);
     positionLabel(overlay.moon, worldPosScratch, ctx.camera, width, height, 1.5);
   } else {
     overlay.moon.style.display = 'none';
+  }
+
+  if (
+    state.cameraMode === CameraMode.Earth &&
+    state.status === OrbitStatus.Collided &&
+    state.collision.protoMoonProgress >= 0.2 &&
+    effects.protoMoonMesh &&
+    effects.protoMoonMesh.visible
+  ) {
+    effects.protoMoonMesh.getWorldPosition(worldPosScratch);
+    positionLabel(overlay.protoMoon, worldPosScratch, ctx.camera, width, height, 1.15);
+  } else {
+    overlay.protoMoon.style.display = 'none';
   }
 
   for (const planet of ctx.planets) {

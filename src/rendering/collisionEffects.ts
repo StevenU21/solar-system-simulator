@@ -1,30 +1,63 @@
 import * as THREE from 'three';
+import { VISUAL_SCALES } from '../config/constants';
 import { OrbitStatus } from '../config/enums';
+import { getProtoMoonRecessionProgress } from '../physics/orbitalMath';
 import { SimulationState } from '../types/simulation';
 import { SceneContext } from './sceneSetup';
+import { createDebrisRingTexture, createStarDotTexture } from './textures';
 
 interface DebrisFragment {
-  mesh: THREE.Mesh;
-  velocity: THREE.Vector3;
+  mesh: THREE.Mesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
+  baseScale: THREE.Vector3;
+  hotColor: THREE.Color;
+  coolColor: THREE.Color;
+  orbitRadius: number;
+  orbitAngle: number;
+  orbitSpeed: number;
+  heightOffset: number;
+  escaping: boolean;
+  escapeVelocity: THREE.Vector3;
   angularVelocity: THREE.Vector3;
 }
 
 export interface CollisionEffectsState {
   debrisGroup: THREE.Group | null;
+  debrisRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null;
+  protoMoonMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial> | null;
+  protoMoonBaseOrbitRadius: number;
   fragments: DebrisFragment[];
   particles: THREE.Points | null;
-  particleVelocities: THREE.Vector3[];
+  particleAngles: Float32Array;
+  particleRadii: Float32Array;
+  particleSpeeds: Float32Array;
+  particleHeights: Float32Array;
+  particleEscaping: Uint8Array;
+  particleEscapeVels: THREE.Vector3[];
+  lastParticleHeat: number;
   shockwaveSphere: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null;
   shockwaveRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null;
   flashLight: THREE.PointLight | null;
 }
 
+const HOT_RING_COLOR = new THREE.Color(0xf97316);
+const COOL_RING_COLOR = new THREE.Color(0x94a3b8);
+const RING_TILT_X = Math.PI / 2 - 0.14;
+
 export function createCollisionEffectsState(): CollisionEffectsState {
   return {
     debrisGroup: null,
+    debrisRing: null,
+    protoMoonMesh: null,
+    protoMoonBaseOrbitRadius: 5.1,
     fragments: [],
     particles: null,
-    particleVelocities: [],
+    particleAngles: new Float32Array(0),
+    particleRadii: new Float32Array(0),
+    particleSpeeds: new Float32Array(0),
+    particleHeights: new Float32Array(0),
+    particleEscaping: new Uint8Array(0),
+    particleEscapeVels: [],
+    lastParticleHeat: -1,
     shockwaveSphere: null,
     shockwaveRing: null,
     flashLight: null
@@ -40,16 +73,31 @@ export function clearCollisionDebris(
     ctx.earthSystemGroup.remove(effects.debrisGroup);
   }
   effects.debrisGroup = null;
+  effects.debrisRing = null;
+  effects.protoMoonMesh = null;
   effects.fragments = [];
   effects.particles = null;
-  effects.particleVelocities = [];
+  effects.particleAngles = new Float32Array(0);
+  effects.particleRadii = new Float32Array(0);
+  effects.particleSpeeds = new Float32Array(0);
+  effects.particleHeights = new Float32Array(0);
+  effects.particleEscaping = new Uint8Array(0);
+  effects.particleEscapeVels = [];
+  effects.lastParticleHeat = -1;
   effects.shockwaveSphere = null;
   effects.shockwaveRing = null;
   effects.flashLight = null;
   state.collision.timer = 0;
   state.collision.shake = 0;
+  state.collision.postCollisionYears = 0;
+  state.collision.protoMoonProgress = 0;
+  state.collision.protoMoonAngleRad = -1.15;
+  state.collision.ringRemaining = 1.0;
+  state.collision.bioRecovery = 0;
 
   ctx.earthMesh.visible = true;
+  ctx.earthMesh.material.emissive.setHex(0x0b1729);
+  ctx.earthMesh.material.emissiveIntensity = 0.34;
   ctx.earthAtmoMesh.visible = true;
   ctx.earthTideBulge.visible = true;
   ctx.moonMesh.visible = true;
@@ -57,124 +105,216 @@ export function clearCollisionDebris(
 
 export function spawnCollisionDebris(
   ctx: SceneContext,
-  effects: CollisionEffectsState
+  effects: CollisionEffectsState,
+  earthRadius: number
 ): void {
-  ctx.earthMesh.visible = false;
-  ctx.earthAtmoMesh.visible = false;
+  ctx.earthMesh.visible = true;
+  ctx.earthAtmoMesh.visible = true;
   ctx.earthTideBulge.visible = false;
   ctx.moonMesh.visible = false;
 
+  ctx.earthMesh.position.set(0, 0, 0);
+  ctx.earthAtmoMesh.position.set(0, 0, 0);
+
   const debrisGroup = new THREE.Group();
-  const impactPos = ctx.earthMesh.position.clone().lerp(ctx.moonMesh.position, 0.5);
-  debrisGroup.position.copy(impactPos);
+  debrisGroup.position.set(0, 0, 0);
   ctx.earthSystemGroup.add(debrisGroup);
 
-  const flashLight = new THREE.PointLight(0xffedd5, 9.0, 45, 0);
+  const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * earthRadius;
+
+  const flashLight = new THREE.PointLight(0xffedd5, 11.0, 55, 0);
   debrisGroup.add(flashLight);
 
   const shockwaveSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(1.4, 24, 24),
+    new THREE.SphereGeometry(earthVisR * 0.95, 24, 24),
     new THREE.MeshBasicMaterial({
       color: 0xfef08a,
       transparent: true,
-      opacity: 0.92,
-      blending: THREE.AdditiveBlending
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
     })
   );
   debrisGroup.add(shockwaveSphere);
 
   const shockwaveRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.1, 2.2, 48),
+    new THREE.RingGeometry(earthVisR * 0.9, earthVisR * 1.55, 48),
     new THREE.MeshBasicMaterial({
       color: 0xf97316,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.85,
-      blending: THREE.AdditiveBlending
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
     })
   );
-  shockwaveRing.rotation.x = Math.PI / 2;
+  shockwaveRing.rotation.x = RING_TILT_X;
   debrisGroup.add(shockwaveRing);
 
-  const fragmentGeometry = new THREE.DodecahedronGeometry(0.28, 0);
+  const debrisRing = new THREE.Mesh(
+    new THREE.RingGeometry(earthVisR * 1.48, earthVisR * 3.15, 72),
+    new THREE.MeshBasicMaterial({
+      map: createDebrisRingTexture(),
+      color: 0xf97316,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    })
+  );
+  debrisRing.rotation.x = RING_TILT_X;
+  debrisGroup.add(debrisRing);
+
+  const ringPlane = new THREE.Group();
+  ringPlane.rotation.x = RING_TILT_X - Math.PI / 2;
+  debrisGroup.add(ringPlane);
+
+  const protoMoonBaseOrbitRadius = earthVisR * 3.25;
+  const protoMoonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.58, 28, 28),
+    new THREE.MeshStandardMaterial({
+      map: ctx.moonTexture,
+      emissive: 0x111827,
+      emissiveIntensity: 0.24,
+      roughness: 0.84,
+      metalness: 0.04
+    })
+  );
+  protoMoonMesh.visible = false;
+  protoMoonMesh.scale.setScalar(0.01);
+  ringPlane.add(protoMoonMesh);
+
+  const fragmentGeometry = new THREE.DodecahedronGeometry(0.16, 0);
   const fragments: DebrisFragment[] = [];
-  for (let i = 0; i < 54; i++) {
-    const isMagma = Math.random() > 0.35;
+  for (let i = 0; i < 64; i++) {
+    const isHotter = Math.random() > 0.35;
+    const hotColor = new THREE.Color(isHotter ? 0xea580c : 0xc2410c);
+    const coolColor = new THREE.Color(isHotter ? 0x94a3b8 : 0x64748b);
     const material = new THREE.MeshStandardMaterial({
-      color: isMagma ? 0xea580c : 0x57534e,
-      emissive: isMagma ? 0xf97316 : 0x7c2d12,
-      emissiveIntensity: isMagma ? 1.4 : 0.45,
-      roughness: 0.85
+      color: hotColor.clone(),
+      emissive: new THREE.Color(0xf97316),
+      emissiveIntensity: isHotter ? 1.2 : 0.4,
+      roughness: 0.88
     });
     const mesh = new THREE.Mesh(fragmentGeometry, material);
-    const scale = 0.45 + Math.random() * 1.45;
-    mesh.scale.set(
+    const scale = 0.4 + Math.random() * 1.1;
+    const baseScale = new THREE.Vector3(
       scale,
-      scale * (0.6 + Math.random() * 0.6),
-      scale * (0.6 + Math.random() * 0.6)
+      scale * (0.55 + Math.random() * 0.5),
+      scale * (0.55 + Math.random() * 0.5)
+    );
+    mesh.scale.copy(baseScale);
+
+    const orbitAngle = Math.random() * Math.PI * 2;
+    const orbitRadius = earthVisR * (1.45 + Math.random() * 1.7);
+    const orbitSpeed = 0.72 / Math.sqrt(Math.max(1, orbitRadius));
+    const heightOffset = (Math.random() - 0.5) * earthVisR * 0.32;
+    const escaping = i >= 54;
+
+    const escapeSpeed = 2.6 + Math.random() * 3.8;
+    const escapeVelocity = new THREE.Vector3(
+      Math.cos(orbitAngle) * escapeSpeed,
+      (Math.random() - 0.5) * escapeSpeed * 0.4,
+      Math.sin(orbitAngle) * escapeSpeed
     );
 
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    const speed = 1.6 + Math.random() * 5.2;
-    const velocity = new THREE.Vector3(
-      Math.sin(phi) * Math.cos(theta) * speed,
-      Math.cos(phi) * speed * 0.55,
-      Math.sin(phi) * Math.sin(theta) * speed
+    mesh.position.set(
+      Math.cos(orbitAngle) * earthVisR * 1.05,
+      heightOffset * 0.4,
+      Math.sin(orbitAngle) * earthVisR * 1.05
     );
+
     const angularVelocity = new THREE.Vector3(
-      (Math.random() - 0.5) * 4,
-      (Math.random() - 0.5) * 4,
-      (Math.random() - 0.5) * 4
+      (Math.random() - 0.5) * 3.5,
+      (Math.random() - 0.5) * 3.5,
+      (Math.random() - 0.5) * 3.5
     );
 
-    debrisGroup.add(mesh);
-    fragments.push({ mesh, velocity, angularVelocity });
+    ringPlane.add(mesh);
+    fragments.push({
+      mesh,
+      baseScale,
+      hotColor,
+      coolColor,
+      orbitRadius,
+      orbitAngle,
+      orbitSpeed,
+      heightOffset,
+      escaping,
+      escapeVelocity,
+      angularVelocity
+    });
   }
 
-  const particleCount = 900;
+  const particleCount = 960;
   const positions = new Float32Array(particleCount * 3);
   const colors = new Float32Array(particleCount * 3);
-  const particleVelocities: THREE.Vector3[] = [];
+  const particleAngles = new Float32Array(particleCount);
+  const particleRadii = new Float32Array(particleCount);
+  const particleSpeeds = new Float32Array(particleCount);
+  const particleHeights = new Float32Array(particleCount);
+  const particleEscaping = new Uint8Array(particleCount);
+  const particleEscapeVels: THREE.Vector3[] = [];
 
   for (let i = 0; i < particleCount; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * 0.8;
-    positions[i * 3 + 1] = (Math.random() - 0.5) * 0.8;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
-
-    const heat = Math.random();
-    colors[i * 3] = 1.0;
-    colors[i * 3 + 1] = 0.35 + heat * 0.55;
-    colors[i * 3 + 2] = heat * 0.25;
-
     const angle = Math.random() * Math.PI * 2;
-    const speed = 0.9 + Math.random() * 7.5;
-    particleVelocities.push(
+    const radius = earthVisR * (1.42 + Math.random() * 1.75);
+    const height = (Math.random() - 0.5) * earthVisR * 0.28;
+    const speed = 0.78 / Math.sqrt(Math.max(1, radius));
+    const isEscaping = Math.random() < 0.14 ? 1 : 0;
+
+    particleAngles[i] = angle;
+    particleRadii[i] = radius;
+    particleSpeeds[i] = speed;
+    particleHeights[i] = height;
+    particleEscaping[i] = isEscaping;
+
+    const eSpeed = 2.0 + Math.random() * 5.2;
+    particleEscapeVels.push(
       new THREE.Vector3(
-        Math.cos(angle) * speed,
-        (Math.random() - 0.5) * speed * 0.45,
-        Math.sin(angle) * speed
+        Math.cos(angle) * eSpeed,
+        (Math.random() - 0.5) * eSpeed * 0.45,
+        Math.sin(angle) * eSpeed
       )
     );
+
+    positions[i * 3] = Math.cos(angle) * earthVisR * 1.02;
+    positions[i * 3 + 1] = height;
+    positions[i * 3 + 2] = Math.sin(angle) * earthVisR * 1.02;
+
+    colors[i * 3] = 1.0;
+    colors[i * 3 + 1] = 0.55;
+    colors[i * 3 + 2] = 0.22;
   }
 
   const particleGeometry = new THREE.BufferGeometry();
   particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const particleMaterial = new THREE.PointsMaterial({
-    size: 0.28,
+    size: 0.36,
+    map: createStarDotTexture(),
     vertexColors: true,
     transparent: true,
-    opacity: 0.95,
-    blending: THREE.AdditiveBlending
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
   });
   const particles = new THREE.Points(particleGeometry, particleMaterial);
-  debrisGroup.add(particles);
+  ringPlane.add(particles);
 
   effects.debrisGroup = debrisGroup;
+  effects.debrisRing = debrisRing;
+  effects.protoMoonMesh = protoMoonMesh;
+  effects.protoMoonBaseOrbitRadius = protoMoonBaseOrbitRadius;
   effects.fragments = fragments;
   effects.particles = particles;
-  effects.particleVelocities = particleVelocities;
+  effects.particleAngles = particleAngles;
+  effects.particleRadii = particleRadii;
+  effects.particleSpeeds = particleSpeeds;
+  effects.particleHeights = particleHeights;
+  effects.particleEscaping = particleEscaping;
+  effects.particleEscapeVels = particleEscapeVels;
+  effects.lastParticleHeat = 1.0;
   effects.shockwaveSphere = shockwaveSphere;
   effects.shockwaveRing = shockwaveRing;
   effects.flashLight = flashLight;
@@ -191,35 +331,76 @@ export function stepCollisionDebris(
 
   state.collision.timer += dtSec;
   const t = state.collision.timer;
+  const age = state.collision.postCollisionYears;
+  const ringHeat = Math.exp(-age / 9.0);
+  const coolProgress = 1 - ringHeat;
+  const ringRemaining = state.collision.ringRemaining;
+  const protoProgress = state.collision.protoMoonProgress;
+  const recession = getProtoMoonRecessionProgress(state);
   state.collision.shake = Math.max(0, state.collision.shake - dtSec * 1.1);
 
   if (effects.flashLight) {
-    effects.flashLight.intensity = Math.max(0, 9.0 * Math.exp(-t * 1.8));
+    effects.flashLight.intensity = Math.max(0, 11.0 * Math.exp(-t * 1.9));
   }
   if (effects.shockwaveSphere) {
-    const s = 1 + t * 7.5;
+    const s = 1 + t * 6.5;
     effects.shockwaveSphere.scale.set(s, s, s);
-    effects.shockwaveSphere.material.opacity = Math.max(0, 0.92 * Math.exp(-t * 1.4));
+    effects.shockwaveSphere.material.opacity = Math.max(0, 0.9 * Math.exp(-t * 1.6));
   }
   if (effects.shockwaveRing) {
-    const sr = 1 + t * 8.5;
+    const sr = 1 + t * 7.8;
     effects.shockwaveRing.scale.set(sr, sr, 1);
-    effects.shockwaveRing.material.opacity = Math.max(0, 0.85 * Math.exp(-t * 0.7));
+    effects.shockwaveRing.material.opacity = Math.max(0, 0.85 * Math.exp(-t * 0.8));
+  }
+  if (effects.debrisRing) {
+    const fadeIn = Math.min(1, Math.max(0, (t - 0.3) * 0.45));
+    effects.debrisRing.material.opacity = fadeIn * 0.62 * ringRemaining;
+    effects.debrisRing.material.color.copy(HOT_RING_COLOR).lerp(COOL_RING_COLOR, coolProgress);
+    effects.debrisRing.rotation.z += dtSec * 0.14;
   }
 
-  const drag = Math.exp(-dtSec * 0.32);
-  const angleStep = dtSec * 0.16;
-  const cosStep = Math.cos(angleStep);
-  const sinStep = Math.sin(angleStep);
+  if (effects.protoMoonMesh) {
+    if (protoProgress > 0.02) {
+      effects.protoMoonMesh.visible = true;
+      const scale = 0.18 + protoProgress * 0.82;
+      effects.protoMoonMesh.scale.setScalar(scale);
+      const orbitR = effects.protoMoonBaseOrbitRadius + recession * 1.65;
+      const angle = state.collision.protoMoonAngleRad;
+      effects.protoMoonMesh.position.set(
+        Math.cos(angle) * orbitR,
+        0,
+        Math.sin(angle) * orbitR
+      );
+      effects.protoMoonMesh.rotation.y += dtSec * 0.25;
+    } else {
+      effects.protoMoonMesh.visible = false;
+    }
+  }
 
-  for (const fragment of effects.fragments) {
-    fragment.mesh.position.addScaledVector(fragment.velocity, dtSec);
-    fragment.velocity.multiplyScalar(drag);
-    const p = fragment.mesh.position;
-    const nx = p.x * cosStep - p.z * sinStep;
-    const nz = p.x * sinStep + p.z * cosStep;
-    p.x = nx;
-    p.z = nz;
+  const settleBlend = 1 - Math.exp(-dtSec * 2.2);
+  const fragEmissive = ringHeat > 0.01 ? ringHeat * 1.15 : 0;
+  const fragShrink = Math.max(0.18, Math.sqrt(ringRemaining)) * (1 - protoProgress * 0.28);
+
+  for (let i = 0; i < effects.fragments.length; i++) {
+    const fragment = effects.fragments[i];
+    if (fragment.escaping) {
+      fragment.mesh.position.addScaledVector(fragment.escapeVelocity, dtSec);
+      fragment.escapeVelocity.multiplyScalar(Math.exp(-dtSec * 0.18));
+      fragment.mesh.visible = ringRemaining > 0.25;
+    } else {
+      fragment.mesh.visible = i / 54 <= ringRemaining * 1.15;
+      fragment.orbitAngle += fragment.orbitSpeed * dtSec;
+      const targetX = Math.cos(fragment.orbitAngle) * fragment.orbitRadius;
+      const targetZ = Math.sin(fragment.orbitAngle) * fragment.orbitRadius;
+      const targetY = fragment.heightOffset * (1 - Math.min(1, age / 80) * 0.82);
+      fragment.mesh.position.x += (targetX - fragment.mesh.position.x) * settleBlend;
+      fragment.mesh.position.y += (targetY - fragment.mesh.position.y) * settleBlend;
+      fragment.mesh.position.z += (targetZ - fragment.mesh.position.z) * settleBlend;
+      fragment.mesh.scale.copy(fragment.baseScale).multiplyScalar(fragShrink);
+    }
+
+    fragment.mesh.material.color.copy(fragment.hotColor).lerp(fragment.coolColor, coolProgress);
+    fragment.mesh.material.emissiveIntensity = fragEmissive;
     fragment.mesh.rotation.x += fragment.angularVelocity.x * dtSec;
     fragment.mesh.rotation.y += fragment.angularVelocity.y * dtSec;
     fragment.mesh.rotation.z += fragment.angularVelocity.z * dtSec;
@@ -228,14 +409,45 @@ export function stepCollisionDebris(
   if (effects.particles) {
     const posAttr = effects.particles.geometry.attributes.position as THREE.BufferAttribute;
     const array = posAttr.array as Float32Array;
-    for (let i = 0; i < effects.particleVelocities.length; i++) {
-      const v = effects.particleVelocities[i];
-      array[i * 3] += v.x * dtSec;
-      array[i * 3 + 1] += v.y * dtSec;
-      array[i * 3 + 2] += v.z * dtSec;
-      v.multiplyScalar(drag);
+    const drag = Math.exp(-dtSec * 0.22);
+
+    for (let i = 0; i < effects.particleAngles.length; i++) {
+      if (effects.particleEscaping[i] === 1) {
+        const v = effects.particleEscapeVels[i];
+        array[i * 3] += v.x * dtSec;
+        array[i * 3 + 1] += v.y * dtSec;
+        array[i * 3 + 2] += v.z * dtSec;
+        v.multiplyScalar(drag);
+      } else {
+        effects.particleAngles[i] += effects.particleSpeeds[i] * dtSec;
+        const r = effects.particleRadii[i];
+        const a = effects.particleAngles[i];
+        const targetX = Math.cos(a) * r;
+        const targetZ = Math.sin(a) * r;
+        const targetY = effects.particleHeights[i] * (1 - Math.min(1, age / 80) * 0.78);
+        array[i * 3] += (targetX - array[i * 3]) * settleBlend;
+        array[i * 3 + 1] += (targetY - array[i * 3 + 1]) * settleBlend;
+        array[i * 3 + 2] += (targetZ - array[i * 3 + 2]) * settleBlend;
+      }
     }
     posAttr.needsUpdate = true;
-    effects.particles.rotation.y += dtSec * 0.12;
+
+    if (Math.abs(ringHeat - effects.lastParticleHeat) > 0.025) {
+      const colAttr = effects.particles.geometry.attributes.color as THREE.BufferAttribute;
+      const colArr = colAttr.array as Float32Array;
+      const cr = 0.68 + ringHeat * 0.32;
+      const cg = 0.74 - ringHeat * 0.19;
+      const cb = 0.82 - ringHeat * 0.60;
+      for (let i = 0; i < effects.particleAngles.length; i++) {
+        colArr[i * 3] = cr;
+        colArr[i * 3 + 1] = cg;
+        colArr[i * 3 + 2] = cb;
+      }
+      colAttr.needsUpdate = true;
+      effects.lastParticleHeat = ringHeat;
+    }
+
+    const pMat = effects.particles.material as THREE.PointsMaterial;
+    pMat.opacity = 0.88 * Math.max(0.04, ringRemaining);
   }
 }

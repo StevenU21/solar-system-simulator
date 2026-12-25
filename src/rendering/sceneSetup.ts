@@ -17,13 +17,14 @@ import {
   createSolarCoronaTexture,
   createStarDotTexture,
   DynamicEarthSurface,
-  renderDynamicEarthTexture
+  renderDynamicEarthTexture,
+  renderPostCollisionEarthTexture
 } from './textures';
 
 export interface SolarPlanetEntity {
   config: SolarPlanetConfig;
   mesh: THREE.Mesh;
-  angle: number;
+  trail?: TrailBuffer;
 }
 
 export interface TrailBuffer {
@@ -49,6 +50,7 @@ export interface SceneContext {
   earthHelioTrail: TrailBuffer;
   planets: SolarPlanetEntity[];
   earthSurface: DynamicEarthSurface;
+  moonTexture: THREE.CanvasTexture;
 }
 
 function buildStarLayer(
@@ -258,7 +260,11 @@ export function createSolarScene(
       mesh.add(saturnRings);
     }
     scene.add(mesh);
-    return { config, mesh, angle: config.initialAngle };
+    const trail = config.isInnerNBody ? createTrail(config.colorHex, 0.45) : undefined;
+    if (trail) {
+      scene.add(trail.line);
+    }
+    return { config, mesh, trail };
   });
 
   scene.add(createOrbitRing(VISUAL_SCALES.AU_TO_UNITS, 0x38bdf8, 0.14));
@@ -355,7 +361,8 @@ export function createSolarScene(
     moonTrail,
     earthHelioTrail,
     planets,
-    earthSurface
+    earthSurface,
+    moonTexture
   };
 }
 
@@ -371,6 +378,16 @@ export function clearBinaryTrails(ctx: SceneContext): void {
   ctx.moonTrail.line.geometry.setFromPoints([]);
 }
 
+export function clearInnerPlanetTrails(ctx: SceneContext): void {
+  for (const planet of ctx.planets) {
+    if (!planet.trail) {
+      continue;
+    }
+    planet.trail.points = [];
+    planet.trail.line.geometry.setFromPoints([]);
+  }
+}
+
 export function syncEarthScale(ctx: SceneContext, state: SimulationState): void {
   ctx.earthMesh.scale.setScalar(state.earthRadius);
   ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
@@ -378,7 +395,58 @@ export function syncEarthScale(ctx: SceneContext, state: SimulationState): void 
 
 export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationState): void {
   const c = state.climate;
-  const { iceCover, heatFactor, dustFactor } = computeClimateVisualFactors(c);
+  const isCollided = state.status === OrbitStatus.Collided;
+  const { iceCover, heatFactor, dustFactor, magmaFactor } = computeClimateVisualFactors(state);
+
+  if (isCollided) {
+    if (
+      Math.abs(magmaFactor - c.lastTextureHeat) > 0.02 ||
+      Math.abs(iceCover - c.lastTextureIce) > 0.02 ||
+      Math.abs(c.liquidWater - c.lastTextureWater) > 0.02 ||
+      Math.abs(c.lifeProb - c.lastTextureLife) > 2.5 ||
+      c.lastTextureWater < 0
+    ) {
+      renderPostCollisionEarthTexture(
+        ctx.earthSurface,
+        magmaFactor,
+        iceCover,
+        c.liquidWater,
+        c.lifeProb
+      );
+      c.lastTextureHeat = magmaFactor;
+      c.lastTextureIce = iceCover;
+      c.lastTextureWater = c.liquidWater;
+      c.lastTextureLife = c.lifeProb;
+    }
+
+    if (magmaFactor > 0.005) {
+      ctx.earthMesh.material.emissive.setHex(0xd9380a);
+      ctx.earthMesh.material.emissiveIntensity = magmaFactor * 1.1;
+    } else {
+      ctx.earthMesh.material.emissive.setHex(0x0b1729);
+      ctx.earthMesh.material.emissiveIntensity = 0.28;
+    }
+
+    if (magmaFactor > 0.08) {
+      updateAtmosphereMaterial(
+        ctx.earthAtmoMesh.material,
+        0xf97316,
+        0.35 + magmaFactor * 0.55
+      );
+    } else if (iceCover > 0.5) {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.72);
+    } else if (c.liquidWater > 0.2) {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x5eb8ff, 0.62);
+    } else if (c.atmosphere > 0.35) {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.48);
+    } else {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x64748b, 0.18);
+    }
+    return;
+  }
+
+  ctx.earthMesh.material.emissive.setHex(0x0b1729);
+  ctx.earthMesh.material.emissiveIntensity = 0.34;
 
   if (
     Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
@@ -409,23 +477,6 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
   }
 }
 
-export function stepSolarPlanets(
-  ctx: SceneContext,
-  gravityMultiplier: number,
-  dtDays: number
-): void {
-  const sqrtG = Math.sqrt(gravityMultiplier);
-  for (const planet of ctx.planets) {
-    planet.angle += ((2 * Math.PI) / planet.config.periodDays) * sqrtG * dtDays;
-  }
-}
-
-export function resetSolarPlanets(ctx: SceneContext): void {
-  for (const planet of ctx.planets) {
-    planet.angle = planet.config.initialAngle;
-  }
-}
-
 export function updateSceneTransforms(ctx: SceneContext, state: SimulationState): void {
   ctx.sunMesh.rotation.y += 0.002;
   ctx.sunCoronaSprite.material.rotation += 0.0008;
@@ -436,10 +487,18 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
 
   appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
 
-  for (const planet of ctx.planets) {
-    const r = planet.config.au * VISUAL_SCALES.AU_TO_UNITS;
-    planet.mesh.position.set(Math.cos(planet.angle) * r, 0, -Math.sin(planet.angle) * r);
+  for (let i = 0; i < ctx.planets.length; i++) {
+    const planet = ctx.planets[i];
+    const body = state.solarPlanets[i];
+    planet.mesh.position.set(
+      body.xAU * VISUAL_SCALES.AU_TO_UNITS,
+      0,
+      body.zAU * VISUAL_SCALES.AU_TO_UNITS
+    );
     planet.mesh.rotation.y += 0.008;
+    if (planet.trail) {
+      appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 180);
+    }
   }
 
   const th = state.earthHelioAngle;
@@ -493,6 +552,10 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
 
     appendTrailPoint(ctx.earthTrail, ctx.earthMesh.position, 0.25, 180);
     appendTrailPoint(ctx.moonTrail, ctx.moonMesh.position, 0.25, 220);
+  } else {
+    ctx.earthMesh.position.set(0, 0, 0);
+    ctx.earthAtmoMesh.position.set(0, 0, 0);
+    ctx.earthMesh.rotation.y += 0.018;
   }
 
   const rHillVis = getHillRadiusKm(state) * kmToVis;

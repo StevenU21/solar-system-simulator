@@ -6,6 +6,40 @@ import {
   TelemetrySnapshot
 } from '../types/simulation';
 
+const PROTO_MOON_ACTIVE_THRESHOLD = 0.15;
+
+export function hasActiveProtoMoon(state: SimulationState): boolean {
+  return (
+    state.status === OrbitStatus.Collided &&
+    state.collision.protoMoonProgress >= PROTO_MOON_ACTIVE_THRESHOLD
+  );
+}
+
+export function getProtoMoonRecessionProgress(state: SimulationState): number {
+  return Math.max(0, Math.min(1, (state.collision.postCollisionYears - 550) / 9450));
+}
+
+export function getProtoMoonDistanceKm(state: SimulationState): number {
+  const recession = getProtoMoonRecessionProgress(state);
+  return (60000 + 115000 * Math.pow(recession, 0.65)) * state.earthRadius;
+}
+
+export function getProtoMoonMassEarthUnits(state: SimulationState): number {
+  return (
+    PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES *
+    0.18 *
+    Math.pow(state.collision.protoMoonProgress, 1.5)
+  );
+}
+
+export function getProtoMoonRadiusKm(state: SimulationState): number {
+  return (
+    PHYSICS_CONSTANTS.MOON_RADIUS_KM *
+    0.58 *
+    (0.35 + 0.65 * state.collision.protoMoonProgress)
+  );
+}
+
 export function getPrimaryMassEarthUnits(state: SimulationState): number {
   return state.earthMass;
 }
@@ -23,7 +57,10 @@ export function getSolarAngularVelocityRadPerDay(state: SimulationState): number
 
 export function getHillRadiusKm(state: SimulationState): number {
   const rAU = Math.max(0.22, state.solar.rAU);
-  const totalMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const satelliteMass = hasActiveProtoMoon(state)
+    ? getProtoMoonMassEarthUnits(state)
+    : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const totalMass = state.earthMass + satelliteMass;
   return (
     rAU *
     PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM *
@@ -44,8 +81,20 @@ export function computeTidalMultiplier(
   state: SimulationState,
   currentDistanceDL: number
 ): number {
-  if (state.status === OrbitStatus.Ruptured || state.status === OrbitStatus.Collided) {
+  if (state.status === OrbitStatus.Ruptured) {
     return 0;
+  }
+  if (state.status === OrbitStatus.Collided) {
+    if (!hasActiveProtoMoon(state)) {
+      return 0;
+    }
+    const massRatio =
+      getProtoMoonMassEarthUnits(state) / PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+    const protoDistDL = getProtoMoonDistanceKm(state) / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
+    return (
+      (state.gravityMultiplier * massRatio * state.earthRadius) /
+      Math.pow(Math.max(0.08, protoDistDL), 3)
+    );
   }
   return (
     (state.gravityMultiplier * state.earthRadius) /
@@ -53,28 +102,22 @@ export function computeTidalMultiplier(
   );
 }
 
-export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
-  if (state.status === OrbitStatus.Collided) {
-    return {
-      illum: 0,
-      illumPct: 0,
-      isWaxing: true,
-      name: 'Destruidos',
-      isSolarEclipse: false
-    };
-  }
-
-  const r = Math.max(1, Math.hypot(state.rel.x, state.rel.y, state.rel.z));
-  const cosPhi = Math.max(-1, Math.min(1, state.rel.x / r));
-  const illum = 0.5 * (1 + cosPhi);
+function classifyPhase(
+  cosPhi: number,
+  isWaxing: boolean,
+  fullLabel: string,
+  newLabel: string,
+  allowEclipse: boolean
+): MoonPhaseInfo {
+  const clamped = Math.max(-1, Math.min(1, cosPhi));
+  const illum = 0.5 * (1 + clamped);
   const illumPct = Math.round(illum * 100);
-  const isWaxing = state.rel.y < 0;
 
-  let name = 'Luna Llena';
+  let name = fullLabel;
   if (illum < 0.04) {
-    name = 'Luna Nueva';
+    name = newLabel;
   } else if (illum > 0.96) {
-    name = 'Luna Llena';
+    name = fullLabel;
   } else if (isWaxing) {
     if (illum < 0.42) {
       name = 'Creciente';
@@ -93,36 +136,96 @@ export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
     }
   }
 
-  const isSolarEclipse = illum < 0.015 && state.status !== OrbitStatus.Ruptured;
-  return { illum, illumPct, isWaxing, name, isSolarEclipse };
+  return {
+    illum,
+    illumPct,
+    isWaxing,
+    name,
+    isSolarEclipse: allowEclipse && illum < 0.015
+  };
+}
+
+export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
+  if (state.status === OrbitStatus.Collided) {
+    if (!hasActiveProtoMoon(state)) {
+      return {
+        illum: 0,
+        illumPct: 0,
+        isWaxing: true,
+        name:
+          state.collision.postCollisionYears < 25
+            ? 'Anillo incandescente'
+            : 'Anillo rocoso',
+        isSolarEclipse: false
+      };
+    }
+    const ang = state.collision.protoMoonAngleRad;
+    return classifyPhase(
+      Math.cos(ang),
+      Math.sin(ang) < 0,
+      'Proto-Luna Llena',
+      'Proto-Luna Nueva',
+      true
+    );
+  }
+
+  const r = Math.max(1, Math.hypot(state.rel.x, state.rel.y, state.rel.z));
+  return classifyPhase(
+    state.rel.x / r,
+    state.rel.y < 0,
+    'Luna Llena',
+    'Luna Nueva',
+    state.status !== OrbitStatus.Ruptured
+  );
 }
 
 export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnapshot {
   const primaryMass = state.earthMass;
-  const moonMass = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
-  const totalMass = primaryMass + moonMass;
-  const muVal = getBinaryMuKm3PerDay2(state);
+  const protoActive = hasActiveProtoMoon(state);
+  const collidedNoMoon = state.status === OrbitStatus.Collided && !protoActive;
 
-  const currentDistanceKm = Math.max(1000, Math.hypot(state.rel.x, state.rel.y, state.rel.z));
-  const currentDistanceDL = currentDistanceKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
+  const moonMass = protoActive
+    ? getProtoMoonMassEarthUnits(state)
+    : collidedNoMoon
+      ? 0
+      : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const totalMass = primaryMass + moonMass;
   const hillRadiusKm = getHillRadiusKm(state);
+
+  const currentDistanceKm = protoActive
+    ? getProtoMoonDistanceKm(state)
+    : collidedNoMoon
+      ? 0
+      : Math.max(1000, Math.hypot(state.rel.x, state.rel.y, state.rel.z));
+  const currentDistanceDL = currentDistanceKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
   const hillOccupancyPct = (currentDistanceKm / Math.max(1, hillRadiusKm)) * 100;
-  const orbitalPeriodDays =
-    2 * Math.PI * Math.sqrt(Math.pow(currentDistanceKm, 3) / Math.max(1e6, muVal));
+
+  const activeMu =
+    state.gravityMultiplier * totalMass * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
+  const orbitalPeriodDays = collidedNoMoon
+    ? 0
+    : 2 * Math.PI * Math.sqrt(Math.pow(currentDistanceKm, 3) / Math.max(1e6, activeMu));
+
   const tidalMultiplier = computeTidalMultiplier(state, currentDistanceDL);
-  const barycenterOffsetKm = currentDistanceKm * (moonMass / totalMass);
+  const barycenterOffsetKm = collidedNoMoon
+    ? 0
+    : currentDistanceKm * (moonMass / Math.max(1e-6, totalMass));
 
   const earthSurfaceGravityRel =
     state.gravityMultiplier * (primaryMass / (state.earthRadius * state.earthRadius));
   const earthDensityGcm3 =
     PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 * (primaryMass / Math.pow(state.earthRadius, 3));
 
-  const moonRadiusEarth =
-    PHYSICS_CONSTANTS.MOON_RADIUS_KM / PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
-  const moonSurfaceGravityRel =
-    state.gravityMultiplier * (moonMass / (moonRadiusEarth * moonRadiusEarth));
-  const moonDensityGcm3 =
-    PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 * (moonMass / Math.pow(moonRadiusEarth, 3));
+  const moonRadiusKm = protoActive
+    ? getProtoMoonRadiusKm(state)
+    : PHYSICS_CONSTANTS.MOON_RADIUS_KM;
+  const moonRadiusEarth = moonRadiusKm / PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
+  const moonSurfaceGravityRel = collidedNoMoon
+    ? 0
+    : state.gravityMultiplier * (moonMass / (moonRadiusEarth * moonRadiusEarth));
+  const moonDensityGcm3 = collidedNoMoon
+    ? 0
+    : PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 * (moonMass / Math.pow(moonRadiusEarth, 3));
 
   const jupiterMassPct = (totalMass / PHYSICS_CONSTANTS.JUPITER_MASS_IN_EARTH_MASSES) * 100;
   const sunMassPct = (totalMass / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES) * 100;
@@ -130,12 +233,21 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const solarFlux = 1 / Math.max(0.04, state.solar.rAU * state.solar.rAU);
 
   const phase = computeMoonPhase(state);
-  const angularSizeMultiplier = 1 / Math.max(0.2, currentDistanceDL);
+  const angularSizeMultiplier = collidedNoMoon
+    ? 0
+    : (moonRadiusKm / PHYSICS_CONSTANTS.MOON_RADIUS_KM) / Math.max(0.08, currentDistanceDL);
   const angularSizeDegrees = angularSizeMultiplier * 0.52;
-  const fullBrightnessMultiplier =
-    (angularSizeMultiplier * angularSizeMultiplier) /
-    Math.max(0.15, state.solar.rAU * state.solar.rAU);
+  const fullBrightnessMultiplier = collidedNoMoon
+    ? 0
+    : (angularSizeMultiplier * angularSizeMultiplier) /
+      Math.max(0.15, state.solar.rAU * state.solar.rAU);
   const liveBrightnessMultiplier = fullBrightnessMultiplier * Math.pow(phase.illum, 1.35);
+
+  const satelliteLabel = protoActive
+    ? 'Proto-Luna'
+    : collidedNoMoon
+      ? 'Sin satélite'
+      : 'La Luna';
 
   return {
     yearsElapsed: state.daysElapsed / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS,
@@ -161,6 +273,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     angularSizeDegrees,
     fullBrightnessMultiplier,
     liveBrightnessMultiplier,
-    phase
+    phase,
+    satelliteLabel,
+    hasActiveSatellite: !collidedNoMoon
   };
 }

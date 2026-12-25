@@ -448,10 +448,11 @@
                 </div>
 
                 <div id="collision-card" class="hidden px-3.5 py-3 bg-red-500/10 border-l-2 border-red-400 space-y-1">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-red-300">Cataclismo Planetario</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-red-300">Impacto Lunar</div>
                     <div id="coll-vel" class="text-[11px] font-mono-tech text-slate-100">Velocidad: -- km/s</div>
                     <div id="coll-energy" class="text-[11px] font-mono-tech text-slate-200">Energía: -- J</div>
-                    <p class="text-[10px] text-slate-300 pt-1">Ambos cuerpos se desintegraron en un anillo incandescente. Usa Restaurar (R) para reconstruirlos.</p>
+                    <div id="coll-age" class="text-[10px] font-mono-tech text-[#f4b860]">Tras el impacto: 0.0 años</div>
+                    <p id="coll-desc" class="text-[10px] text-slate-300 pt-1">La Tierra sobrevive en su órbita solar como planeta de magma rodeado por un anillo lunar. Usa +10a o Décadas/s para ver cómo se enfría.</p>
                 </div>
 
                 <div class="grid grid-cols-2 divide-x divide-y divide-blue-200/12">
@@ -488,7 +489,7 @@
                         <span id="phys-earth-dens">5.51 g/cm³</span>
                     </div>
                     <div class="flex justify-between font-mono-tech pt-2 border-t border-blue-200/12">
-                        <span class="text-slate-300">La Luna</span>
+                        <span id="phys-moon-label" class="text-slate-300">La Luna</span>
                         <span id="phys-moon-g" class="text-slate-100">1.62 m/s² (0.17 g)</span>
                     </div>
                     <div class="flex justify-between font-mono-tech text-[10px] text-slate-400">

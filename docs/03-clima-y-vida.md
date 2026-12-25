@@ -67,4 +67,9 @@ $$\text{Vida} = S_{\text{temp}} \cdot S_{\text{grav/atm}} \cdot S_{\text{mareas}
 
 Excepción extremófila: si la Tierra escapa del Sol (`T < -80 °C`) pero conserva masa `>= 0.4 M⊕`, se mantiene un piso de `3.5%` representando vida microbiana en fuentes geotérmicas subsuperficiales.
 
-Tras una colisión planetaria, la temperatura salta a `1850 °C` y todos los factores caen a `0%`.
+Tras una colisión lunar, la Tierra **no desaparece**: la energía de la Luna (`~2%` de la energía de ligadura terrestre) funde la superficie creando un **océano de magma a `2,250 °C`** y desgasifica una **atmósfera volcánica densa** (`~1.85 atm` a `1 M⊕`, modulada por gravedad y distancia solar), manteniendo `lifeProb = 0%`.
+
+- **Enfriamiento y punto de Draper (`525 °C`):** el calor interno decae como `1520 e^(-t/26) + 650 e^(-t/190)`. Al bajar de **`525 °C`** la incandescencia roja cae estrictamente a **`0`**.
+- **Re-condensación:** cuando `T` cae bajo el punto de ebullición dependiente de la presión atmosférica, el vapor retenido vuelve a formar océanos oscuros estériles o capas de hielo polar si baja de `0 °C`.
+- **Proto-Luna y migración tidal:** entre los años `120` y `540` post-impacto, el material exterior al límite de Roche se agrupa en una nueva Proto-Luna (`~18%` de la masa lunar, `~58%` del radio). Nace en `60,000 km` y se aleja por fricción de marea hasta `175,000 km` entre `550` y `10,000` años, estabilizando el eje (`0.18 → 0.74`).
+- **Habitabilidad viva vs. recuperación biológica:** los 4 factores (`Temp/Agua`, `Grav/Atmós`, `Mareas`, `Eje Axial`) siempre se calculan en tiempo real mediante `evaluateHabitability`. Tras la esterilización, la biosfera (`bioRecovery`) permanece en `0%` y solo comienza a renacer a partir de `1,500` años (escala geológica comprimida) si el planeta mantiene condiciones habitables (`potentialLife >= 25`, `liquidWater >= 0.12`, `T < 85 °C`).

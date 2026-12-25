@@ -29,6 +29,11 @@ export interface CollisionMetrics {
   chicxulubEquivalent: number;
   timer: number;
   shake: number;
+  postCollisionYears: number;
+  protoMoonProgress: number;
+  protoMoonAngleRad: number;
+  ringRemaining: number;
+  bioRecovery: number;
 }
 
 export interface ClimateFactors {
@@ -58,6 +63,8 @@ export interface ClimateState {
   factors: ClimateFactors;
   lastTextureIce: number;
   lastTextureHeat: number;
+  lastTextureWater: number;
+  lastTextureLife: number;
   history: ClimateHistoryPoint[];
 }
 
@@ -97,6 +104,27 @@ export interface ExperimentConfig {
   readonly ejectSolar?: boolean;
 }
 
+export interface SolarPlanetBodyState {
+  name: string;
+  xAU: number;
+  zAU: number;
+  vxAU: number;
+  vzAU: number;
+  angle: number;
+  initialAU: number;
+  minAU: number;
+  maxAU: number;
+  eccentricity: number;
+  closeEncounters: number;
+  encounterCooldownDays: number;
+  ejected: boolean;
+}
+
+export interface PlanetEncounterEvent {
+  planetName: string;
+  type: 'encounter' | 'ejected';
+}
+
 export interface SimulationState {
   initialDistanceDL: number;
   earthMass: number;
@@ -120,6 +148,7 @@ export interface SimulationState {
   cam: CameraState;
   showLabels: boolean;
   activeExperimentId: ExperimentId | null;
+  solarPlanets: SolarPlanetBodyState[];
 }
 
 export interface SolarPlanetConfig {
@@ -129,6 +158,8 @@ export interface SolarPlanetConfig {
   readonly visualRadius: number;
   readonly colorHex: number;
   readonly initialAngle: number;
+  readonly massEarthUnits: number;
+  readonly isInnerNBody: boolean;
   readonly hasRings?: boolean;
 }
 
@@ -188,6 +219,8 @@ export interface TelemetrySnapshot {
   fullBrightnessMultiplier: number;
   liveBrightnessMultiplier: number;
   phase: MoonPhaseInfo;
+  satelliteLabel: string;
+  hasActiveSatellite: boolean;
 }
 
 export interface SolarStepResult {
@@ -204,4 +237,5 @@ export interface ClimateVisualFactors {
   iceCover: number;
   heatFactor: number;
   dustFactor: number;
+  magmaFactor: number;
 }

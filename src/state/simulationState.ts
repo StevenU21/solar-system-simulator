@@ -5,6 +5,7 @@ import {
   OrbitStatus,
   TimeScale
 } from '../config/enums';
+import { createInitialSolarPlanetsState } from '../physics/solarPlanetsPhysics';
 import { ClimateState, SimulationState } from '../types/simulation';
 
 export function createInitialClimateState(): ClimateState {
@@ -22,6 +23,8 @@ export function createInitialClimateState(): ClimateState {
     factors: { temp: 100, grav: 100, tides: 100, axial: 96 },
     lastTextureIce: -1,
     lastTextureHeat: -1,
+    lastTextureWater: -1,
+    lastTextureLife: -1,
     history: [{ years: 0, tempC: 14.8, lifeProb: 96 }]
   };
 }
@@ -51,7 +54,12 @@ export function createInitialSimulationState(): SimulationState {
       energyJoules: 0,
       chicxulubEquivalent: 0,
       timer: 0,
-      shake: 0
+      shake: 0,
+      postCollisionYears: 0,
+      protoMoonProgress: 0,
+      protoMoonAngleRad: -1.15,
+      ringRemaining: 1.0,
+      bioRecovery: 0
     },
     paused: false,
     timeScale: TimeScale.Days,
@@ -71,7 +79,8 @@ export function createInitialSimulationState(): SimulationState {
       pinchDistance: 0
     },
     showLabels: true,
-    activeExperimentId: null
+    activeExperimentId: null,
+    solarPlanets: createInitialSolarPlanetsState()
   };
 }
 

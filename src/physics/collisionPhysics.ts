@@ -26,6 +26,11 @@ export function calculateCollisionMetrics(
     energyJoules,
     chicxulubEquivalent: energyJoules / PHYSICS_CONSTANTS.CHICXULUB_IMPACT_JOULES,
     timer: 0,
-    shake: 1.4
+    shake: 1.4,
+    postCollisionYears: 0,
+    protoMoonProgress: 0,
+    protoMoonAngleRad: -1.15,
+    ringRemaining: 1.0,
+    bioRecovery: 0
   };
 }

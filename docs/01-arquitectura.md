@@ -44,6 +44,7 @@ the earth/
     ├── physics/
     │   ├── orbitalMath.ts
     │   ├── solarOrbit.ts
+    │   ├── solarPlanetsPhysics.ts
     │   ├── binaryOrbit.ts
     │   ├── collisionPhysics.ts
     │   └── climateEngine.ts
@@ -77,6 +78,7 @@ the earth/
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |
 | Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill, límite de colisión, mareas, fase iluminada y `TelemetrySnapshot`. |
 | Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo y escape solar hiperbólico. |
+| Física (pura) | `src/physics/solarPlanetsPhysics.ts` | Gravedad real N-cuerpos (Sol, Tierra y Júpiter) para Mercurio, Venus y Marte, y órbitas keplerianas para gigantes exteriores. |
 | Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna) y rumbo de colisión. |
 | Física (pura) | `src/physics/collisionPhysics.ts` | Energía cinética reducida, velocidad mínima de escape mutuo y equivalencia en impactos Chicxulub. |
 | Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, calentamiento por mareas, atmósfera, estabilidad axial y probabilidad de vida. |

@@ -115,16 +115,101 @@ export function renderSkyPreview(
   const targetY = h * 0.45;
 
   if (state.status === OrbitStatus.Collided) {
-    const glow = ctx.createRadialGradient(targetX, targetY, 4, targetX, targetY, 48);
-    glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-    glow.addColorStop(0.45, 'rgba(249, 115, 22, 0.65)');
-    glow.addColorStop(1, 'rgba(220, 38, 38, 0)');
-    ctx.fillStyle = glow;
+    const ringHeat = Math.exp(-state.collision.postCollisionYears / 9.0);
+    const ringRemaining = state.collision.ringRemaining;
+    const archAlpha = Math.max(0.08, 0.72 * ringRemaining);
+    const rr = Math.round(168 + ringHeat * 86);
+    const rg = Math.round(182 - ringHeat * 46);
+    const rb = Math.round(202 - ringHeat * 150);
+
+    ctx.save();
+    ctx.translate(w * 0.52, h * 0.88);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = `rgba(${rr}, ${rg}, ${rb}, ${archAlpha.toFixed(3)})`;
+    ctx.lineWidth = Math.max(2, 11 * ringRemaining + ringHeat * 5);
     ctx.beginPath();
-    ctx.arc(targetX, targetY, 48, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fca5a5';
-    ctx.fillText('Anillo incandescente de escombros', targetX, h - 34);
+    ctx.ellipse(0, 0, w * 0.78, h * 0.58, 0, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${rr}, ${rg}, ${rb}, ${(archAlpha * 0.45).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1, 5 * ringRemaining);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.72, h * 0.53, 0, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+    ctx.restore();
+
+    if (telemetry.hasActiveSatellite) {
+      const drawRadius = Math.max(4, Math.min(52, refRadius * telemetry.angularSizeMultiplier));
+      if (phase.isSolarEclipse) {
+        const corona = ctx.createRadialGradient(
+          targetX,
+          targetY,
+          drawRadius * 0.9,
+          targetX,
+          targetY,
+          drawRadius * 1.85
+        );
+        corona.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+        corona.addColorStop(0.4, 'rgba(251, 146, 60, 0.35)');
+        corona.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = corona;
+        ctx.beginPath();
+        ctx.arc(targetX, targetY, drawRadius * 1.85, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (phase.illum > 0.05) {
+        const glow = ctx.createRadialGradient(
+          targetX,
+          targetY,
+          drawRadius * 0.6,
+          targetX,
+          targetY,
+          drawRadius * 2.0
+        );
+        glow.addColorStop(0, `rgba(203, 213, 225, ${(0.28 * phase.illum).toFixed(2)})`);
+        glow.addColorStop(1, 'rgba(148, 163, 184, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(targetX, targetY, drawRadius * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const lightShiftX = phase.isWaxing ? drawRadius * 0.3 : -drawRadius * 0.3;
+      const discGrad = ctx.createRadialGradient(
+        targetX + lightShiftX,
+        targetY - drawRadius * 0.25,
+        drawRadius * 0.1,
+        targetX,
+        targetY,
+        drawRadius
+      );
+      discGrad.addColorStop(0, '#f1f5f9');
+      discGrad.addColorStop(0.7, '#94a3b8');
+      discGrad.addColorStop(1, '#475569');
+      drawPhasedDisc(
+        ctx,
+        targetX,
+        targetY,
+        drawRadius,
+        phase.illum,
+        phase.isWaxing,
+        discGrad,
+        '#0b1120'
+      );
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(
+        phase.isSolarEclipse ? 'Eclipse Solar' : 'Proto-Luna',
+        targetX,
+        Math.min(h - 30, targetY + drawRadius + 16)
+      );
+    } else {
+      ctx.fillStyle = ringHeat > 0.25 ? '#fdba74' : '#cbd5e1';
+      ctx.fillText(
+        ringHeat > 0.25 ? 'Anillo incandescente' : 'Anillo rocoso',
+        targetX,
+        h - 32
+      );
+    }
     return;
   }
 

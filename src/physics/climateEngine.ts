@@ -2,10 +2,32 @@ import { CLIMATE_SCENARIOS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { OrbitStatus } from '../config/enums';
 import {
+  ClimateFactors,
   ClimateState,
   ClimateVisualFactors,
   SimulationState
 } from '../types/simulation';
+import {
+  computeTidalMultiplier,
+  getProtoMoonDistanceKm,
+  getProtoMoonMassEarthUnits
+} from './orbitalMath';
+
+const MAX_HISTORY_POINTS = 140;
+const MIN_HISTORY_STEP_YEARS = 0.08;
+const DRAPER_POINT_C = 525;
+
+function computePostCollisionAtmosphericRetention(state: SimulationState): number {
+  const earthGravityRel =
+    state.gravityMultiplier * (state.earthMass / (state.earthRadius * state.earthRadius));
+  const rAU = Math.max(0.22, state.solar.rAU);
+  const gravRetention =
+    earthGravityRel < 0.45
+      ? Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8))
+      : Math.min(1.45, 1.0 + Math.max(0, earthGravityRel - 1.25) * 0.3);
+  const solarRetention = rAU < 0.55 ? Math.max(0.25, rAU / 0.55) : 1.0;
+  return gravRetention * solarRetention;
+}
 
 function computeScenarioDecay(climate: ClimateState): number {
   const scenario = CLIMATE_SCENARIOS[climate.event];
@@ -15,8 +37,72 @@ function computeScenarioDecay(climate: ClimateState): number {
   return Math.exp(-climate.eventAgeYears / scenario.decayYears);
 }
 
-const MAX_HISTORY_POINTS = 140;
-const MIN_HISTORY_STEP_YEARS = 0.08;
+function evaluateHabitability(
+  effectiveTempC: number,
+  liquidWater: number,
+  earthGravityRel: number,
+  atmosphere: number,
+  tideMult: number,
+  axialStability: number
+): { factors: ClimateFactors; potentialLife: number } {
+  let scoreTemp = 1.0;
+  if (effectiveTempC >= 4 && effectiveTempC <= 26) {
+    scoreTemp = 1.0;
+  } else if (effectiveTempC < 4) {
+    if (effectiveTempC > -25) {
+      scoreTemp = 0.38 + 0.62 * ((effectiveTempC + 25) / 29);
+    } else if (effectiveTempC > -85) {
+      scoreTemp = 0.10 + 0.28 * ((effectiveTempC + 85) / 60);
+    } else {
+      scoreTemp = Math.max(0.03, 0.10 * Math.exp((effectiveTempC + 85) / 65));
+    }
+  } else {
+    if (effectiveTempC < 58) {
+      scoreTemp = 0.32 + 0.68 * ((58 - effectiveTempC) / 32);
+    } else if (effectiveTempC < 105) {
+      scoreTemp = 0.04 + 0.28 * ((105 - effectiveTempC) / 47);
+    } else {
+      scoreTemp = 0.0;
+    }
+  }
+  if (liquidWater < 0.05 && effectiveTempC > 75) {
+    scoreTemp *= 0.15;
+  }
+
+  let scoreGrav = 1.0;
+  if (earthGravityRel < 0.55) {
+    scoreGrav = Math.max(0.08, earthGravityRel / 0.55);
+  } else if (earthGravityRel > 1.75) {
+    scoreGrav = Math.max(0.15, 1 - (earthGravityRel - 1.75) * 0.28);
+  }
+  const atmoPenalty =
+    atmosphere < 0.45
+      ? Math.max(0.1, atmosphere / 0.45)
+      : atmosphere > 1.85
+        ? 0.72
+        : 1.0;
+  const scoreGravAtmo = Math.max(0.02, Math.min(1, scoreGrav * atmoPenalty));
+
+  let scoreTides = 1.0;
+  if (tideMult > 3) {
+    scoreTides = Math.max(0.12, 1 / (1 + Math.pow((tideMult - 3) / 55, 0.85)));
+  }
+
+  const scoreAxial = 0.48 + 0.52 * axialStability;
+
+  return {
+    factors: {
+      temp: Math.round(scoreTemp * 100),
+      grav: Math.round(scoreGravAtmo * 100),
+      tides: Math.round(scoreTides * 100),
+      axial: Math.round(scoreAxial * 100)
+    },
+    potentialLife: Math.max(
+      0,
+      Math.min(100, scoreTemp * scoreGravAtmo * scoreTides * scoreAxial * 100)
+    )
+  };
+}
 
 export function recordClimateHistoryPoint(
   state: SimulationState,
@@ -29,8 +115,9 @@ export function recordClimateHistoryPoint(
   if (
     state.status === OrbitStatus.Collided &&
     last &&
-    last.tempC === 1850 &&
-    last.lifeProb === 0
+    Math.abs(last.tempC - state.climate.tempC) < 12 &&
+    Math.abs(last.lifeProb - state.climate.lifeProb) < 1.5 &&
+    years - last.years < 2.0
   ) {
     return;
   }
@@ -50,6 +137,30 @@ export function recordClimateHistoryPoint(
   }
 }
 
+export function initializePostCollisionClimate(state: SimulationState): void {
+  const c = state.climate;
+  const retention = computePostCollisionAtmosphericRetention(state);
+  c.tempC = 2250;
+  c.targetTempC = 2250;
+  c.seasonalWaveC = 0;
+  c.iceCover = 0;
+  c.liquidWater = 0;
+  c.atmosphere = Math.min(2.2, 1.85 * retention);
+  c.axialStability = 0.18;
+  c.lifeProb = 0;
+  c.factors = { temp: 0, grav: 100, tides: 100, axial: 57 };
+  c.lastTextureIce = -1;
+  c.lastTextureHeat = -1;
+  c.lastTextureWater = -1;
+  c.lastTextureLife = -1;
+  state.collision.postCollisionYears = 0;
+  state.collision.protoMoonProgress = 0;
+  state.collision.protoMoonAngleRad = -1.15;
+  state.collision.ringRemaining = 1.0;
+  state.collision.bioRecovery = 0;
+  recordClimateHistoryPoint(state, true);
+}
+
 export function stepClimateAndLife(
   state: SimulationState,
   dtDays: number,
@@ -59,34 +170,123 @@ export function stepClimateAndLife(
   const dtYears = Math.max(0, dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
   c.eventAgeYears += dtYears;
 
-  if (state.status === OrbitStatus.Collided) {
-    c.tempC = 1850;
-    c.targetTempC = 1850;
-    c.iceCover = 0;
-    c.liquidWater = 0;
-    c.atmosphere = 0;
-    c.axialStability = 0;
-    c.lifeProb = 0;
-    c.factors = { temp: 0, grav: 0, tides: 0, axial: 0 };
-    recordClimateHistoryPoint(state, true);
-    return;
-  }
-
-  const scenario = CLIMATE_SCENARIOS[c.event];
-  const scenarioDecay = computeScenarioDecay(c);
-
   const m1 = state.earthMass;
   const r1 = state.earthRadius;
   const earthGravityRel = state.gravityMultiplier * (m1 / (r1 * r1));
   const rAU = Math.max(0.22, state.solar.rAU);
   const solarFlux = 1 / (rAU * rAU);
 
+  if (state.status === OrbitStatus.Collided) {
+    state.collision.postCollisionYears += dtYears;
+    const age = state.collision.postCollisionYears;
+    state.collision.protoMoonProgress = Math.max(0, Math.min(1, (age - 120) / 420));
+    state.collision.ringRemaining =
+      age <= 1000 ? 1.0 : Math.max(0.03, Math.exp(-(age - 1000) / 3400));
+
+    if (state.collision.protoMoonProgress > 0.02) {
+      const protoDistKm = getProtoMoonDistanceKm(state);
+      const protoMass = getProtoMoonMassEarthUnits(state);
+      const mu =
+        state.gravityMultiplier * (m1 + protoMass) * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
+      const periodDays = Math.max(
+        1.2,
+        2 * Math.PI * Math.sqrt(Math.pow(protoDistKm, 3) / Math.max(1e6, mu))
+      );
+      const visualStepDays = isFastForward ? Math.min(dtDays, 0.35 * periodDays) : dtDays;
+      state.collision.protoMoonAngleRad =
+        (state.collision.protoMoonAngleRad + (2 * Math.PI * visualStepDays) / periodDays) %
+        (Math.PI * 2);
+    }
+
+    const retention = computePostCollisionAtmosphericRetention(state);
+    const targetAtmo = Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention);
+    c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 18.0));
+
+    const tideMult = computeTidalMultiplier(state, 1.0);
+    const tidalHeatK =
+      tideMult > 25 ? Math.min(180, Math.pow((tideMult - 25) / 35, 0.85) * 3.8) : 0;
+
+    const baseAlbedo = Math.min(
+      0.84,
+      Math.max(0.14, 0.16 + 0.58 * c.iceCover + 0.12 * Math.exp(-age / 80))
+    );
+    const bareTempK =
+      PHYSICS_CONSTANTS.BASELINE_BARE_TEMP_K *
+      Math.pow((solarFlux * (1 - baseAlbedo)) / PHYSICS_CONSTANTS.BASELINE_SOLAR_ABSORBED_FRACTION, 0.25);
+    const greenhouseK =
+      33.0 * Math.pow(Math.max(0.01, c.atmosphere), 0.68) +
+      45.0 * Math.exp(-age / 220) * Math.min(1, c.atmosphere);
+    const magmaHeatK = 1520 * Math.exp(-age / 26) + 650 * Math.exp(-age / 190);
+
+    c.targetTempC = Math.max(
+      -245,
+      Math.min(2400, bareTempK + greenhouseK + magmaHeatK + tidalHeatK - 273.15)
+    );
+    c.tempC += (c.targetTempC - c.tempC) * (1 - Math.exp(-dtYears / 3.0));
+    c.seasonalWaveC = 0;
+
+    const vaporAvailability = Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.35));
+    let targetIce = 0;
+    if (c.tempC <= -28) {
+      targetIce = 1.0;
+    } else if (c.tempC >= 12) {
+      targetIce = 0.0;
+    } else {
+      targetIce = 1 / (1 + Math.exp((c.tempC - 1.0) / 6.5));
+    }
+    targetIce *= vaporAvailability;
+    c.iceCover += (targetIce - c.iceCover) * (1 - Math.exp(-dtYears / 24.0));
+
+    const boilStartC = 75 + Math.min(45, c.atmosphere * 24);
+    const boilFullC = boilStartC + 42;
+    const unboiled =
+      c.tempC > boilStartC
+        ? Math.max(0, 1 - (c.tempC - boilStartC) / (boilFullC - boilStartC))
+        : 1.0;
+    const targetWater = Math.max(
+      0,
+      Math.min(0.78, (1 - c.iceCover * 0.96) * unboiled * vaporAvailability * 0.78)
+    );
+    c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / 28.0));
+
+    c.axialStability = 0.18 + 0.56 * state.collision.protoMoonProgress;
+
+    const habitability = evaluateHabitability(
+      c.tempC,
+      c.liquidWater,
+      earthGravityRel,
+      c.atmosphere,
+      tideMult,
+      c.axialStability
+    );
+    c.factors = habitability.factors;
+
+    if (
+      age >= 1500 &&
+      habitability.potentialLife >= 25 &&
+      c.liquidWater >= 0.12 &&
+      c.tempC < 85
+    ) {
+      state.collision.bioRecovery +=
+        (1 - state.collision.bioRecovery) * (1 - Math.exp(-dtYears / 1600));
+    } else if (c.tempC > 105 || c.liquidWater < 0.04) {
+      state.collision.bioRecovery *= Math.exp(-dtYears / 120);
+    }
+
+    const targetLife = habitability.potentialLife * state.collision.bioRecovery;
+    const lifeTau = isFastForward ? 18.0 : 24.0;
+    c.lifeProb +=
+      (targetLife - c.lifeProb) * (1 - Math.exp(-Math.max(dtYears, isFastForward ? dtYears : 0.04) / lifeTau));
+    recordClimateHistoryPoint(state, false);
+    return;
+  }
+
+  const scenario = CLIMATE_SCENARIOS[c.event];
+  const scenarioDecay = computeScenarioDecay(c);
+
   const currDistKm = Math.max(12000, Math.hypot(state.rel.x, state.rel.y, state.rel.z));
   const currDistDL = currDistKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
-  const tideMult =
-    state.status === OrbitStatus.Ruptured
-      ? 0.02
-      : (state.gravityMultiplier * r1) / Math.pow(Math.max(0.22, currDistDL), 3);
+  const tideMult = computeTidalMultiplier(state, currDistDL);
 
   let targetAtmo = 1.0;
   if (earthGravityRel < 0.45) {
@@ -162,63 +362,20 @@ export function stepClimateAndLife(
   const targetWater = Math.max(0, Math.min(1, (1 - c.iceCover * 0.96) * unboiledFraction));
   c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / 5.5));
 
-  let scoreTemp = 1.0;
-  if (effectiveTempC >= 4 && effectiveTempC <= 26) {
-    scoreTemp = 1.0;
-  } else if (effectiveTempC < 4) {
-    if (effectiveTempC > -25) {
-      scoreTemp = 0.38 + 0.62 * ((effectiveTempC + 25) / 29);
-    } else if (effectiveTempC > -85) {
-      scoreTemp = 0.10 + 0.28 * ((effectiveTempC + 85) / 60);
-    } else {
-      scoreTemp = Math.max(0.03, 0.10 * Math.exp((effectiveTempC + 85) / 65));
-    }
-  } else {
-    if (effectiveTempC < 58) {
-      scoreTemp = 0.32 + 0.68 * ((58 - effectiveTempC) / 32);
-    } else if (effectiveTempC < 105) {
-      scoreTemp = 0.04 + 0.28 * ((105 - effectiveTempC) / 47);
-    } else {
-      scoreTemp = 0.0;
-    }
-  }
-  if (c.liquidWater < 0.05 && effectiveTempC > 75) {
-    scoreTemp *= 0.15;
-  }
+  const habitability = evaluateHabitability(
+    effectiveTempC,
+    c.liquidWater,
+    earthGravityRel,
+    c.atmosphere,
+    tideMult,
+    c.axialStability
+  );
+  c.factors = habitability.factors;
 
-  let scoreGrav = 1.0;
-  if (earthGravityRel < 0.55) {
-    scoreGrav = Math.max(0.08, earthGravityRel / 0.55);
-  } else if (earthGravityRel > 1.75) {
-    scoreGrav = Math.max(0.15, 1 - (earthGravityRel - 1.75) * 0.28);
-  }
-  const atmoPenalty =
-    c.atmosphere < 0.45
-      ? Math.max(0.1, c.atmosphere / 0.45)
-      : c.atmosphere > 1.85
-        ? 0.72
-        : 1.0;
-  const scoreGravAtmo = Math.max(0.02, Math.min(1, scoreGrav * atmoPenalty));
-
-  let scoreTides = 1.0;
-  if (tideMult > 3) {
-    scoreTides = Math.max(0.12, 1 / (1 + Math.pow((tideMult - 3) / 55, 0.85)));
-  }
-
-  const scoreAxial = 0.48 + 0.52 * c.axialStability;
-
-  c.factors = {
-    temp: Math.round(scoreTemp * 100),
-    grav: Math.round(scoreGravAtmo * 100),
-    tides: Math.round(scoreTides * 100),
-    axial: Math.round(scoreAxial * 100)
-  };
-
-  let targetLife = scoreTemp * scoreGravAtmo * scoreTides * scoreAxial * 100;
+  let targetLife = habitability.potentialLife;
   if (state.solar.escaped && effectiveTempC < -80 && m1 >= 0.4) {
     targetLife = Math.max(targetLife, 3.5);
   }
-  targetLife = Math.max(0, Math.min(100, targetLife));
 
   const lifeTau = isFastForward ? 1.5 : 2.2;
   const effectiveDtYears = Math.max(dtYears, isFastForward ? dtYears : 0.04);
@@ -226,12 +383,27 @@ export function stepClimateAndLife(
   recordClimateHistoryPoint(state, false);
 }
 
-export function computeClimateVisualFactors(climate: ClimateState): ClimateVisualFactors {
-  const scenario = CLIMATE_SCENARIOS[climate.event];
-  const scenarioDecay = computeScenarioDecay(climate);
+export function computeClimateVisualFactors(
+  state: SimulationState
+): ClimateVisualFactors {
+  const c = state.climate;
+  if (state.status === OrbitStatus.Collided) {
+    const magmaFactor =
+      c.tempC <= DRAPER_POINT_C ? 0 : Math.min(1, (c.tempC - DRAPER_POINT_C) / 1600);
+    return {
+      iceCover: c.iceCover,
+      heatFactor: Math.max(0, Math.min(1, (c.tempC - 40) / 120)),
+      dustFactor: 0.45 * Math.exp(-state.collision.postCollisionYears / 120),
+      magmaFactor
+    };
+  }
+
+  const scenario = CLIMATE_SCENARIOS[c.event];
+  const scenarioDecay = computeScenarioDecay(c);
   return {
-    iceCover: climate.iceCover,
-    heatFactor: Math.max(0, Math.min(1, (climate.tempC - 35) / 75)),
-    dustFactor: scenario.visualDustIntensity * scenarioDecay
+    iceCover: c.iceCover,
+    heatFactor: Math.max(0, Math.min(1, (c.tempC - 35) / 75)),
+    dustFactor: scenario.visualDustIntensity * scenarioDecay,
+    magmaFactor: 0
   };
 }

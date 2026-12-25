@@ -78,6 +78,14 @@ Al impactar:
 - **Densidad media:** `ρ = 5.51 × M / R³` en `g/cm³`.
 - **Desplazamiento del baricentro respecto a la Tierra:** `d × M2 / (M1 + M2)`.
 
-## 5. Asteroides cercanos (`src/rendering/asteroids.ts`)
+## 5. Física N-cuerpos de planetas interiores (`src/physics/solarPlanetsPhysics.ts`)
+
+En lugar de mover todos los planetas sobre círculos rígidos, los planetas rocosos (`Mercurio`, `Venus` y `Marte`) se integran mediante **Runge-Kutta 4** bajo la gravedad simultánea del **Sol**, el sistema **Tierra-Luna** y **Júpiter**:
+
+- En condiciones normales el Sistema Solar permanece estable (el Sol domina con `99.86%` de la masa).
+- Si acercas la Tierra a `0.72 UA` o `1.52 UA`, aumentas su masa o la expulsas cruzando otras órbitas, los encuentros cercanos (`< 0.085 UA`) **alteran realmente la excentricidad** (`e = (r_max - r_min) / (r_max + r_min)`) e incluso pueden expulsar planetas interiores.
+- Júpiter y Saturno mantienen sus órbitas keplerianas por su gran masa relativa.
+
+## 6. Asteroides cercanos (`src/rendering/asteroids.ts`)
 
 Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar y un tirón del sistema Tierra cuando la distancia es menor a `0.25 UA` (amplificado ×120 para que los desvíos sean apreciables en pantalla). Cada cruce por debajo de `0.08 UA` incrementa el contador con un enfriamiento de `45` días. Si un asteroide escapa fuera de `4.5 UA` o cae por debajo de `0.25 UA`, se reinserta cerca de la órbita terrestre.

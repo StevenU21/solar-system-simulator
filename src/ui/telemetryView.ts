@@ -15,9 +15,19 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
   const label = requireElement('hdr-sim-state');
 
   if (state.status === OrbitStatus.Collided) {
-    dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
-    label.textContent = 'COLISIÓN';
-    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
+    if (state.climate.tempC > 525) {
+      dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+      label.textContent = 'COLISIÓN';
+      label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
+    } else if (state.climate.lifeProb >= 5) {
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+      label.textContent = 'RENACIMIENTO';
+      label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-300 leading-none';
+    } else {
+      dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
+      label.textContent = 'POST-IMPACTO';
+      label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-[#f4b860] leading-none';
+    }
   } else if (state.paused) {
     dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
     label.textContent = 'PAUSA';
@@ -42,9 +52,29 @@ function renderLiveStoryAndHints(
   let borderClass = 'border-l-emerald-400';
 
   if (state.status === OrbitStatus.Collided) {
-    title = 'Impacto cataclísmico';
-    text = 'La Luna chocó con la Tierra. Usa Restaurar (R) para reconstruir el sistema.';
-    borderClass = 'border-l-red-400';
+    const temp = state.climate.tempC;
+    const proto = state.collision.protoMoonProgress;
+    if (temp > 525) {
+      title = 'Océano de magma global';
+      text = `La Luna formó un anillo incandescente; la Tierra brilla sobre 525 °C en ${state.solar.rAU.toFixed(2)} UA.`;
+      borderClass = 'border-l-red-400';
+    } else if (state.climate.lifeProb >= 15) {
+      title = 'Tierra renacida con Proto-Luna';
+      text = 'La biosfera resurge sobre los océanos mientras el anillo se disipa y la Proto-Luna migra hacia afuera.';
+      borderClass = 'border-l-emerald-400';
+    } else if (state.climate.iceCover >= 0.25) {
+      title = proto >= 0.25 ? 'Planeta helado con Proto-Luna' : 'Planeta helado con anillo';
+      text = 'La corteza ya no emite luz roja; el vapor re-condensado se congela bajo un anillo rocoso fino.';
+      borderClass = 'border-l-[#5eb8ff]';
+    } else if (state.climate.liquidWater >= 0.15) {
+      title = proto >= 0.25 ? 'Océanos primordiales y Proto-Luna' : 'Océanos primordiales estériles';
+      text = 'El vapor retenido volvió a llover formando mares sobre basalto oscuro; una nueva luna orbita afuera.';
+      borderClass = 'border-l-[#5eb8ff]';
+    } else {
+      title = 'Corteza basáltica oscura';
+      text = 'Por debajo de 525 °C la incandescencia se apagó; el anillo se enfría a roca gris y polvo fino.';
+      borderClass = 'border-l-[#f4b860]';
+    }
   } else if (state.solar.escaped) {
     title = 'Tierra errante sin Sol';
     text = 'La radiación solar cae hacia cero y los océanos se congelan en el espacio.';
@@ -85,7 +115,14 @@ function renderLiveStoryAndHints(
 
   const moonHint = requireElement('lab-moon-hint');
   if (state.status === OrbitStatus.Collided) {
-    moonHint.textContent = 'La Luna se desintegró tras el impacto. Pulsa Restaurar para recrearla.';
+    const proto = state.collision.protoMoonProgress;
+    if (state.collision.postCollisionYears < 25) {
+      moonHint.textContent = 'Anillo lunar caliente enfriándose rápido hacia roca gris.';
+    } else if (proto >= 0.25) {
+      moonHint.textContent = `Más allá del límite de Roche se agrupa una Proto-Luna (${Math.round(proto * 100)}%).`;
+    } else {
+      moonHint.textContent = 'Restos lunares enfriados formando un anillo rocoso cada vez más fino.';
+    }
   } else if (state.status === OrbitStatus.Ruptured) {
     moonHint.textContent = 'La Luna superó la Esfera de Hill y se aleja de la Tierra.';
   } else if (telemetry.currentDistanceDL < 0.65) {
@@ -154,8 +191,22 @@ function renderClimateTab(
   let climateLabel = 'Templado Habitable';
   let climateClass = 'font-medium text-emerald-300';
   if (state.status === OrbitStatus.Collided) {
-    climateLabel = 'Superficie Fundida';
-    climateClass = 'font-medium text-red-300';
+    if (c.tempC > 525) {
+      climateLabel = 'Océano de Magma';
+      climateClass = 'font-medium text-red-300';
+    } else if (c.lifeProb >= 15) {
+      climateLabel = 'Renacimiento Biológico';
+      climateClass = 'font-medium text-emerald-300';
+    } else if (c.iceCover >= 0.25) {
+      climateLabel = 'Mundo Helado Estéril';
+      climateClass = 'font-medium text-[#5eb8ff]';
+    } else if (c.liquidWater >= 0.15) {
+      climateLabel = 'Océano Primordial';
+      climateClass = 'font-medium text-[#5eb8ff]';
+    } else {
+      climateLabel = 'Basalto Oscuro';
+      climateClass = 'font-medium text-slate-300';
+    }
   } else if (c.tempC < -30) {
     climateLabel = 'Tierra Bola de Nieve';
     climateClass = 'font-medium text-[#5eb8ff]';
@@ -209,7 +260,25 @@ function renderClimateTab(
 
   let summary = 'Ecosistemas estables con océanos líquidos y clima moderado.';
   if (state.status === OrbitStatus.Collided) {
-    summary = 'Extinción total instantánea: el impacto vaporizó la corteza y los océanos.';
+    if (c.tempC > 525) {
+      summary =
+        'Por encima de 525 °C (punto de Draper) la lava emite luz roja visible. La gravedad retiene una atmósfera densa de vapor y CO2.';
+    } else if (c.lifeProb >= 15) {
+      summary =
+        'La vida microbiana y vegetal vuelve a colonizar continentes y océanos bajo la Proto-Luna mientras el anillo residual se desvanece.';
+    } else if (c.iceCover >= 0.25) {
+      summary =
+        'Bajo 525 °C desaparece la incandescencia; el vapor retenido se congela sobre el basalto oscuro mientras el anillo se adelgaza.';
+    } else if (c.liquidWater >= 0.15) {
+      const potential =
+        c.factors.temp >= 50 && c.factors.grav >= 50
+          ? 'La habitabilidad física ya se recuperó, pero el planeta sigue estéril: el renacimiento biológico inicia tras ~1,500 años.'
+          : 'El vapor de agua volvió a condensarse en océanos oscuros estériles.';
+      summary = potential;
+    } else {
+      summary =
+        'La corteza ya se enfrió bajo 525 °C y se ve negra/gris sin brillo rojo, envuelta por vapor residual y un anillo de roca gris.';
+    }
   } else if (state.solar.escaped) {
     summary =
       'Al perder al Sol, la Tierra se congela hacia el cero absoluto; solo sobreviviría vida microbiana en fosas geotérmicas profundas.';
@@ -251,15 +320,43 @@ function renderOrbitTab(
 ): void {
   const statusBadge = requireElement('orb-status-badge');
   const collisionCard = requireElement('collision-card');
+  const collDesc = requireElement('coll-desc');
+  const isCollided = state.status === OrbitStatus.Collided;
+  const hasSatellite = telemetry.hasActiveSatellite;
 
-  if (state.status === OrbitStatus.Collided) {
-    statusBadge.textContent = 'Destruidos';
-    statusBadge.className = 'text-[11px] font-medium text-red-300';
+  if (isCollided) {
+    const proto = state.collision.protoMoonProgress;
+    const isHot = state.climate.tempC > 525;
+    statusBadge.textContent =
+      state.climate.lifeProb >= 15
+        ? 'Renacida + Proto-Luna'
+        : hasSatellite
+          ? 'Tierra + Proto-Luna'
+          : 'Tierra + Anillo';
+    statusBadge.className =
+      state.climate.lifeProb >= 15
+        ? 'text-[11px] font-medium text-emerald-300'
+        : 'text-[11px] font-medium text-[#f4b860]';
+
     collisionCard.classList.remove('hidden');
+    collisionCard.className = isHot
+      ? 'px-3.5 py-3 bg-red-500/10 border-l-2 border-red-400 space-y-1'
+      : 'px-3.5 py-3 bg-blue-300/[0.06] border-l-2 border-[#f4b860] space-y-1';
     requireElement('coll-vel').textContent =
       `Velocidad: ${state.collision.impactVelocityKmS.toFixed(1)} km/s`;
     requireElement('coll-energy').textContent =
       `Energía: ${state.collision.energyJoules.toExponential(2)} J (${state.collision.chicxulubEquivalent.toExponential(1)}× Chicxulub)`;
+    requireElement('coll-age').textContent =
+      proto >= 0.02
+        ? `Tras impacto: ${Math.round(state.collision.postCollisionYears).toLocaleString('es')} a · Proto-Luna ${Math.round(proto * 100)}%`
+        : `Tras el impacto: ${state.collision.postCollisionYears.toFixed(1)} años`;
+    collDesc.textContent = isHot
+      ? 'La Tierra sigue en su órbita solar como océano de magma bajo un anillo caliente recién formado.'
+      : state.climate.lifeProb >= 15
+        ? 'El anillo residual se disipa lentamente mientras la Proto-Luna se aleja por fricción de marea y estabiliza el eje.'
+        : hasSatellite
+          ? 'La Proto-Luna ya orbita fuera del límite de Roche generando mareas reales y alejándose gradualmente.'
+          : 'La corteza ya se enfrió bajo 525 °C; los restos lunares orbitan como anillo rocoso cada vez más plano.';
   } else {
     collisionCard.classList.add('hidden');
     if (state.status === OrbitStatus.Ruptured) {
@@ -274,16 +371,15 @@ function renderOrbitTab(
     }
   }
 
-  const isCollided = state.status === OrbitStatus.Collided;
-  requireElement('orb-dist-now').textContent = isCollided
-    ? '0.00× DL'
-    : `${telemetry.currentDistanceDL.toFixed(2)}× DL`;
-  requireElement('orb-dist-km').textContent = isCollided
-    ? 'Impacto directo'
-    : `${Math.round(telemetry.currentDistanceKm).toLocaleString('es')} km`;
-  requireElement('orb-hill-pct').textContent = isCollided
-    ? '--'
-    : `${telemetry.hillOccupancyPct.toFixed(1)}%`;
+  requireElement('orb-dist-now').textContent = hasSatellite
+    ? `${telemetry.currentDistanceDL.toFixed(2)}× DL`
+    : 'Anillo';
+  requireElement('orb-dist-km').textContent = hasSatellite
+    ? `${Math.round(telemetry.currentDistanceKm).toLocaleString('es')} km`
+    : `Anillo ${Math.round(state.collision.ringRemaining * 100)}%`;
+  requireElement('orb-hill-pct').textContent = hasSatellite
+    ? `${telemetry.hillOccupancyPct.toFixed(1)}%`
+    : '--';
   requireElement('orb-hill-km').textContent =
     `R_Hill: ${(telemetry.hillRadiusKm / 1e6).toFixed(2)}M km`;
 
@@ -298,21 +394,44 @@ function renderOrbitTab(
           ? 'Sin mareas lunares'
           : 'Mareas moderadas';
   requireElement('orb-period').textContent =
-    state.status === OrbitStatus.Ruptured || isCollided
+    state.status === OrbitStatus.Ruptured || !hasSatellite
       ? 'Sin órbita'
-      : `${telemetry.orbitalPeriodDays.toFixed(1)} días`;
-  requireElement('orb-bary').textContent =
-    `Baricentro: ${(telemetry.barycenterOffsetKm / 1000).toFixed(1)}k km`;
+      : telemetry.orbitalPeriodDays < 2
+        ? `${(telemetry.orbitalPeriodDays * 24).toFixed(1)} h`
+        : `${telemetry.orbitalPeriodDays.toFixed(1)} días`;
+  requireElement('orb-bary').textContent = hasSatellite
+    ? `Baricentro: ${telemetry.barycenterOffsetKm < 1000 ? `${Math.round(telemetry.barycenterOffsetKm)} km` : `${(telemetry.barycenterOffsetKm / 1000).toFixed(1)}k km`}`
+    : 'Sin satélite';
 
   const gEarth = telemetry.earthSurfaceGravityRel;
   const gMoon = telemetry.moonSurfaceGravityRel;
   requireElement('phys-earth-g').textContent =
     `${(gEarth * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gEarth.toFixed(2)} g)`;
   requireElement('phys-earth-dens').textContent = `${telemetry.earthDensityGcm3.toFixed(2)} g/cm³`;
-  requireElement('phys-moon-g').textContent =
-    `${(gMoon * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gMoon.toFixed(2)} g)`;
-  requireElement('phys-moon-dens').textContent =
-    `${telemetry.moonDensityGcm3.toFixed(2)} g/cm³`;
+  requireElement('phys-moon-label').textContent = telemetry.satelliteLabel;
+  requireElement('phys-moon-g').textContent = hasSatellite
+    ? `${(gMoon * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gMoon.toFixed(2)} g)`
+    : '--';
+  requireElement('phys-moon-dens').textContent = hasSatellite
+    ? `${telemetry.moonDensityGcm3.toFixed(2)} g/cm³`
+    : '--';
+}
+
+function formatPlanetStatus(
+  eccentricity: number,
+  encounters: number,
+  ejected: boolean
+): string {
+  if (ejected) {
+    return 'Expulsado';
+  }
+  if (encounters > 0 || eccentricity > 0.04) {
+    return `Desviado (e=${eccentricity.toFixed(3)})`;
+  }
+  if (eccentricity > 0.008) {
+    return `Perturbado (e=${eccentricity.toFixed(3)})`;
+  }
+  return `Estable (e=${eccentricity.toFixed(3)})`;
 }
 
 function renderPlanetsTab(
@@ -323,16 +442,48 @@ function renderPlanetsTab(
   requireElement('sys-total-mass').textContent = `${telemetry.totalMass.toFixed(2)} M⊕`;
   requireElement('sys-jupiter-ratio').textContent =
     `${telemetry.jupiterMassPct.toFixed(2)}% de Júpiter · ${telemetry.sunMassPct.toFixed(4)}% del Sol`;
-  requireElement('imp-venus-pull').textContent = `${pull.toFixed(2)}× tirón`;
-  requireElement('imp-mars-pull').textContent = `${pull.toFixed(2)}× tirón`;
-  requireElement('imp-venus-desc').textContent =
-    pull > 4
-      ? 'Perturbación secular intensa: la excentricidad orbital de Venus oscilaría de forma notable.'
-      : 'Perturbación sutil acumulada durante millones de años en la resonancia interior.';
-  requireElement('imp-mars-desc').textContent =
-    pull > 4
-      ? 'Riesgo de desestabilización gradual de Marte y alteración severa de su inclinación axial.'
-      : 'Amplificación moderada de los ciclos orbitales y climáticos marcianos.';
+
+  const venus = state.solarPlanets.find((body) => body.name === 'Venus');
+  const mars = state.solarPlanets.find((body) => body.name === 'Marte');
+
+  const venusPullEl = requireElement('imp-venus-pull');
+  if (venus) {
+    venusPullEl.textContent = formatPlanetStatus(
+      venus.eccentricity,
+      venus.closeEncounters,
+      venus.ejected
+    );
+    venusPullEl.className = venus.ejected
+      ? 'font-mono-tech text-red-300'
+      : venus.closeEncounters > 0 || venus.eccentricity > 0.04
+        ? 'font-mono-tech text-[#f4b860]'
+        : 'font-mono-tech text-[#5eb8ff]';
+    requireElement('imp-venus-desc').textContent = venus.ejected
+      ? 'Un encuentro cercano lanzó a Venus fuera de su órbita solar.'
+      : venus.closeEncounters > 0
+        ? `${venus.closeEncounters} encuentro(s) cercano(s) con la Tierra alteraron su trayectoria (tirón ${pull.toFixed(1)}×).`
+        : 'Física N-cuerpos activa: sin acercamientos, el Sol mantiene casi intacta su órbita.';
+  }
+
+  const marsPullEl = requireElement('imp-mars-pull');
+  if (mars) {
+    marsPullEl.textContent = formatPlanetStatus(
+      mars.eccentricity,
+      mars.closeEncounters,
+      mars.ejected
+    );
+    marsPullEl.className = mars.ejected
+      ? 'font-mono-tech text-red-300'
+      : mars.closeEncounters > 0 || mars.eccentricity > 0.04
+        ? 'font-mono-tech text-[#f4b860]'
+        : 'font-mono-tech text-[#5eb8ff]';
+    requireElement('imp-mars-desc').textContent = mars.ejected
+      ? 'Un encuentro cercano lanzó a Marte hacia el espacio exterior.'
+      : mars.closeEncounters > 0
+        ? `${mars.closeEncounters} encuentro(s) cercano(s) modificaron su excentricidad orbital (tirón ${pull.toFixed(1)}×).`
+        : 'Física N-cuerpos activa frente al Sol, la Tierra y Júpiter; acércalo o sube la masa terrestre para desviarlo.';
+  }
+
   requireElement('imp-asteroids').textContent = `${state.asteroidsDeflected} desvíos`;
 }
 
@@ -342,18 +493,19 @@ function renderSkyTab(
 ): void {
   const phase = telemetry.phase;
   const badge = requireElement('sky-phase-badge');
-  badge.textContent =
-    state.status === OrbitStatus.Collided
-      ? 'Planetas destruidos'
-      : `${phase.name} · ${phase.illumPct}%`;
+  badge.textContent = telemetry.hasActiveSatellite
+    ? `${phase.name} · ${phase.illumPct}%`
+    : phase.name;
 
-  if (state.status === OrbitStatus.Collided) {
-    requireElement('sky-ang-size').textContent = 'Escombros';
-    requireElement('sky-deg').textContent = 'Nube incandescente';
-    requireElement('sky-brightness').textContent = 'Resplandor ígneo';
-    requireElement('sky-bright-max').textContent = 'Sin fases lunares';
+  if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
+    requireElement('sky-ang-size').textContent = 'Anillo';
+    requireElement('sky-deg').textContent = 'Arco en el horizonte';
+    requireElement('sky-brightness').textContent =
+      state.collision.postCollisionYears < 25 ? 'Resplandor ígneo' : 'Brillo rocoso';
+    requireElement('sky-bright-max').textContent =
+      `Densidad ${Math.round(state.collision.ringRemaining * 100)}%`;
     requireElement('sky-desc').textContent =
-      'Tras la destrucción mutua, el cielo nocturno ya no existe: un disco ardiente de roca pulverizada rodea el vacío.';
+      'En lugar de la Luna, un enorme anillo de escombros cruza el cielo, enfriándose de naranja incandescente a polvo gris.';
   } else {
     const liveBright = telemetry.liveBrightnessMultiplier;
     const fullBright = telemetry.fullBrightnessMultiplier;
@@ -367,11 +519,13 @@ function renderSkyTab(
       `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
 
     const desc =
-      state.status === OrbitStatus.Ruptured
-        ? 'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
-        : phase.isSolarEclipse
-          ? 'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
-          : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
+      state.status === OrbitStatus.Collided
+        ? `Anillo residual (${Math.round(state.collision.ringRemaining * 100)}%) y Proto-Luna en fase ${phase.name.toLowerCase()} (${phase.illumPct}%), ocupando ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`
+        : state.status === OrbitStatus.Ruptured
+          ? 'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
+          : phase.isSolarEclipse
+            ? 'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
+            : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
     requireElement('sky-desc').textContent = desc;
   }
 

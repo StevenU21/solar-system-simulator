@@ -26,7 +26,10 @@ import {
   setCollisionCourseVelocity,
   stepBinaryHillRK4
 } from './physics/binaryOrbit';
-import { stepClimateAndLife } from './physics/climateEngine';
+import {
+  initializePostCollisionClimate,
+  stepClimateAndLife
+} from './physics/climateEngine';
 import { calculateCollisionMetrics } from './physics/collisionPhysics';
 import {
   computeTelemetrySnapshot,
@@ -38,6 +41,7 @@ import {
   resetSolarOrbit,
   stepSolarOrbitRK4
 } from './physics/solarOrbit';
+import { stepSolarPlanetsPhysics } from './physics/solarPlanetsPhysics';
 import { createAsteroids, stepAsteroids } from './rendering/asteroids';
 import {
   bindCameraInputs,
@@ -57,9 +61,8 @@ import {
 import {
   clearBinaryTrails,
   clearHelioTrail,
+  clearInnerPlanetTrails,
   createSolarScene,
-  resetSolarPlanets,
-  stepSolarPlanets,
   syncEarthClimateVisuals,
   syncEarthScale,
   updateSceneTransforms
@@ -108,17 +111,36 @@ function bootstrap(): void {
     }
   };
 
+  const announcePlanetEvents = (
+    events: ReturnType<typeof stepSolarPlanetsPhysics>
+  ): void => {
+    for (const event of events) {
+      if (event.type === 'ejected') {
+        showToast(
+          `La gravedad alteró tanto la órbita que ${event.planetName} salió expulsado del Sistema Solar.`,
+          ToastVariant.Danger
+        );
+      } else {
+        showToast(
+          `Encuentro cercano: la Tierra perturbó la órbita de ${event.planetName}.`,
+          ToastVariant.Warn
+        );
+      }
+    }
+  };
+
   const handleCollision = (impactVelocityKmPerDay: number): void => {
     if (state.status === OrbitStatus.Collided) {
       return;
     }
     state.status = OrbitStatus.Collided;
     state.collision = calculateCollisionMetrics(state, impactVelocityKmPerDay);
-    spawnCollisionDebris(sceneCtx, collisionEffects);
-    stepClimateAndLife(state, 0.1, false);
+    initializePostCollisionClimate(state);
+    spawnCollisionDebris(sceneCtx, collisionEffects, state.earthRadius);
+    syncEarthClimateVisuals(sceneCtx, state);
     refreshTelemetry();
     showToast(
-      'Colisión planetaria: la Tierra y la Luna han quedado destruidas.',
+      'Impacto lunar: nace una Tierra de magma rodeada por un anillo de escombros.',
       ToastVariant.Danger
     );
   };
@@ -154,12 +176,20 @@ function bootstrap(): void {
 
     state.daysElapsed += totalJumpDays;
 
+    const encountered = new Map<string, 'encounter' | 'ejected'>();
     for (let i = 0; i < steps; i++) {
       stepSolarOrbitRK4(state, stepDays);
+      const events = stepSolarPlanetsPhysics(state, stepDays);
+      for (const ev of events) {
+        if (ev.type === 'ejected' || !encountered.has(ev.planetName)) {
+          encountered.set(ev.planetName, ev.type);
+        }
+      }
       stepClimateAndLife(state, stepDays, true);
     }
-
-    stepSolarPlanets(sceneCtx, state.gravityMultiplier, totalJumpDays);
+    announcePlanetEvents(
+      Array.from(encountered, ([planetName, type]) => ({ planetName, type }))
+    );
 
     if (state.status !== OrbitStatus.Collided) {
       const muVal = getBinaryMuKm3PerDay2(state);
@@ -191,7 +221,7 @@ function bootstrap(): void {
 
   const handleResetSimulation = (): void => {
     resetSimulationState(state);
-    resetSolarPlanets(sceneCtx);
+    clearInnerPlanetTrails(sceneCtx);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -215,7 +245,7 @@ function bootstrap(): void {
     }
 
     resetSimulationState(state);
-    resetSolarPlanets(sceneCtx);
+    clearInnerPlanetTrails(sceneCtx);
     clearCollisionDebris(sceneCtx, collisionEffects, state);
     clearHelioTrail(sceneCtx);
     clearBinaryTrails(sceneCtx);
@@ -419,7 +449,7 @@ function bootstrap(): void {
       }
 
       stepClimateAndLife(state, dtDays, scaleConfig.isFastForward);
-      stepSolarPlanets(sceneCtx, state.gravityMultiplier, dtDays);
+      announcePlanetEvents(stepSolarPlanetsPhysics(state, dtDays));
 
       if (state.status !== OrbitStatus.Collided) {
         const hillDt = scaleConfig.isFastForward ? Math.min(dtDays, 8.0) : dtDays;
@@ -439,7 +469,7 @@ function bootstrap(): void {
     updateSceneTransforms(sceneCtx, state);
     updateCameraTransform(sceneCtx, state);
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
-    updateLabelsOverlay(labelsOverlay, sceneCtx, state);
+    updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, state);
 
     uiFrameCounter++;
     if (uiFrameCounter % 5 === 0) {

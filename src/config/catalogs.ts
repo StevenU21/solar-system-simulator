@@ -14,11 +14,11 @@ import {
 } from './enums';
 
 export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
-  Object.freeze({ name: 'Mercurio', au: 0.39, periodDays: 87.97, visualRadius: 0.72, colorHex: 0xa8a29e, initialAngle: 0.9 }),
-  Object.freeze({ name: 'Venus', au: 0.72, periodDays: 224.7, visualRadius: 1.25, colorHex: 0xfcd34d, initialAngle: 2.4 }),
-  Object.freeze({ name: 'Marte', au: 1.52, periodDays: 686.98, visualRadius: 0.92, colorHex: 0xf97316, initialAngle: -0.7 }),
-  Object.freeze({ name: 'Júpiter', au: 2.85, periodDays: 4332.59, visualRadius: 3.85, colorHex: 0xd97706, initialAngle: 1.1 }),
-  Object.freeze({ name: 'Saturno', au: 4.15, periodDays: 10759.22, visualRadius: 3.15, colorHex: 0xeab308, initialAngle: -2.1, hasRings: true })
+  Object.freeze({ name: 'Mercurio', au: 0.39, periodDays: 87.97, visualRadius: 0.72, colorHex: 0xa8a29e, initialAngle: 0.9, massEarthUnits: 0.055, isInnerNBody: true }),
+  Object.freeze({ name: 'Venus', au: 0.72, periodDays: 224.7, visualRadius: 1.25, colorHex: 0xfcd34d, initialAngle: 2.4, massEarthUnits: 0.815, isInnerNBody: true }),
+  Object.freeze({ name: 'Marte', au: 1.52, periodDays: 686.98, visualRadius: 0.92, colorHex: 0xf97316, initialAngle: -0.7, massEarthUnits: 0.107, isInnerNBody: true }),
+  Object.freeze({ name: 'Júpiter', au: 2.85, periodDays: 4332.59, visualRadius: 3.85, colorHex: 0xd97706, initialAngle: 1.1, massEarthUnits: 317.8, isInnerNBody: false }),
+  Object.freeze({ name: 'Saturno', au: 4.15, periodDays: 10759.22, visualRadius: 3.15, colorHex: 0xeab308, initialAngle: -2.1, massEarthUnits: 95.16, isInnerNBody: false, hasRings: true })
 ]);
 
 export const CLIMATE_SCENARIOS: Readonly<Record<ClimateScenario, ClimateScenarioConfig>> = Object.freeze({
@@ -87,7 +87,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     id: 'moon_impact',
     tag: 'Impacto',
     title: '¿Y si la Luna cae a la Tierra?',
-    description: 'Lanza la Luna en rumbo de colisión directa y observa el impacto en 3D.',
+    description: 'Lanza la Luna contra la Tierra y observa nacer un planeta de magma con anillo.',
     cameraMode: CameraMode.Earth,
     timeScale: TimeScale.Days,
     speedMultiplier: 1.0,
@@ -107,7 +107,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     id: 'venus_orbit',
     tag: 'Calor',
     title: '¿Y si orbitáramos como Venus?',
-    description: 'Acerca la Tierra a 0.72 UA y observa cómo hierven los océanos.',
+    description: 'Acerca la Tierra a 0.72 UA: hierven los océanos y puede perturbar a Venus.',
     cameraMode: CameraMode.Earth,
     timeScale: TimeScale.Years,
     speedMultiplier: 1.2,

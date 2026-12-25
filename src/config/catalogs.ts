@@ -2,6 +2,7 @@ import {
   BodyPresetConfig,
   CameraPresetConfig,
   ClimateScenarioConfig,
+  ExperimentConfig,
   SolarPlanetConfig,
   TimeScaleConfig
 } from '../types/simulation';
@@ -80,3 +81,67 @@ export const TIME_SCALES: Readonly<Record<TimeScale, TimeScaleConfig>> = Object.
   [TimeScale.Years]: Object.freeze({ baseDaysPerSecond: 365.25, isFastForward: true }),
   [TimeScale.Decades]: Object.freeze({ baseDaysPerSecond: 1826.25, isFastForward: true })
 });
+
+export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
+  Object.freeze({
+    id: 'moon_impact',
+    tag: 'Impacto',
+    title: '¿Y si la Luna cae a la Tierra?',
+    description: 'Lanza la Luna en rumbo de colisión directa y observa el impacto en 3D.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Days,
+    speedMultiplier: 1.0,
+    launchCollision: true
+  }),
+  Object.freeze({
+    id: 'lose_moon',
+    tag: 'Órbita',
+    title: '¿Y si perdemos la Luna?',
+    description: 'Aleja la Luna al límite de Hill hasta que el Sol la arranque de su órbita.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Months,
+    speedMultiplier: 1.4,
+    moonDistanceDL: 3.25
+  }),
+  Object.freeze({
+    id: 'venus_orbit',
+    tag: 'Calor',
+    title: '¿Y si orbitáramos como Venus?',
+    description: 'Acerca la Tierra a 0.72 UA y observa cómo hierven los océanos.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Years,
+    speedMultiplier: 1.2,
+    sunDistanceAU: 0.72
+  }),
+  Object.freeze({
+    id: 'rogue_earth',
+    tag: 'Escape',
+    title: '¿Y si salimos del Sistema Solar?',
+    description: 'Expulsa la Tierra al espacio interestelar y mira cómo se congela sin Sol.',
+    cameraMode: CameraMode.Inner,
+    timeScale: TimeScale.Years,
+    speedMultiplier: 1.0,
+    ejectSolar: true
+  }),
+  Object.freeze({
+    id: 'ice_age',
+    tag: 'Clima',
+    title: '¿Y si vuelve la Era de Hielo?',
+    description: 'Activa el enfriamiento global y observa cómo el hielo avanza hacia el ecuador.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Years,
+    speedMultiplier: 1.4,
+    climateScenario: ClimateScenario.IceAge
+  }),
+  Object.freeze({
+    id: 'super_earth',
+    tag: 'Gravedad',
+    title: '¿Y si la Tierra fuera una Supertierra?',
+    description: 'Multiplica la masa a 4.5 M⊕ para ver una atmósfera densa y órbitas rápidas.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Days,
+    speedMultiplier: 1.0,
+    earthMass: 4.5,
+    earthRadius: 1.55
+  })
+]);

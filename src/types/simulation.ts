@@ -72,6 +72,31 @@ export interface CameraState {
   pinchDistance: number;
 }
 
+export type ExperimentId =
+  | 'moon_impact'
+  | 'lose_moon'
+  | 'venus_orbit'
+  | 'rogue_earth'
+  | 'ice_age'
+  | 'super_earth';
+
+export interface ExperimentConfig {
+  readonly id: ExperimentId;
+  readonly tag: string;
+  readonly title: string;
+  readonly description: string;
+  readonly cameraMode: CameraMode;
+  readonly timeScale: TimeScale;
+  readonly speedMultiplier: number;
+  readonly moonDistanceDL?: number;
+  readonly earthMass?: number;
+  readonly earthRadius?: number;
+  readonly sunDistanceAU?: number;
+  readonly climateScenario?: ClimateScenario;
+  readonly launchCollision?: boolean;
+  readonly ejectSolar?: boolean;
+}
+
 export interface SimulationState {
   initialDistanceDL: number;
   earthMass: number;
@@ -94,6 +119,7 @@ export interface SimulationState {
   cameraMode: CameraMode;
   cam: CameraState;
   showLabels: boolean;
+  activeExperimentId: ExperimentId | null;
 }
 
 export interface SolarPlanetConfig {

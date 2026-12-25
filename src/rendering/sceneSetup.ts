@@ -170,7 +170,7 @@ export function createSolarScene(
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x05070b, 1);
+  renderer.setClearColor(0x080e1c, 1);
   container.appendChild(renderer.domElement);
 
   const ambientLight = new THREE.AmbientLight(0x1e293b, 0.65);
@@ -417,6 +417,12 @@ export function stepSolarPlanets(
   const sqrtG = Math.sqrt(gravityMultiplier);
   for (const planet of ctx.planets) {
     planet.angle += ((2 * Math.PI) / planet.config.periodDays) * sqrtG * dtDays;
+  }
+}
+
+export function resetSolarPlanets(ctx: SceneContext): void {
+  for (const planet of ctx.planets) {
+    planet.angle = planet.config.initialAngle;
   }
 }
 

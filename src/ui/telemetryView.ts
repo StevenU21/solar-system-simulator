@@ -1,5 +1,6 @@
+import { CLIMATE_SCENARIOS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { OrbitStatus } from '../config/enums';
+import { ClimateScenario, OrbitStatus } from '../config/enums';
 import { renderClimateChart } from '../rendering/climateChart';
 import { renderSkyPreview } from '../rendering/skyCanvas';
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
@@ -16,15 +17,104 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
   if (state.status === OrbitStatus.Collided) {
     dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
     label.textContent = 'COLISIÓN';
-    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-400 leading-none';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
   } else if (state.paused) {
-    dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+    dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
     label.textContent = 'PAUSA';
-    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-amber-400 leading-none';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-[#f4b860] leading-none';
   } else {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
     label.textContent = 'EN VIVO';
-    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-400 leading-none';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-300 leading-none';
+  }
+}
+
+function renderLiveStoryAndHints(
+  state: SimulationState,
+  telemetry: TelemetrySnapshot
+): void {
+  const banner = requireElement('live-story-banner');
+  const titleEl = requireElement('live-story-title');
+  const textEl = requireElement('live-story-text');
+
+  let title = 'Planeta en equilibrio';
+  let text = 'Clima templado, océanos líquidos y órbita lunar estable.';
+  let borderClass = 'border-l-emerald-400';
+
+  if (state.status === OrbitStatus.Collided) {
+    title = 'Impacto cataclísmico';
+    text = 'La Luna chocó con la Tierra. Usa Restaurar (R) para reconstruir el sistema.';
+    borderClass = 'border-l-red-400';
+  } else if (state.solar.escaped) {
+    title = 'Tierra errante sin Sol';
+    text = 'La radiación solar cae hacia cero y los océanos se congelan en el espacio.';
+    borderClass = 'border-l-[#5eb8ff]';
+  } else if (state.status === OrbitStatus.Ruptured) {
+    title = 'La Luna escapó';
+    text = 'Sin su satélite, el eje terrestre oscila y las estaciones se vuelven extremas.';
+    borderClass = 'border-l-[#f4b860]';
+  } else if (state.climate.tempC > 65) {
+    title = 'Invernadero desbocado';
+    text = 'El calor extremo evapora los océanos y reduce la probabilidad de vida.';
+    borderClass = 'border-l-red-400';
+  } else if (state.climate.iceCover > 0.75) {
+    title = 'Glaciación profunda';
+    text = 'El hielo refleja la luz solar y atrapa a la Tierra en un frío severo.';
+    borderClass = 'border-l-[#5eb8ff]';
+  } else if (state.climate.event !== ClimateScenario.Normal) {
+    title = `Escenario: ${CLIMATE_SCENARIOS[state.climate.event].label}`;
+    text = 'Observa la gráfica de historial o pulsa +10a para ver la evolución climática.';
+    borderClass = 'border-l-[#f4b860]';
+  } else if (state.earthMass >= 3.0) {
+    title = 'Mundo tipo Supertierra';
+    text = 'La alta gravedad retiene una atmósfera densa y acelera la órbita lunar.';
+    borderClass = 'border-l-[#5eb8ff]';
+  } else if (telemetry.earthSurfaceGravityRel < 0.45) {
+    title = 'Gravedad insuficiente';
+    text = 'La atmósfera escapa poco a poco hacia el espacio y cae la habitabilidad.';
+    borderClass = 'border-l-[#f4b860]';
+  } else if (state.status === OrbitStatus.Perturbed) {
+    title = 'Órbita lunar perturbada';
+    text = 'La gravedad del Sol deforma la trayectoria de la Luna y amenaza con romperla.';
+    borderClass = 'border-l-[#f4b860]';
+  }
+
+  banner.className = `px-3.5 py-2.5 bg-blue-300/[0.05] border-b border-blue-200/15 border-l-2 ${borderClass} space-y-0.5`;
+  titleEl.textContent = title;
+  textEl.textContent = text;
+
+  const moonHint = requireElement('lab-moon-hint');
+  if (state.status === OrbitStatus.Collided) {
+    moonHint.textContent = 'La Luna se desintegró tras el impacto. Pulsa Restaurar para recrearla.';
+  } else if (state.status === OrbitStatus.Ruptured) {
+    moonHint.textContent = 'La Luna superó la Esfera de Hill y se aleja de la Tierra.';
+  } else if (telemetry.currentDistanceDL < 0.65) {
+    moonHint.textContent = 'Muy cerca: mareas gigantes y riesgo alto de colisión.';
+  } else if (telemetry.hillOccupancyPct > 55) {
+    moonHint.textContent = 'Cerca del límite de Hill: el Sol puede arrancar la Luna de su órbita.';
+  } else {
+    moonHint.textContent = 'Órbita estable con mareas oceánicas regulares.';
+  }
+
+  const earthHint = requireElement('lab-earth-hint');
+  const g = telemetry.earthSurfaceGravityRel;
+  if (g < 0.45) {
+    earthHint.textContent = `Gravedad ${g.toFixed(2)} g: demasiado baja, la atmósfera escapa al espacio.`;
+  } else if (g > 1.75) {
+    earthHint.textContent = `Gravedad ${g.toFixed(2)} g: atmósfera muy densa y fuerte peso superficial.`;
+  } else {
+    earthHint.textContent = `Gravedad ${g.toFixed(2)} g: retiene bien una atmósfera habitable.`;
+  }
+
+  const sunHint = requireElement('lab-sun-hint');
+  if (state.solar.escaped) {
+    sunHint.textContent = 'Fuera de órbita solar: sin calor del Sol la superficie se congela.';
+  } else if (state.solar.rAU < 0.85) {
+    sunHint.textContent = 'Demasiado cerca del Sol: calor extremo y evaporación oceánica.';
+  } else if (state.solar.rAU > 1.38) {
+    sunHint.textContent = 'Zona fría: la luz solar es débil y el agua tiende a congelarse.';
+  } else {
+    sunHint.textContent = 'Zona habitable: permite océanos líquidos estables.';
   }
 }
 
@@ -40,11 +130,11 @@ function renderHeaderHud(
 function renderSolarStatusPill(state: SimulationState): void {
   const solarPill = requireElement('solar-status-pill');
   if (state.solar.escaped) {
-    solarPill.textContent = 'Escape solar';
-    solarPill.className = 'text-[10px] font-mono-tech text-red-400';
+    solarPill.textContent = 'Escape';
+    solarPill.className = 'text-[9px] font-mono-tech text-red-300';
   } else {
-    solarPill.textContent = `${state.solar.rAU.toFixed(2)} UA · Estable`;
-    solarPill.className = 'text-[10px] font-mono-tech text-emerald-400';
+    solarPill.textContent = `${state.solar.rAU.toFixed(2)} UA`;
+    solarPill.className = 'text-[9px] font-mono-tech text-emerald-300';
   }
 }
 
@@ -62,22 +152,22 @@ function renderClimateTab(
   requireElement('clim-flux').textContent = `Flujo solar: ${telemetry.solarFlux.toFixed(2)}×`;
 
   let climateLabel = 'Templado Habitable';
-  let climateClass = 'font-medium text-emerald-400';
+  let climateClass = 'font-medium text-emerald-300';
   if (state.status === OrbitStatus.Collided) {
     climateLabel = 'Superficie Fundida';
-    climateClass = 'font-medium text-red-400';
+    climateClass = 'font-medium text-red-300';
   } else if (c.tempC < -30) {
     climateLabel = 'Tierra Bola de Nieve';
-    climateClass = 'font-medium text-[#67b7ff]';
+    climateClass = 'font-medium text-[#5eb8ff]';
   } else if (c.tempC < 2) {
     climateLabel = 'Glaciación Severa';
-    climateClass = 'font-medium text-[#67b7ff]';
+    climateClass = 'font-medium text-[#5eb8ff]';
   } else if (c.tempC > 85) {
     climateLabel = 'Invernadero Desbocado';
-    climateClass = 'font-medium text-red-400';
+    climateClass = 'font-medium text-red-300';
   } else if (c.tempC > 38) {
     climateLabel = 'Tierra Hipercálida';
-    climateClass = 'font-medium text-amber-400';
+    climateClass = 'font-medium text-[#f4b860]';
   }
   const stateLabelEl = requireElement('clim-state-label');
   stateLabelEl.textContent = climateLabel;
@@ -85,15 +175,15 @@ function renderClimateTab(
 
   const lifeTextClass =
     lifeInt >= 65
-      ? 'text-emerald-400'
+      ? 'text-emerald-300'
       : lifeInt >= 30
-        ? 'text-amber-400'
-        : 'text-red-400';
+        ? 'text-[#f4b860]'
+        : 'text-red-300';
   const lifeBgClass =
     lifeInt >= 65
       ? 'bg-emerald-400'
       : lifeInt >= 30
-        ? 'bg-amber-400'
+        ? 'bg-[#f4b860]'
         : 'bg-red-400';
   const lifeValEl = requireElement('clim-life-val');
   lifeValEl.textContent = `${lifeInt}%`;
@@ -164,7 +254,7 @@ function renderOrbitTab(
 
   if (state.status === OrbitStatus.Collided) {
     statusBadge.textContent = 'Destruidos';
-    statusBadge.className = 'text-[11px] font-medium text-red-400';
+    statusBadge.className = 'text-[11px] font-medium text-red-300';
     collisionCard.classList.remove('hidden');
     requireElement('coll-vel').textContent =
       `Velocidad: ${state.collision.impactVelocityKmS.toFixed(1)} km/s`;
@@ -174,13 +264,13 @@ function renderOrbitTab(
     collisionCard.classList.add('hidden');
     if (state.status === OrbitStatus.Ruptured) {
       statusBadge.textContent = 'Órbita rota';
-      statusBadge.className = 'text-[11px] font-medium text-red-400';
+      statusBadge.className = 'text-[11px] font-medium text-red-300';
     } else if (state.status === OrbitStatus.Perturbed) {
       statusBadge.textContent = 'Perturbada';
-      statusBadge.className = 'text-[11px] font-medium text-amber-400';
+      statusBadge.className = 'text-[11px] font-medium text-[#f4b860]';
     } else {
       statusBadge.textContent = 'Estable';
-      statusBadge.className = 'text-[11px] font-medium text-emerald-400';
+      statusBadge.className = 'text-[11px] font-medium text-emerald-300';
     }
   }
 
@@ -296,6 +386,7 @@ export function renderTelemetry(
   telemetry: TelemetrySnapshot
 ): void {
   renderHeaderHud(state, telemetry);
+  renderLiveStoryAndHints(state, telemetry);
   renderSolarStatusPill(state);
   renderClimateTab(state, telemetry);
   renderOrbitTab(state, telemetry);

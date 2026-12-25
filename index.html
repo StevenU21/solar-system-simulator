@@ -12,83 +12,83 @@
     <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-[92%] max-w-md"></div>
 
     <header class="fixed top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
-        <div class="instrument-panel rounded-lg px-3 py-1.5 flex items-center gap-2.5 pointer-events-auto">
+        <div class="instrument-panel rounded-xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
             <span id="hdr-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-            <h1 class="text-[11px] font-semibold tracking-widest uppercase text-zinc-100 leading-none">Sistema Tierra</h1>
-            <span class="w-px h-3.5 bg-white/10"></span>
-            <div id="hdr-time" class="text-[11px] font-mono-tech text-zinc-400 leading-none">Día 0 · Año 0.0</div>
-            <span class="w-px h-3.5 bg-white/10 hidden sm:block"></span>
-            <span id="hdr-sim-state" class="hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-400 leading-none">EN VIVO</span>
+            <h1 class="text-[11px] font-semibold tracking-widest uppercase text-slate-100 leading-none">Sistema Tierra</h1>
+            <span class="w-px h-3.5 bg-blue-200/15"></span>
+            <div id="hdr-time" class="text-[11px] font-mono-tech text-slate-300 leading-none">Día 0 · Año 0.0</div>
+            <span class="w-px h-3.5 bg-blue-200/15 hidden sm:block"></span>
+            <span id="hdr-sim-state" class="hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-300 leading-none">EN VIVO</span>
         </div>
 
-        <div class="hidden lg:flex instrument-panel rounded-lg p-1 items-center gap-0.5 pointer-events-auto">
-            <button id="btn-toggle-left" class="px-2 py-1 rounded-md text-zinc-200 bg-white/[0.08] hover:bg-white/[0.12] transition" title="Mostrar u ocultar controles">
+        <div class="hidden lg:flex instrument-panel rounded-xl p-1 items-center gap-0.5 pointer-events-auto">
+            <button id="btn-toggle-left" class="px-2 py-1 rounded-lg text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition" title="Mostrar u ocultar panel izquierdo">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="4" width="18" height="16" rx="2"></rect>
                     <line x1="9" y1="4" x2="9" y2="20"></line>
                 </svg>
             </button>
-            <button id="btn-toggle-right" class="px-2 py-1 rounded-md text-zinc-200 bg-white/[0.08] hover:bg-white/[0.12] transition" title="Mostrar u ocultar telemetría">
+            <button id="btn-toggle-right" class="px-2 py-1 rounded-lg text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition" title="Mostrar u ocultar panel derecho">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="4" width="18" height="16" rx="2"></rect>
                     <line x1="15" y1="4" x2="15" y2="20"></line>
                 </svg>
             </button>
-            <span class="w-px h-3.5 bg-white/10 mx-0.5"></span>
-            <button id="btn-toggle-labels" class="px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-100 bg-white/[0.08] hover:bg-white/[0.12] transition flex items-center gap-1.5" title="Mostrar u ocultar etiquetas 3D (L)">
-                <svg class="w-3 h-3 text-[#67b7ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <span class="w-px h-3.5 bg-blue-200/15 mx-0.5"></span>
+            <button id="btn-toggle-labels" class="px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition flex items-center gap-1.5" title="Mostrar u ocultar etiquetas 3D (L)">
+                <svg class="w-3 h-3 text-[#5eb8ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
                     <circle cx="7" cy="7" r="1.5"></circle>
                 </svg>
-                <kbd class="font-mono-tech text-[9px] text-zinc-500 border border-white/10 rounded px-1 py-px leading-none">L</kbd>
+                <kbd class="font-mono-tech text-[9px] text-slate-300 border border-blue-200/20 rounded px-1 py-px leading-none">L</kbd>
             </button>
-            <button id="btn-toggle-hud" class="px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.08] transition flex items-center gap-1.5" title="Modo observación limpia (H)">
+            <button id="btn-toggle-hud" class="px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-200 hover:text-white hover:bg-blue-300/15 transition flex items-center gap-1.5" title="Modo observación limpia (H)">
                 <span>HUD</span>
-                <kbd class="font-mono-tech text-[9px] text-zinc-500 border border-white/10 rounded px-1 py-px leading-none">H</kbd>
+                <kbd class="font-mono-tech text-[9px] text-slate-400 border border-blue-200/20 rounded px-1 py-px leading-none">H</kbd>
             </button>
         </div>
     </header>
 
-    <nav class="fixed bottom-14 lg:bottom-3 left-1/2 -translate-x-1/2 z-30 flex instrument-panel rounded-lg px-2 py-1.5 items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-1.5rem)] overflow-x-auto">
+    <nav class="fixed bottom-14 lg:bottom-3 left-1/2 -translate-x-1/2 z-30 flex instrument-panel rounded-xl px-2 py-1.5 items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-1.5rem)] overflow-x-auto">
         <div class="flex items-center gap-0.5 shrink-0">
-            <button data-cam="earth" class="cam-btn px-2 py-1 rounded-md text-[11px] font-medium text-zinc-100 bg-white/[0.09] border border-[#67b7ff]/40 transition flex items-center gap-1.5" title="Vista Tierra (1)">
-                <svg class="w-3 h-3 text-[#67b7ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <button data-cam="earth" class="cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex items-center gap-1.5" title="Vista Tierra (1)">
+                <svg class="w-3 h-3 text-[#5eb8ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                     <circle cx="12" cy="12" r="8"></circle>
                     <ellipse cx="12" cy="12" rx="3.5" ry="8"></ellipse>
                     <line x1="4" y1="12" x2="20" y2="12"></line>
                 </svg>
                 <span class="hidden sm:inline">Tierra</span>
-                <kbd class="hidden md:inline font-mono-tech text-[9px] text-zinc-500">1</kbd>
+                <kbd class="hidden md:inline font-mono-tech text-[9px] text-slate-400">1</kbd>
             </button>
-            <button data-cam="inner" class="cam-btn px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05] border border-transparent transition flex items-center gap-1.5" title="Sistema interior (2)">
+            <button data-cam="inner" class="cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5" title="Sistema interior (2)">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                     <circle cx="12" cy="12" r="3"></circle>
                     <circle cx="12" cy="12" r="8"></circle>
                 </svg>
                 <span class="hidden sm:inline">Interior</span>
-                <kbd class="hidden md:inline font-mono-tech text-[9px] text-zinc-500">2</kbd>
+                <kbd class="hidden md:inline font-mono-tech text-[9px] text-slate-400">2</kbd>
             </button>
-            <button data-cam="solar" class="cam-btn px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05] border border-transparent transition flex items-center gap-1.5" title="Sistema completo (3)">
+            <button data-cam="solar" class="cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5" title="Sistema completo (3)">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                     <circle cx="12" cy="12" r="2.2"></circle>
                     <ellipse cx="12" cy="12" rx="9" ry="4"></ellipse>
                     <ellipse cx="12" cy="12" rx="5.5" ry="9"></ellipse>
                 </svg>
                 <span class="hidden sm:inline">Sistema</span>
-                <kbd class="hidden md:inline font-mono-tech text-[9px] text-zinc-500">3</kbd>
+                <kbd class="hidden md:inline font-mono-tech text-[9px] text-slate-400">3</kbd>
             </button>
         </div>
 
-        <span class="w-px h-5 bg-white/10 shrink-0"></span>
+        <span class="w-px h-5 bg-blue-200/15 shrink-0"></span>
 
         <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-play-pause" class="w-7 h-7 rounded-md bg-white/[0.08] hover:bg-white/[0.14] text-zinc-100 flex items-center justify-center transition" title="Pausar o reanudar (Espacio)">
+            <button id="btn-play-pause" class="w-7 h-7 rounded-lg bg-blue-300/15 hover:bg-blue-300/25 text-slate-100 flex items-center justify-center transition" title="Pausar o reanudar (Espacio)">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                     <rect x="6" y="5" width="4" height="14" rx="1"></rect>
                     <rect x="14" y="5" width="4" height="14" rx="1"></rect>
                 </svg>
             </button>
-            <select id="time-scale-select" class="bg-[#0d121b] text-zinc-200 text-[11px] font-medium rounded-md px-2 py-1 border border-white/10 outline-none cursor-pointer focus:border-[#67b7ff]/50">
+            <select id="time-scale-select" class="bg-[#0e1729] text-slate-100 text-[11px] font-medium rounded-lg px-2 py-1 border border-blue-200/20 outline-none cursor-pointer focus:border-[#5eb8ff]/60">
                 <option value="days" selected>Días/s</option>
                 <option value="months">Meses/s</option>
                 <option value="years">Años/s</option>
@@ -96,49 +96,50 @@
             </select>
             <div class="hidden sm:flex items-center gap-2 w-24 px-1">
                 <input id="speed-slider" type="range" min="0.2" max="5" step="0.1" value="1.0" title="Velocidad de simulación">
-                <span id="speed-val" class="text-[10px] font-mono-tech text-zinc-300 w-7 text-right shrink-0">1.0×</span>
+                <span id="speed-val" class="text-[10px] font-mono-tech text-slate-200 w-7 text-right shrink-0">1.0×</span>
             </div>
-            <button id="btn-jump-decade" class="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-200 bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition flex items-center gap-1" title="Avanzar 10 años">
-                <svg class="w-3 h-3 text-[#67b7ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <button id="btn-jump-decade" class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-100 bg-[#f4b860]/15 hover:bg-[#f4b860]/25 border border-[#f4b860]/40 transition flex items-center gap-1" title="Avanzar 10 años">
+                <svg class="w-3 h-3 text-[#f4b860]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="5 6 12 12 5 18 5 6"></polygon>
                     <polygon points="13 6 20 12 13 18 13 6"></polygon>
                 </svg>
                 <span class="font-mono-tech">+10a</span>
             </button>
-            <button id="btn-reset" class="px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] border border-transparent hover:border-white/10 transition flex items-center gap-1" title="Reiniciar simulación (R)">
+            <button id="btn-reset" class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-200 hover:text-white bg-blue-300/10 hover:bg-blue-300/20 border border-blue-200/15 transition flex items-center gap-1" title="Restaurar toda la simulación (R)">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
                     <path d="M3 3v5h5"></path>
                 </svg>
-                <span class="hidden md:inline">Reiniciar</span>
+                <span class="hidden md:inline">Restaurar</span>
             </button>
         </div>
     </nav>
 
     <div class="fixed bottom-3 left-3 right-3 z-30 flex items-center justify-between lg:hidden pointer-events-none">
-        <button id="mobile-toggle-left" class="instrument-panel pointer-events-auto px-3 py-1.5 rounded-lg text-[11px] font-medium text-zinc-200 flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-[#67b7ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-                <line x1="4" y1="6" x2="20" y2="6"></line>
-                <line x1="4" y1="12" x2="20" y2="12"></line>
-                <line x1="4" y1="18" x2="20" y2="18"></line>
-                <circle cx="9" cy="6" r="2" fill="#0a0e15"></circle>
-                <circle cx="15" cy="12" r="2" fill="#0a0e15"></circle>
-                <circle cx="10" cy="18" r="2" fill="#0a0e15"></circle>
+        <button id="mobile-toggle-left" class="instrument-panel pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-100 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#f4b860]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <circle cx="12" cy="12" r="8"></circle>
+                <polygon points="10 10 16 8 14 14 8 16 10 10"></polygon>
             </svg>
-            <span>Controles</span>
+            <span>Explorar</span>
         </button>
-        <button id="mobile-toggle-right" class="instrument-panel pointer-events-auto px-3 py-1.5 rounded-lg text-[11px] font-medium text-zinc-200 flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-[#67b7ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <button id="mobile-toggle-right" class="instrument-panel pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-100 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#5eb8ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
             </svg>
             <span>Telemetría</span>
         </button>
     </div>
 
-    <aside id="left-panel" class="fixed top-14 bottom-28 lg:bottom-16 left-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[296px] hidden lg:flex flex-col instrument-panel rounded-lg overflow-hidden">
-        <div class="px-3.5 py-2 border-b border-white/[0.08] flex items-center justify-between">
-            <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-400">Parámetros</span>
-            <button id="close-left-mobile" class="lg:hidden text-zinc-400 hover:text-zinc-100 p-0.5 transition" aria-label="Cerrar controles">
+    <aside id="left-panel" class="fixed top-14 bottom-28 lg:bottom-16 left-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[312px] hidden lg:flex flex-col instrument-panel rounded-xl overflow-hidden">
+        <div class="flex items-center border-b border-blue-200/15">
+            <button id="btn-left-explore" class="flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-100 border-b-2 border-[#f4b860] transition">
+                Explorar
+            </button>
+            <button id="btn-left-lab" class="flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
+                Laboratorio
+            </button>
+            <button id="close-left-mobile" class="lg:hidden text-slate-300 hover:text-white px-3 py-2 transition" aria-label="Cerrar panel izquierdo">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -146,140 +147,194 @@
             </button>
         </div>
 
-        <div class="overflow-y-auto custom-scroll flex-1 divide-y divide-white/[0.06]">
-            <section class="px-3.5 py-3 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Órbita Lunar</span>
-                    <span class="text-[10px] font-mono-tech text-zinc-400">Tierra + Luna</span>
-                </div>
+        <div id="left-tab-explore" class="p-3.5 space-y-3 overflow-y-auto custom-scroll flex-1">
+            <div class="space-y-0.5">
+                <h2 class="text-sm font-semibold text-slate-100">¿Qué pasaría si...?</h2>
+                <p class="text-[11px] text-slate-300/85 leading-snug">Elige un experimento para probar la física del sistema Tierra-Luna en vivo.</p>
+            </div>
 
-                <div class="space-y-1.5">
-                    <div class="flex items-center justify-between text-[11px]">
-                        <span class="text-zinc-400">Distancia de la Luna</span>
-                        <span id="dist-val" class="font-mono-tech font-medium text-[#67b7ff]">1.00× DL</span>
-                    </div>
-                    <input id="dist-slider" type="range" min="0.25" max="3.80" step="0.05" value="1.00">
-                    <div class="flex justify-between text-[10px] text-zinc-500 font-mono-tech">
-                        <span>0.25×</span>
-                        <span id="dist-km-val" class="text-zinc-400">384,400 km</span>
-                        <span>3.80×</span>
-                    </div>
-                </div>
+            <div id="experiments-list" class="space-y-2"></div>
 
-                <div class="grid grid-cols-3 gap-1">
-                    <button data-dist="1.0" class="dist-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">1× DL</button>
-                    <button data-dist="2.0" class="dist-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">2× DL</button>
-                    <button data-dist="3.25" class="dist-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-red-500/15 text-red-400/90 border border-red-500/20 transition">3.25× Esc.</button>
-                </div>
+            <button id="btn-open-lab-from-explore" class="w-full py-2 px-3 rounded-lg text-[11px] font-medium text-slate-200 hover:text-white bg-blue-300/[0.08] hover:bg-blue-300/[0.15] border border-blue-200/15 transition flex items-center justify-between">
+                <span>Ajustar variables manualmente</span>
+                <span class="text-[#5eb8ff]">Laboratorio →</span>
+            </button>
+        </div>
 
-                <button id="btn-collision-course" class="w-full py-1.5 px-2.5 rounded-md text-[11px] font-medium border border-red-500/30 bg-red-500/[0.06] hover:bg-red-500/[0.14] text-red-400 transition flex items-center justify-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-                        <circle cx="12" cy="12" r="7"></circle>
-                        <line x1="12" y1="2" x2="12" y2="6"></line>
-                        <line x1="12" y1="18" x2="12" y2="22"></line>
-                        <line x1="2" y1="12" x2="6" y2="12"></line>
-                        <line x1="18" y1="12" x2="22" y2="12"></line>
+        <div id="left-tab-lab" class="hidden overflow-y-auto custom-scroll flex-1 divide-y divide-blue-200/12">
+            <div class="lab-accordion" data-accordion="moon">
+                <button type="button" class="lab-accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-blue-300/[0.06] transition" data-accordion="moon">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-100">Luna y Mareas</span>
+                    <svg class="accordion-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-200 rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
-                    <span>Rumbo de Colisión</span>
                 </button>
-            </section>
-
-            <section class="px-3.5 py-3 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Física de la Tierra</span>
-                    <button id="btn-reset-phys" class="text-[10px] text-zinc-400 hover:text-[#67b7ff] font-medium transition">Restaurar 1×</button>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="space-y-1">
+                <div class="lab-accordion-body px-3.5 pb-3.5 pt-1 space-y-2.5" data-accordion-body="moon">
+                    <div class="space-y-1.5">
                         <div class="flex items-center justify-between text-[11px]">
-                            <span class="text-zinc-400">Masa</span>
-                            <span id="mass-val" class="font-mono-tech font-medium text-zinc-200">1.00 M⊕</span>
+                            <span class="text-slate-300">Distancia de la Luna</span>
+                            <span id="dist-val" class="font-mono-tech font-medium text-[#5eb8ff]">1.00× DL</span>
                         </div>
-                        <input id="mass-slider" type="range" min="0.05" max="10.00" step="0.05" value="1.00">
-                    </div>
-
-                    <div class="space-y-1">
-                        <div class="flex items-center justify-between text-[11px]">
-                            <span class="text-zinc-400">Tamaño / Radio</span>
-                            <span id="radius-val" class="font-mono-tech font-medium text-zinc-200">1.00 R⊕</span>
+                        <input id="dist-slider" type="range" min="0.25" max="3.80" step="0.05" value="1.00">
+                        <div class="flex justify-between text-[10px] text-slate-400 font-mono-tech">
+                            <span>0.25×</span>
+                            <span id="dist-km-val">384,400 km</span>
+                            <span>3.80×</span>
                         </div>
-                        <input id="radius-slider" type="range" min="0.35" max="2.50" step="0.05" value="1.00">
                     </div>
 
-                    <div class="space-y-1 pt-1 border-t border-white/[0.05]">
-                        <div class="flex items-center justify-between text-[11px]">
-                            <span class="text-zinc-400">Gravedad Universal (G)</span>
-                            <span id="gravity-val" class="font-mono-tech font-medium text-zinc-200">1.00× G</span>
-                        </div>
-                        <input id="gravity-slider" type="range" min="0.25" max="3.00" step="0.05" value="1.00">
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-dist="1.0" class="dist-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">1× Normal</button>
+                        <button data-dist="2.0" class="dist-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">2× Lejana</button>
+                        <button data-dist="3.25" class="dist-preset py-1.5 rounded-lg text-[10px] font-medium bg-red-400/10 hover:bg-red-400/20 text-red-300 border border-red-400/25 transition">3.25× Esc.</button>
                     </div>
-                </div>
 
-                <div class="grid grid-cols-3 gap-1">
-                    <button data-body-preset="mars" class="body-preset py-1 rounded-md text-[10px] font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">Marte</button>
-                    <button data-body-preset="earth" class="body-preset py-1 rounded-md text-[10px] font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">Tierra</button>
-                    <button data-body-preset="super" class="body-preset py-1 rounded-md text-[10px] font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">Supertierra</button>
-                </div>
-            </section>
+                    <p id="lab-moon-hint" class="text-[10px] text-slate-300/85 leading-snug bg-blue-300/[0.06] rounded-lg px-2.5 py-1.5 border border-blue-200/10">
+                        Órbita estable con mareas oceánicas regulares.
+                    </p>
 
-            <section class="px-3.5 py-3 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Órbita Solar</span>
-                    <span id="solar-status-pill" class="text-[10px] font-mono-tech text-emerald-400">1.00 UA · Estable</span>
+                    <button id="btn-collision-course" class="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition flex items-center justify-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                            <circle cx="12" cy="12" r="7"></circle>
+                            <line x1="12" y1="2" x2="12" y2="6"></line>
+                            <line x1="12" y1="18" x2="12" y2="22"></line>
+                            <line x1="2" y1="12" x2="6" y2="12"></line>
+                            <line x1="18" y1="12" x2="22" y2="12"></line>
+                        </svg>
+                        <span>Rumbo de Colisión</span>
+                    </button>
                 </div>
+            </div>
 
-                <div class="space-y-1.5">
-                    <div class="flex items-center justify-between text-[11px]">
-                        <span class="text-zinc-400">Distancia al Sol</span>
-                        <span id="sun-dist-val" class="font-mono-tech font-medium text-[#67b7ff]">1.00 UA</span>
-                    </div>
-                    <input id="sun-dist-slider" type="range" min="0.35" max="3.20" step="0.05" value="1.00">
-                </div>
-
-                <div class="grid grid-cols-4 gap-1">
-                    <button data-au="0.72" class="au-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">0.72</button>
-                    <button data-au="1.00" class="au-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">1.00</button>
-                    <button data-au="1.52" class="au-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">1.52</button>
-                    <button data-au="2.40" class="au-preset py-1 rounded-md text-[10px] font-mono-tech font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.06] transition">2.40</button>
-                </div>
-
-                <button id="btn-eject-solar" class="w-full py-1.5 px-2.5 rounded-md text-[11px] font-medium border border-amber-500/30 bg-amber-500/[0.05] hover:bg-amber-500/[0.12] text-amber-300/90 transition flex items-center justify-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="7" y1="17" x2="17" y2="7"></line>
-                        <polyline points="8 7 17 7 17 16"></polyline>
+            <div class="lab-accordion" data-accordion="earth">
+                <button type="button" class="lab-accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-blue-300/[0.06] transition" data-accordion="earth">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-200">Planeta Tierra</span>
+                    <svg class="accordion-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
-                    <span>Expulsar de Órbita Solar</span>
                 </button>
-            </section>
+                <div class="lab-accordion-body hidden px-3.5 pb-3.5 pt-1 space-y-2.5" data-accordion-body="earth">
+                    <div class="space-y-2">
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="text-slate-300">Masa</span>
+                                <span id="mass-val" class="font-mono-tech font-medium text-slate-100">1.00 M⊕</span>
+                            </div>
+                            <input id="mass-slider" type="range" min="0.05" max="10.00" step="0.05" value="1.00">
+                        </div>
 
-            <section class="px-3.5 py-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Escenario Climático</span>
-                    <span id="climate-event-badge" class="text-[10px] font-mono-tech text-zinc-400">Equilibrio</span>
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="text-slate-300">Tamaño / Radio</span>
+                                <span id="radius-val" class="font-mono-tech font-medium text-slate-100">1.00 R⊕</span>
+                            </div>
+                            <input id="radius-slider" type="range" min="0.35" max="2.50" step="0.05" value="1.00">
+                        </div>
+
+                        <div class="space-y-1 pt-1 border-t border-blue-200/10">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="text-slate-300">Gravedad Universal (G)</span>
+                                <span id="gravity-val" class="font-mono-tech font-medium text-slate-100">1.00× G</span>
+                            </div>
+                            <input id="gravity-slider" type="range" min="0.25" max="3.00" step="0.05" value="1.00">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-body-preset="mars" class="body-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Marte</button>
+                        <button data-body-preset="earth" class="body-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Tierra</button>
+                        <button data-body-preset="super" class="body-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Supertierra</button>
+                    </div>
+
+                    <p id="lab-earth-hint" class="text-[10px] text-slate-300/85 leading-snug bg-blue-300/[0.06] rounded-lg px-2.5 py-1.5 border border-blue-200/10">
+                        Gravedad 1.00 g: retiene bien una atmósfera densa.
+                    </p>
                 </div>
-                <div class="grid grid-cols-2 gap-1">
-                    <button data-event="normal" class="event-btn py-1.5 px-2 rounded-md text-[11px] font-medium bg-white/[0.09] text-zinc-100 border border-[#67b7ff]/40 transition">
-                        Normal
-                    </button>
-                    <button data-event="ice_age" class="event-btn py-1.5 px-2 rounded-md text-[11px] font-medium bg-white/[0.03] hover:bg-white/[0.08] text-zinc-400 border border-white/[0.06] transition">
-                        Era de Hielo
-                    </button>
-                    <button data-event="hot_earth" class="event-btn py-1.5 px-2 rounded-md text-[11px] font-medium bg-white/[0.03] hover:bg-white/[0.08] text-zinc-400 border border-white/[0.06] transition">
-                        Tierra Caliente
-                    </button>
-                    <button data-event="winter" class="event-btn py-1.5 px-2 rounded-md text-[11px] font-medium bg-white/[0.03] hover:bg-white/[0.08] text-zinc-400 border border-white/[0.06] transition">
-                        Invierno Global
+            </div>
+
+            <div class="lab-accordion" data-accordion="solar">
+                <button type="button" class="lab-accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-blue-300/[0.06] transition" data-accordion="solar">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-200">Órbita Solar</span>
+                        <span id="solar-status-pill" class="text-[9px] font-mono-tech text-emerald-300">1.00 UA</span>
+                    </div>
+                    <svg class="accordion-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <div class="lab-accordion-body hidden px-3.5 pb-3.5 pt-1 space-y-2.5" data-accordion-body="solar">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="text-slate-300">Distancia al Sol</span>
+                            <span id="sun-dist-val" class="font-mono-tech font-medium text-[#f4b860]">1.00 UA</span>
+                        </div>
+                        <input id="sun-dist-slider" type="range" min="0.35" max="3.20" step="0.05" value="1.00">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-au="0.72" class="au-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Venus · 0.72</button>
+                        <button data-au="1.00" class="au-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Tierra · 1.00</button>
+                        <button data-au="1.52" class="au-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Marte · 1.52</button>
+                        <button data-au="2.40" class="au-preset py-1.5 rounded-lg text-[10px] font-medium bg-blue-300/10 hover:bg-blue-300/20 text-slate-100 border border-blue-200/15 transition">Cinturón · 2.40</button>
+                    </div>
+
+                    <p id="lab-sun-hint" class="text-[10px] text-slate-300/85 leading-snug bg-blue-300/[0.06] rounded-lg px-2.5 py-1.5 border border-blue-200/10">
+                        Zona habitable: permite océanos líquidos estables.
+                    </p>
+
+                    <button id="btn-eject-solar" class="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-[#f4b860]/35 bg-[#f4b860]/10 hover:bg-[#f4b860]/20 text-[#f4b860] transition flex items-center justify-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="7" y1="17" x2="17" y2="7"></line>
+                            <polyline points="8 7 17 7 17 16"></polyline>
+                        </svg>
+                        <span>Expulsar de Órbita Solar</span>
                     </button>
                 </div>
-            </section>
+            </div>
+
+            <div class="lab-accordion" data-accordion="climate">
+                <button type="button" class="lab-accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-blue-300/[0.06] transition" data-accordion="climate">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-200">Clima Global</span>
+                        <span id="climate-event-badge" class="text-[9px] font-mono-tech text-slate-400">Equilibrio</span>
+                    </div>
+                    <svg class="accordion-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <div class="lab-accordion-body hidden px-3.5 pb-3.5 pt-1 space-y-2.5" data-accordion-body="climate">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-event="normal" class="event-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition">
+                            Normal
+                        </button>
+                        <button data-event="ice_age" class="event-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-300 border border-blue-200/15 transition">
+                            Era de Hielo
+                        </button>
+                        <button data-event="hot_earth" class="event-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-300 border border-blue-200/15 transition">
+                            Tierra Caliente
+                        </button>
+                        <button data-event="winter" class="event-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-300 border border-blue-200/15 transition">
+                            Invierno Global
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-300/85 leading-snug bg-blue-300/[0.06] rounded-lg px-2.5 py-1.5 border border-blue-200/10">
+                        Los cambios climáticos tardan años. Pulsa +10a o elige Años/s para verlos evolucionar rápido.
+                    </p>
+                </div>
+            </div>
+
+            <div class="p-3.5">
+                <button id="btn-reset-phys" class="w-full py-2 px-3 rounded-lg text-[11px] font-medium text-slate-200 hover:text-white bg-blue-300/[0.08] hover:bg-blue-300/[0.16] border border-blue-200/15 transition">
+                    Restaurar todo a valores iniciales
+                </button>
+            </div>
         </div>
     </aside>
 
-    <aside id="right-panel" class="fixed top-14 bottom-28 lg:bottom-16 right-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[296px] hidden lg:flex flex-col instrument-panel rounded-lg overflow-hidden">
-        <div class="flex items-center justify-between px-3.5 py-2 border-b border-white/[0.08] lg:hidden">
-            <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-400">Telemetría</span>
-            <button id="close-right-mobile" class="text-zinc-400 hover:text-zinc-100 p-0.5 transition" aria-label="Cerrar telemetría">
+    <aside id="right-panel" class="fixed top-14 bottom-28 lg:bottom-16 right-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[308px] hidden lg:flex flex-col instrument-panel rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-3.5 py-2 border-b border-blue-200/15 lg:hidden">
+            <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-300">Telemetría</span>
+            <button id="close-right-mobile" class="text-slate-300 hover:text-white p-0.5 transition" aria-label="Cerrar telemetría">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -287,223 +342,228 @@
             </button>
         </div>
 
-        <div class="grid grid-cols-4 border-b border-white/[0.08]">
-            <button data-tab="climate" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-100 border-b-2 border-[#67b7ff] transition">Clima</button>
-            <button data-tab="orbit" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300 border-b-2 border-transparent transition">Órbita</button>
-            <button data-tab="planets" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300 border-b-2 border-transparent transition">Planetas</button>
-            <button data-tab="sky" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300 border-b-2 border-transparent transition">Cielo</button>
+        <div id="live-story-banner" class="px-3.5 py-2.5 bg-blue-300/[0.05] border-b border-blue-200/15 border-l-2 border-l-emerald-400 space-y-0.5">
+            <div id="live-story-title" class="text-[11px] font-semibold text-slate-100 leading-tight">Planeta en equilibrio</div>
+            <p id="live-story-text" class="text-[10px] text-slate-300/90 leading-snug">Clima templado, océanos líquidos y órbita lunar estable.</p>
+        </div>
+
+        <div class="grid grid-cols-4 border-b border-blue-200/15">
+            <button data-tab="climate" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 border-b-2 border-[#5eb8ff] transition">Clima</button>
+            <button data-tab="orbit" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Órbita</button>
+            <button data-tab="planets" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Planetas</button>
+            <button data-tab="sky" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Cielo</button>
         </div>
 
         <div class="overflow-y-auto custom-scroll flex-1">
-            <div id="tab-climate" class="divide-y divide-white/[0.06]">
+            <div id="tab-climate" class="divide-y divide-blue-200/12">
                 <div class="px-3.5 py-3 space-y-2.5">
                     <div class="flex items-baseline justify-between">
-                        <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Temp. Superficial</span>
-                        <span id="clim-temp-val" class="text-lg font-semibold font-mono-tech text-zinc-100 leading-none">+14.8 °C</span>
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Temp. Superficial</span>
+                        <span id="clim-temp-val" class="text-lg font-semibold font-mono-tech text-slate-100 leading-none">+14.8 °C</span>
                     </div>
                     <div class="w-full h-1.5 rounded-full bg-gradient-to-r from-[#4f80c8] via-[#3fb97a] to-[#d95b5b] relative">
                         <div id="clim-temp-marker" class="absolute -top-0.5 -bottom-0.5 w-1 bg-white rounded-full transition-all duration-300 -translate-x-1/2" style="left: 48%;"></div>
                     </div>
-                    <div class="flex justify-between text-[10px] font-mono-tech text-zinc-500">
+                    <div class="flex justify-between text-[10px] font-mono-tech text-slate-400">
                         <span>-120 °C</span>
-                        <span id="clim-eq-temp" class="text-zinc-400">Eq. +14.8 °C</span>
+                        <span id="clim-eq-temp" class="text-slate-300">Eq. +14.8 °C</span>
                         <span>+150 °C</span>
                     </div>
                     <div class="flex items-center justify-between text-[10px] pt-1">
-                        <span id="clim-flux" class="font-mono-tech text-zinc-400">Flujo solar: 1.00×</span>
-                        <span id="clim-state-label" class="font-medium text-emerald-400">Templado Habitable</span>
+                        <span id="clim-flux" class="font-mono-tech text-slate-300">Flujo solar: 1.00×</span>
+                        <span id="clim-state-label" class="font-medium text-emerald-300">Templado Habitable</span>
                     </div>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-2.5">
                     <div class="flex items-baseline justify-between">
-                        <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Probabilidad de Vida</span>
-                        <span id="clim-life-val" class="text-lg font-semibold font-mono-tech text-emerald-400 leading-none">96%</span>
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Probabilidad de Vida</span>
+                        <span id="clim-life-val" class="text-lg font-semibold font-mono-tech text-emerald-300 leading-none">96%</span>
                     </div>
-                    <div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                    <div class="w-full h-1.5 rounded-full bg-blue-200/15 overflow-hidden">
                         <div id="clim-life-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 96%;"></div>
                     </div>
                     <div class="grid grid-cols-2 gap-x-4 gap-y-2 pt-1 text-[10px]">
                         <div>
-                            <div class="flex justify-between text-zinc-500"><span>Temp / Agua</span><span id="fac-temp" class="font-mono-tech text-zinc-300">100%</span></div>
-                            <div class="h-1 bg-white/[0.07] rounded-full mt-1 overflow-hidden"><div id="fac-temp-bar" class="h-full bg-[#67b7ff]" style="width:100%"></div></div>
+                            <div class="flex justify-between text-slate-400"><span>Temp / Agua</span><span id="fac-temp" class="font-mono-tech text-slate-200">100%</span></div>
+                            <div class="h-1 bg-blue-200/12 rounded-full mt-1 overflow-hidden"><div id="fac-temp-bar" class="h-full bg-[#5eb8ff]" style="width:100%"></div></div>
                         </div>
                         <div>
-                            <div class="flex justify-between text-zinc-500"><span>Grav / Atmós</span><span id="fac-grav" class="font-mono-tech text-zinc-300">100%</span></div>
-                            <div class="h-1 bg-white/[0.07] rounded-full mt-1 overflow-hidden"><div id="fac-grav-bar" class="h-full bg-[#67b7ff]" style="width:100%"></div></div>
+                            <div class="flex justify-between text-slate-400"><span>Grav / Atmós</span><span id="fac-grav" class="font-mono-tech text-slate-200">100%</span></div>
+                            <div class="h-1 bg-blue-200/12 rounded-full mt-1 overflow-hidden"><div id="fac-grav-bar" class="h-full bg-[#5eb8ff]" style="width:100%"></div></div>
                         </div>
                         <div>
-                            <div class="flex justify-between text-zinc-500"><span>Mareas</span><span id="fac-tides" class="font-mono-tech text-zinc-300">100%</span></div>
-                            <div class="h-1 bg-white/[0.07] rounded-full mt-1 overflow-hidden"><div id="fac-tides-bar" class="h-full bg-[#67b7ff]" style="width:100%"></div></div>
+                            <div class="flex justify-between text-slate-400"><span>Mareas</span><span id="fac-tides" class="font-mono-tech text-slate-200">100%</span></div>
+                            <div class="h-1 bg-blue-200/12 rounded-full mt-1 overflow-hidden"><div id="fac-tides-bar" class="h-full bg-[#5eb8ff]" style="width:100%"></div></div>
                         </div>
                         <div>
-                            <div class="flex justify-between text-zinc-500"><span>Eje Axial</span><span id="fac-axial" class="font-mono-tech text-zinc-300">96%</span></div>
-                            <div class="h-1 bg-white/[0.07] rounded-full mt-1 overflow-hidden"><div id="fac-axial-bar" class="h-full bg-[#67b7ff]" style="width:96%"></div></div>
+                            <div class="flex justify-between text-slate-400"><span>Eje Axial</span><span id="fac-axial" class="font-mono-tech text-slate-200">96%</span></div>
+                            <div class="h-1 bg-blue-200/12 rounded-full mt-1 overflow-hidden"><div id="fac-axial-bar" class="h-full bg-[#5eb8ff]" style="width:96%"></div></div>
                         </div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 divide-x divide-y divide-white/[0.06]">
+                <div class="grid grid-cols-2 divide-x divide-y divide-blue-200/12">
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Hielo</div>
-                        <div id="clim-ice-val" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">12%</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Hielo</div>
+                        <div id="clim-ice-val" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">12%</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Océanos</div>
-                        <div id="clim-water-val" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">88%</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Océanos</div>
+                        <div id="clim-water-val" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">88%</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Atmósfera</div>
-                        <div id="clim-atmo-val" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.00 atm</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Atmósfera</div>
+                        <div id="clim-atmo-val" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">1.00 atm</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Estabilidad Axial</div>
-                        <div id="clim-axial-val" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">94%</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Estabilidad Axial</div>
+                        <div id="clim-axial-val" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">96%</div>
                     </div>
                 </div>
 
                 <div class="px-3.5 py-2.5 space-y-1.5">
                     <div class="flex items-center justify-between text-[10px]">
-                        <span class="font-semibold uppercase tracking-widest text-zinc-500">Historial</span>
-                        <div class="flex items-center gap-2.5 font-mono-tech text-[9px] text-zinc-400">
-                            <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#67b7ff]"></span>Temp</span>
+                        <span class="font-semibold uppercase tracking-widest text-slate-400">Historial</span>
+                        <div class="flex items-center gap-2.5 font-mono-tech text-[9px] text-slate-300">
+                            <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#5eb8ff]"></span>Temp</span>
                             <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#3fb97a]"></span>Vida</span>
-                            <span id="clim-chart-span" class="text-zinc-500">0.0a</span>
+                            <span id="clim-chart-span" class="text-slate-400">0.0a</span>
                         </div>
                     </div>
-                    <canvas id="climate-chart" width="268" height="72" class="w-full h-[72px] rounded-md border border-white/[0.06] block"></canvas>
+                    <canvas id="climate-chart" width="268" height="72" class="w-full h-[72px] rounded-lg border border-blue-200/15 block"></canvas>
                 </div>
 
                 <div class="px-3.5 py-3">
-                    <p id="clim-summary" class="text-[11px] text-zinc-400 leading-relaxed pl-2.5 border-l-2 border-white/15">
+                    <p id="clim-summary" class="text-[11px] text-slate-300 leading-relaxed pl-2.5 border-l-2 border-blue-200/25">
                         Condiciones templadas estables con océanos líquidos y atmósfera densa. Usa +10a o Décadas/s para observar cambios climáticos profundos.
                     </p>
                 </div>
             </div>
 
-            <div id="tab-orbit" class="hidden divide-y divide-white/[0.06]">
+            <div id="tab-orbit" class="hidden divide-y divide-blue-200/12">
                 <div class="px-3.5 py-3 flex items-center justify-between">
-                    <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Estado Orbital</span>
-                    <span id="orb-status-badge" class="text-[11px] font-medium text-emerald-400">Estable</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Estado Orbital</span>
+                    <span id="orb-status-badge" class="text-[11px] font-medium text-emerald-300">Estable</span>
                 </div>
 
-                <div id="collision-card" class="hidden px-3.5 py-3 bg-red-500/[0.07] border-l-2 border-red-400 space-y-1">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-red-400">Cataclismo Planetario</div>
-                    <div id="coll-vel" class="text-[11px] font-mono-tech text-zinc-200">Velocidad: -- km/s</div>
-                    <div id="coll-energy" class="text-[11px] font-mono-tech text-zinc-300">Energía: -- J</div>
-                    <p class="text-[10px] text-zinc-400 pt-1">Ambos cuerpos se desintegraron en un anillo incandescente. Usa Reiniciar (R) para reconstruirlos.</p>
+                <div id="collision-card" class="hidden px-3.5 py-3 bg-red-500/10 border-l-2 border-red-400 space-y-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-red-300">Cataclismo Planetario</div>
+                    <div id="coll-vel" class="text-[11px] font-mono-tech text-slate-100">Velocidad: -- km/s</div>
+                    <div id="coll-energy" class="text-[11px] font-mono-tech text-slate-200">Energía: -- J</div>
+                    <p class="text-[10px] text-slate-300 pt-1">Ambos cuerpos se desintegraron en un anillo incandescente. Usa Restaurar (R) para reconstruirlos.</p>
                 </div>
 
-                <div class="grid grid-cols-2 divide-x divide-y divide-white/[0.06]">
+                <div class="grid grid-cols-2 divide-x divide-y divide-blue-200/12">
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Separación</div>
-                        <div id="orb-dist-now" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.00× DL</div>
-                        <div id="orb-dist-km" class="text-[10px] text-zinc-500 font-mono-tech">384,400 km</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Separación</div>
+                        <div id="orb-dist-now" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">1.00× DL</div>
+                        <div id="orb-dist-km" class="text-[10px] text-slate-400 font-mono-tech">384,400 km</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Esfera de Hill</div>
-                        <div id="orb-hill-pct" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">25.7%</div>
-                        <div id="orb-hill-km" class="text-[10px] text-zinc-500 font-mono-tech">R_Hill: 1.50M km</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Esfera de Hill</div>
+                        <div id="orb-hill-pct" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">25.7%</div>
+                        <div id="orb-hill-km" class="text-[10px] text-slate-400 font-mono-tech">R_Hill: 1.50M km</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Fuerza de Marea</div>
-                        <div id="orb-tide" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.0× Luna</div>
-                        <div id="orb-tide-desc" class="text-[10px] text-zinc-500">Mareas moderadas</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Fuerza de Marea</div>
+                        <div id="orb-tide" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">1.0× Luna</div>
+                        <div id="orb-tide-desc" class="text-[10px] text-slate-400">Mareas moderadas</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Periodo Orbital</div>
-                        <div id="orb-period" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">27.3 días</div>
-                        <div id="orb-bary" class="text-[10px] text-zinc-500 font-mono-tech">Baricentro: 4.7k km</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Periodo Orbital</div>
+                        <div id="orb-period" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">27.3 días</div>
+                        <div id="orb-bary" class="text-[10px] text-slate-400 font-mono-tech">Baricentro: 4.7k km</div>
                     </div>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-2 text-[11px]">
-                    <div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Gravedad y Densidad</div>
+                    <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Gravedad y Densidad</div>
                     <div class="flex justify-between font-mono-tech">
-                        <span class="text-zinc-400">Nuestra Tierra</span>
-                        <span id="phys-earth-g" class="text-zinc-200">9.81 m/s² (1.00 g)</span>
+                        <span class="text-slate-300">Nuestra Tierra</span>
+                        <span id="phys-earth-g" class="text-slate-100">9.81 m/s² (1.00 g)</span>
                     </div>
-                    <div class="flex justify-between font-mono-tech text-[10px] text-zinc-500">
+                    <div class="flex justify-between font-mono-tech text-[10px] text-slate-400">
                         <span>Densidad media</span>
                         <span id="phys-earth-dens">5.51 g/cm³</span>
                     </div>
-                    <div class="flex justify-between font-mono-tech pt-2 border-t border-white/[0.06]">
-                        <span class="text-zinc-400">La Luna</span>
-                        <span id="phys-moon-g" class="text-zinc-200">1.62 m/s² (0.17 g)</span>
+                    <div class="flex justify-between font-mono-tech pt-2 border-t border-blue-200/12">
+                        <span class="text-slate-300">La Luna</span>
+                        <span id="phys-moon-g" class="text-slate-100">1.62 m/s² (0.17 g)</span>
                     </div>
-                    <div class="flex justify-between font-mono-tech text-[10px] text-zinc-500">
+                    <div class="flex justify-between font-mono-tech text-[10px] text-slate-400">
                         <span>Densidad media</span>
                         <span id="phys-moon-dens">3.34 g/cm³</span>
                     </div>
                 </div>
             </div>
 
-            <div id="tab-planets" class="hidden divide-y divide-white/[0.06]">
+            <div id="tab-planets" class="hidden divide-y divide-blue-200/12">
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex items-baseline justify-between">
-                        <span class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Masa del Sistema</span>
-                        <span id="sys-total-mass" class="text-base font-semibold font-mono-tech text-zinc-100">1.01 M⊕</span>
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Masa del Sistema</span>
+                        <span id="sys-total-mass" class="text-base font-semibold font-mono-tech text-slate-100">1.01 M⊕</span>
                     </div>
-                    <div class="text-[10px] font-mono-tech text-zinc-500" id="sys-jupiter-ratio">0.32% de Júpiter · 0.0003% del Sol</div>
+                    <div class="text-[10px] font-mono-tech text-slate-400" id="sys-jupiter-ratio">0.32% de Júpiter · 0.0003% del Sol</div>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
-                        <span class="font-medium text-zinc-200">Venus (0.72 UA)</span>
-                        <span id="imp-venus-pull" class="font-mono-tech text-[#67b7ff]">1.01× tirón</span>
+                        <span class="font-medium text-slate-100">Venus (0.72 UA)</span>
+                        <span id="imp-venus-pull" class="font-mono-tech text-[#5eb8ff]">1.01× tirón</span>
                     </div>
-                    <p id="imp-venus-desc" class="text-[10px] text-zinc-400 leading-relaxed">Perturbación sutil acumulada durante millones de años en la resonancia interior.</p>
+                    <p id="imp-venus-desc" class="text-[10px] text-slate-300 leading-relaxed">Perturbación sutil acumulada durante millones de años en la resonancia interior.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
-                        <span class="font-medium text-zinc-200">Marte (1.52 UA)</span>
-                        <span id="imp-mars-pull" class="font-mono-tech text-[#67b7ff]">1.01× tirón</span>
+                        <span class="font-medium text-slate-100">Marte (1.52 UA)</span>
+                        <span id="imp-mars-pull" class="font-mono-tech text-[#5eb8ff]">1.01× tirón</span>
                     </div>
-                    <p id="imp-mars-desc" class="text-[10px] text-zinc-400 leading-relaxed">Amplificación moderada de los ciclos orbitales y climáticos marcianos.</p>
+                    <p id="imp-mars-desc" class="text-[10px] text-slate-300 leading-relaxed">Amplificación moderada de los ciclos orbitales y climáticos marcianos.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
-                        <span class="font-medium text-zinc-200">Júpiter y Saturno</span>
-                        <span id="imp-jup-status" class="font-mono-tech text-emerald-400">Imperturbables</span>
+                        <span class="font-medium text-slate-100">Júpiter y Saturno</span>
+                        <span id="imp-jup-status" class="font-mono-tech text-emerald-300">Imperturbables</span>
                     </div>
-                    <p class="text-[10px] text-zinc-400 leading-relaxed">Júpiter posee 318 M⊕ y domina la arquitectura gravitatoria exterior del Sistema Solar.</p>
+                    <p class="text-[10px] text-slate-300 leading-relaxed">Júpiter posee 318 M⊕ y domina la arquitectura gravitatoria exterior del Sistema Solar.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
-                        <span class="font-medium text-zinc-200">Asteroides Desviados</span>
-                        <span id="imp-asteroids" class="font-mono-tech text-zinc-200">0 eventos</span>
+                        <span class="font-medium text-slate-100">Asteroides Desviados</span>
+                        <span id="imp-asteroids" class="font-mono-tech text-slate-100">0 eventos</span>
                     </div>
-                    <p class="text-[10px] text-zinc-400 leading-relaxed">Los asteroides cercanos experimentan asistencia gravitatoria o captura al aproximarse al sistema.</p>
+                    <p class="text-[10px] text-slate-300 leading-relaxed">Los asteroides cercanos experimentan asistencia gravitatoria o captura al aproximarse al sistema.</p>
                 </div>
             </div>
 
-            <div id="tab-sky" class="hidden divide-y divide-white/[0.06]">
+            <div id="tab-sky" class="hidden divide-y divide-blue-200/12">
                 <div class="p-3 space-y-2">
                     <div class="flex items-center justify-between text-[10px]">
-                        <span class="uppercase tracking-widest text-zinc-500">Fase observada</span>
-                        <span id="sky-phase-badge" class="font-mono-tech font-medium text-zinc-200">Gibosa Creciente · 70%</span>
+                        <span class="uppercase tracking-widest text-slate-400">Fase observada</span>
+                        <span id="sky-phase-badge" class="font-mono-tech font-medium text-slate-100">Gibosa Creciente · 70%</span>
                     </div>
-                    <canvas id="sky-canvas" width="290" height="175" class="w-full h-44 rounded-md border border-white/[0.06] block"></canvas>
+                    <canvas id="sky-canvas" width="290" height="175" class="w-full h-44 rounded-lg border border-blue-200/15 block"></canvas>
                 </div>
 
-                <div class="grid grid-cols-2 divide-x divide-white/[0.06]">
+                <div class="grid grid-cols-2 divide-x divide-blue-200/12">
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Diámetro Aparente</div>
-                        <div id="sky-ang-size" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">1.00× Luna</div>
-                        <div id="sky-deg" class="text-[10px] text-zinc-500 font-mono-tech">0.52° en el cielo</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Diámetro Aparente</div>
+                        <div id="sky-ang-size" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">1.00× Luna</div>
+                        <div id="sky-deg" class="text-[10px] text-slate-400 font-mono-tech">0.52° en el cielo</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-zinc-500">Brillo Relativo</div>
-                        <div id="sky-brightness" class="text-sm font-medium font-mono-tech text-zinc-100 mt-0.5">0.6× Luna</div>
-                        <div id="sky-bright-max" class="text-[10px] text-zinc-500 font-mono-tech">Máx. llena: 1.0×</div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Brillo Relativo</div>
+                        <div id="sky-brightness" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">0.6× Luna</div>
+                        <div id="sky-bright-max" class="text-[10px] text-slate-400 font-mono-tech">Máx. llena: 1.0×</div>
                     </div>
                 </div>
 
                 <div class="px-3.5 py-3">
-                    <p id="sky-desc" class="text-[11px] text-zinc-400 leading-relaxed pl-2.5 border-l-2 border-white/15">
+                    <p id="sky-desc" class="text-[11px] text-slate-300 leading-relaxed pl-2.5 border-l-2 border-blue-200/25">
                         La Luna cambia de fase a lo largo de su órbita alrededor de la Tierra.
                     </p>
                 </div>

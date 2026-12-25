@@ -17,7 +17,7 @@ export function renderClimateChart(
   const plotH = h - padTop - padBottom;
   const plotW = w - padX * 2;
 
-  ctx.fillStyle = '#06090f';
+  ctx.fillStyle = '#0a1224';
   ctx.fillRect(0, 0, w, h);
 
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';

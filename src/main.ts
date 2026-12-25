@@ -11,6 +11,7 @@ import {
   BODY_PRESETS,
   CAMERA_PRESETS,
   CLIMATE_SCENARIOS,
+  EXPERIMENTS,
   TIME_SCALES
 } from './config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from './config/constants';
@@ -57,6 +58,7 @@ import {
   clearBinaryTrails,
   clearHelioTrail,
   createSolarScene,
+  resetSolarPlanets,
   stepSolarPlanets,
   syncEarthClimateVisuals,
   syncEarthScale,
@@ -67,15 +69,18 @@ import {
   createInitialSimulationState,
   resetSimulationState
 } from './state/simulationState';
+import { ExperimentId } from './types/simulation';
 import {
   bindControls,
+  syncActiveExperiment,
   syncCameraButtons,
   syncClimateButtons,
   syncLabelsButton,
   syncMoonDistanceUI,
   syncPhysicsSliders,
   syncPlayPauseButton,
-  syncSunDistanceUI
+  syncSunDistanceUI,
+  syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
 import { renderTelemetry, syncSimulationStatusBadge } from './ui/telemetryView';
@@ -94,6 +99,13 @@ function bootstrap(): void {
 
   const refreshTelemetry = (): void => {
     renderTelemetry(state, computeTelemetrySnapshot(state));
+  };
+
+  const clearExperimentHighlight = (): void => {
+    if (state.activeExperimentId !== null) {
+      state.activeExperimentId = null;
+      syncActiveExperiment(null);
+    }
   };
 
   const handleCollision = (impactVelocityKmPerDay: number): void => {
@@ -179,23 +191,92 @@ function bootstrap(): void {
 
   const handleResetSimulation = (): void => {
     resetSimulationState(state);
+    resetSolarPlanets(sceneCtx);
     syncPlayPauseButton(state.paused);
+    syncTimeControls(state);
     syncClimateButtons(state.climate.event);
     syncSunDistanceUI(state.sunInitialDistanceAU);
-    rebuildSolarOrbit(1.0);
     syncMoonDistanceUI(state.initialDistanceDL);
     syncPhysicsSliders(state);
+    syncActiveExperiment(null);
     syncEarthScale(sceneCtx, state);
+    rebuildSolarOrbit(1.0);
     rebuildBinaryOrbit();
+    selectCameraMode(CameraMode.Earth);
     syncEarthClimateVisuals(sceneCtx, state);
     refreshTelemetry();
-    showToast('Simulación reiniciada a condiciones iniciales.', ToastVariant.Info);
+    showToast('Todo restaurado a condiciones iniciales.', ToastVariant.Info);
+  };
+
+  const handleRunExperiment = (experimentId: ExperimentId): void => {
+    const config = EXPERIMENTS.find((item) => item.id === experimentId);
+    if (!config) {
+      return;
+    }
+
+    resetSimulationState(state);
+    resetSolarPlanets(sceneCtx);
+    clearCollisionDebris(sceneCtx, collisionEffects, state);
+    clearHelioTrail(sceneCtx);
+    clearBinaryTrails(sceneCtx);
+
+    state.activeExperimentId = config.id;
+    state.timeScale = config.timeScale;
+    state.speedMultiplier = config.speedMultiplier;
+    state.paused = false;
+
+    if (config.moonDistanceDL !== undefined) {
+      state.initialDistanceDL = config.moonDistanceDL;
+    }
+    if (config.earthMass !== undefined) {
+      state.earthMass = config.earthMass;
+    }
+    if (config.earthRadius !== undefined) {
+      state.earthRadius = config.earthRadius;
+    }
+    if (config.sunDistanceAU !== undefined) {
+      state.sunInitialDistanceAU = config.sunDistanceAU;
+    }
+    if (config.climateScenario !== undefined) {
+      state.climate.event = config.climateScenario;
+      state.climate.eventAgeYears = 0;
+    }
+
+    rebuildSolarOrbit(state.sunInitialDistanceAU);
+    rebuildBinaryOrbit();
+
+    if (config.launchCollision) {
+      setCollisionCourseVelocity(state);
+    }
+    if (config.ejectSolar) {
+      applySolarEscapeImpulse(state);
+    }
+
+    syncTimeControls(state);
+    syncPlayPauseButton(false);
+    syncClimateButtons(state.climate.event);
+    syncSunDistanceUI(state.sunInitialDistanceAU);
+    syncMoonDistanceUI(state.initialDistanceDL);
+    syncPhysicsSliders(state);
+    syncActiveExperiment(config.id);
+    syncEarthScale(sceneCtx, state);
+    selectCameraMode(config.cameraMode);
+    syncEarthClimateVisuals(sceneCtx, state);
+    refreshTelemetry();
+
+    showToast(
+      `Experimento activo: ${config.title}`,
+      config.launchCollision || config.ejectSolar ? ToastVariant.Warn : ToastVariant.Info
+    );
   };
 
   bindCameraInputs(sceneCtx.renderer.domElement, sceneCtx.camera, sceneCtx.renderer, state);
 
   bindControls({
+    onRunExperiment: handleRunExperiment,
+
     onChangeMoonDistance: (distanceDL) => {
+      clearExperimentHighlight();
       state.initialDistanceDL = distanceDL;
       syncMoonDistanceUI(distanceDL);
       rebuildBinaryOrbit();
@@ -203,6 +284,7 @@ function bootstrap(): void {
     },
 
     onLaunchCollisionCourse: () => {
+      clearExperimentHighlight();
       if (state.status === OrbitStatus.Collided) {
         rebuildBinaryOrbit();
       }
@@ -217,12 +299,14 @@ function bootstrap(): void {
     },
 
     onChangeBodyMass: (mass) => {
+      clearExperimentHighlight();
       state.earthMass = mass;
       requireElement('mass-val').textContent = `${mass.toFixed(2)} M⊕`;
       refreshTelemetry();
     },
 
     onChangeBodyRadius: (radius) => {
+      clearExperimentHighlight();
       state.earthRadius = radius;
       requireElement('radius-val').textContent = `${radius.toFixed(2)} R⊕`;
       syncEarthScale(sceneCtx, state);
@@ -234,12 +318,14 @@ function bootstrap(): void {
     },
 
     onChangeGravity: (gravityMultiplier) => {
+      clearExperimentHighlight();
       state.gravityMultiplier = gravityMultiplier;
       requireElement('gravity-val').textContent = `${gravityMultiplier.toFixed(2)}× G`;
       refreshTelemetry();
     },
 
     onApplyBodyPreset: (presetId) => {
+      clearExperimentHighlight();
       const preset = BODY_PRESETS[presetId];
       state.earthMass = preset.mass;
       state.earthRadius = preset.radius;
@@ -248,19 +334,10 @@ function bootstrap(): void {
       refreshTelemetry();
     },
 
-    onResetPhysics: () => {
-      state.earthMass = 1.0;
-      state.earthRadius = 1.0;
-      state.gravityMultiplier = 1.0;
-      syncPhysicsSliders(state);
-      syncEarthScale(sceneCtx, state);
-      rebuildSolarOrbit(state.sunInitialDistanceAU);
-      rebuildBinaryOrbit();
-      refreshTelemetry();
-      showToast('Parámetros físicos restaurados a 1.00×.', ToastVariant.Info);
-    },
+    onResetPhysics: handleResetSimulation,
 
     onChangeSunDistance: (au) => {
+      clearExperimentHighlight();
       state.sunInitialDistanceAU = au;
       syncSunDistanceUI(au);
       rebuildSolarOrbit(au);
@@ -268,6 +345,7 @@ function bootstrap(): void {
     },
 
     onEjectSolarOrbit: () => {
+      clearExperimentHighlight();
       applySolarEscapeImpulse(state);
       selectCameraMode(CameraMode.Inner);
       showToast(
@@ -277,6 +355,7 @@ function bootstrap(): void {
     },
 
     onSelectClimateScenario: (scenario) => {
+      clearExperimentHighlight();
       state.climate.event = scenario;
       state.climate.eventAgeYears = 0;
       syncClimateButtons(scenario);
@@ -369,6 +448,7 @@ function bootstrap(): void {
   };
 
   rebuildSolarOrbit(1.0);
+  syncTimeControls(state);
   syncMoonDistanceUI(state.initialDistanceDL);
   syncPhysicsSliders(state);
   syncEarthScale(sceneCtx, state);

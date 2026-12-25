@@ -79,19 +79,25 @@ Compara a la izquierda la Luna de referencia (`0.52°`) y a la derecha el astro 
 - Si `illum < 0.015` y el satélite sigue ligado, se dibuja una corona solar representando un eclipse.
 - Solo se redibuja cuando la pestaña **Cielo** está visible.
 
-## 7. Sistema visual Observatorio y rendimiento de la interfaz (`src/ui/`)
+## 7. Sistema visual Planetario y UX progresiva (`src/ui/`)
 
-La interfaz sigue un lenguaje de instrumento científico con regla **90 / 8 / 2**:
+La interfaz abandona el negro absoluto en favor de una paleta de **planetario azul medianoche** con alta legibilidad:
 
-- **90% monocromo neutro:** fondo espacial `#05070b`, paneles mate `.instrument-panel` (`rgba(10, 14, 21, 0.88)` con `blur(16px)`), separadores finos `1px` (`divide-white/[0.06]`) sin tarjetas anidadas y tipografía `tabular-nums` en todos los valores numéricos.
-- **8% acento técnico único:** azul instrumental `#67b7ff` para cámara activa, pestaña activa, botones de escenario seleccionados e indicadores de enfoque.
-- **2% color semántico estricto:** verde (`EN VIVO`, estable, habitable), ámbar (`PAUSA`, perturbada, expulsión solar) y rojo (`COLISIÓN`, órbita rota, rumbo de colisión).
+- **Base y superficies:** fondo espacial con gradiente radial sutil (`#0f1b33 → #080e1c → #050914`), paneles `.instrument-panel` en azul pizarra translúcido (`rgba(17, 25, 43, 0.84)` con `blur(18px)`), bordes azulados suaves (`rgba(148, 184, 238, 0.16)`) y `tabular-nums` en toda la telemetría.
+- **Doble acento armónico:** azul cerúleo (`#5eb8ff`) para controles técnicos y oro solar (`#f4b860`) para exploración, `+10a` y advertencias.
 - **Cero emojis:** toda la iconografía usa SVGs geométricos monocromos en línea.
 
-### Controles, paneles colapsables y atajos de teclado
+### Divulgación progresiva: Explorar vs. Laboratorio
 
-- **Barra superior:** estado real de la simulación (`EN VIVO` / `PAUSA` / `COLISIÓN`), contador temporal y botones para colapsar el panel izquierdo, derecho o activar el modo observación limpia.
-- **Dock inferior unificado:** selector de cámara (`Tierra`, `Interior`, `Sistema`) junto con controles de reproducción, escala temporal, velocidad, `+10a` y `Reiniciar`.
+- **Panel izquierdo — `Explorar` (por defecto):** 6 tarjetas de experimentos *"¿Qué pasaría si...?"* generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
+- **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 4 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`), con presets legibles y pistas dinámicas en lenguaje claro debajo de cada grupo.
+- **Panel derecho — franja narrativa en vivo:** resume arriba en dos líneas qué está pasando ahora mismo en el planeta y por qué, antes de las 4 pestañas de telemetría detallada.
+- **Reinicio completo:** tanto **Restaurar** en el dock (`R`) como el botón del final de `Laboratorio` ejecutan `handleResetSimulation()`, devolviendo estado físico, clima, gráfica histórica, planetas solares, estelas, velocidad temporal, experimento activo y cámara a condiciones iniciales.
+
+### Barra superior, dock inferior y atajos de teclado
+
+- **Barra superior:** estado real de la simulación (`EN VIVO` / `PAUSA` / `COLISIÓN`), contador temporal y botones para colapsar el panel izquierdo, derecho, etiquetas (`L`) o activar el modo observación limpia (`H`).
+- **Dock inferior unificado:** selector de cámara (`Tierra`, `Interior`, `Sistema`) junto con controles de reproducción, escala temporal, velocidad, `+10a` y `Restaurar`.
 - **Atajos de teclado** (desactivados cuando el foco está en un `input`, `select` o `textarea`):
 
 | Tecla | Acción |
@@ -100,7 +106,7 @@ La interfaz sigue un lenguaje de instrumento científico con regla **90 / 8 / 2*
 | `1` / `2` / `3` | Cambiar cámara (`Tierra`, `Interior`, `Sistema`) |
 | `L` | Mostrar u ocultar etiquetas celestes proyectadas en 2D |
 | `H` | Mostrar u ocultar ambos paneles laterales (modo observación) |
-| `R` | Reiniciar simulación a condiciones iniciales |
+| `R` | Restaurar simulación completa a condiciones iniciales |
 
 ### Rendimiento
 

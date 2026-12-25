@@ -147,16 +147,44 @@ export function createPlanetTexture(kind: 'moon' | 'sun'): THREE.CanvasTexture {
       ctx.stroke();
     }
   } else {
-    const grad = ctx.createRadialGradient(256, 128, 10, 256, 128, 256);
-    grad.addColorStop(0, '#fef9c3');
-    grad.addColorStop(0.5, '#facc15');
-    grad.addColorStop(1, '#ea580c');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#f59e0b');
+    grad.addColorStop(0.28, '#fbbf24');
+    grad.addColorStop(0.5, '#fef3c7');
+    grad.addColorStop(0.72, '#fbbf24');
+    grad.addColorStop(1, '#d97706');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 120; i++) {
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(194,65,12,0.25)';
+
+    for (let i = 0; i < 6; i++) {
+      const bandY = 30 + rand() * 196;
+      const bandH = 12 + rand() * 26;
+      const bandGrad = ctx.createLinearGradient(0, bandY - bandH, 0, bandY + bandH);
+      bandGrad.addColorStop(0, 'rgba(255, 247, 204, 0)');
+      bandGrad.addColorStop(0.5, 'rgba(255, 247, 204, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(255, 247, 204, 0)');
+      ctx.fillStyle = bandGrad;
+      ctx.fillRect(0, bandY - bandH, 512, bandH * 2);
+    }
+
+    for (let i = 0; i < 220; i++) {
+      const x = rand() * 512;
+      const y = rand() * 256;
+      const r = 8 + rand() * 26;
+      const isHot = rand() > 0.42;
+      const cellGrad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      if (isHot) {
+        cellGrad.addColorStop(0, `rgba(255, 251, 224, ${(0.12 + rand() * 0.16).toFixed(3)})`);
+        cellGrad.addColorStop(0.55, `rgba(253, 210, 90, ${(0.06 + rand() * 0.08).toFixed(3)})`);
+        cellGrad.addColorStop(1, 'rgba(253, 210, 90, 0)');
+      } else {
+        cellGrad.addColorStop(0, `rgba(217, 95, 12, ${(0.1 + rand() * 0.12).toFixed(3)})`);
+        cellGrad.addColorStop(0.6, `rgba(194, 65, 12, ${(0.05 + rand() * 0.05).toFixed(3)})`);
+        cellGrad.addColorStop(1, 'rgba(194, 65, 12, 0)');
+      }
+      ctx.fillStyle = cellGrad;
       ctx.beginPath();
-      ctx.arc(rand() * 512, rand() * 256, 4 + rand() * 16, 0, Math.PI * 2);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
   }

@@ -53,6 +53,13 @@ Object.freeze({
 2. Define `hintLabel` y `computeTargetDistance` en `CAMERA_PRESETS` ([catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts)).
 3. Agrega el botón con `data-cam="<nuevo_modo>"` en `index.html`.
 
+## 5. Añadir un nuevo experimento a la pestaña Explorar
+
+1. Agrega el nuevo identificador al tipo `ExperimentId` en [simulation.ts](file:///c:/laragon/www/the%20earth/src/types/simulation.ts).
+2. Agrega la configuración congelada en `EXPERIMENTS` dentro de [catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts) indicando `tag`, `title`, `description`, `cameraMode`, `timeScale`, `speedMultiplier` y las variables a modificar.
+
+`renderExperimentCards` y `handleRunExperiment` mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos.
+
 ## Checklist antes de fusionar cambios
 
 - Ejecutar `npm run typecheck` y confirmar cero errores.

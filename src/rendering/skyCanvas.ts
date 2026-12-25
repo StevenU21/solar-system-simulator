@@ -75,9 +75,9 @@ export function renderSkyPreview(
   const skyGlowAlpha =
     state.status === OrbitStatus.Collided ? 0.35 : 0.04 + phase.illum * 0.22;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-  skyGrad.addColorStop(0, '#05070b');
-  skyGrad.addColorStop(0.7, `rgba(10, 14, 21, ${(0.95 - skyGlowAlpha * 0.3).toFixed(2)})`);
-  skyGrad.addColorStop(1, '#111827');
+  skyGrad.addColorStop(0, '#0a1224');
+  skyGrad.addColorStop(0.7, `rgba(17, 26, 46, ${(0.95 - skyGlowAlpha * 0.3).toFixed(2)})`);
+  skyGrad.addColorStop(1, '#1e2f4f');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 
@@ -88,7 +88,7 @@ export function renderSkyPreview(
     ctx.fillRect(randStar() * w, randStar() * (h - 26), 1.2, 1.2);
   }
 
-  ctx.fillStyle = '#05070b';
+  ctx.fillStyle = '#080e1c';
   ctx.beginPath();
   ctx.moveTo(0, h);
   ctx.lineTo(0, h - 22);

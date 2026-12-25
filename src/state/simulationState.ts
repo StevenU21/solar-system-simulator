@@ -70,7 +70,8 @@ export function createInitialSimulationState(): SimulationState {
       lastY: 0,
       pinchDistance: 0
     },
-    showLabels: true
+    showLabels: true,
+    activeExperimentId: null
   };
 }
 

@@ -1,4 +1,4 @@
-import { CLIMATE_SCENARIOS } from '../config/catalogs';
+import { CLIMATE_SCENARIOS, EXPERIMENTS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import {
   BodyPresetId,
@@ -7,10 +7,11 @@ import {
   TelemetryTab,
   TimeScale
 } from '../config/enums';
-import { SimulationState } from '../types/simulation';
+import { ExperimentId, SimulationState } from '../types/simulation';
 import { requireElement } from './dom';
 
 export interface ControlActions {
+  onRunExperiment: (experimentId: ExperimentId) => void;
   onChangeMoonDistance: (distanceDL: number) => void;
   onLaunchCollisionCourse: () => void;
   onChangeBodyMass: (mass: number) => void;
@@ -47,6 +48,12 @@ export function syncPhysicsSliders(state: SimulationState): void {
   requireElement('gravity-val').textContent = `${state.gravityMultiplier.toFixed(2)}× G`;
 }
 
+export function syncTimeControls(state: SimulationState): void {
+  requireElement<HTMLSelectElement>('time-scale-select').value = state.timeScale;
+  requireElement<HTMLInputElement>('speed-slider').value = state.speedMultiplier.toFixed(1);
+  requireElement('speed-val').textContent = `${state.speedMultiplier.toFixed(1)}×`;
+}
+
 export function syncMoonDistanceUI(distanceDL: number): void {
   requireElement<HTMLInputElement>('dist-slider').value = distanceDL.toFixed(2);
   requireElement('dist-val').textContent = `${distanceDL.toFixed(2)}× DL`;
@@ -63,11 +70,11 @@ export function syncCameraButtons(mode: CameraMode): void {
   document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
     const isActive = btn.dataset.cam === mode;
     btn.className = isActive
-      ? 'cam-btn px-2 py-1 rounded-md text-[11px] font-medium text-zinc-100 bg-white/[0.09] border border-[#67b7ff]/40 transition flex items-center gap-1.5'
-      : 'cam-btn px-2 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05] border border-transparent transition flex items-center gap-1.5';
+      ? 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex items-center gap-1.5'
+      : 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
     const icon = btn.querySelector('svg');
     if (icon) {
-      icon.classList.toggle('text-[#67b7ff]', isActive);
+      icon.classList.toggle('text-[#5eb8ff]', isActive);
     }
   });
 }
@@ -77,8 +84,8 @@ export function syncClimateButtons(scenario: ClimateScenario): void {
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {
     btn.className =
       btn.dataset.event === scenario
-        ? 'event-btn py-1.5 px-2 rounded-md text-[11px] font-medium bg-white/[0.09] text-zinc-100 border border-[#67b7ff]/40 transition'
-        : 'event-btn py-1.5 px-2 rounded-md text-[11px] font-medium bg-white/[0.03] hover:bg-white/[0.08] text-zinc-400 border border-white/[0.06] transition';
+        ? 'event-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition'
+        : 'event-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-300 border border-blue-200/15 transition';
   });
 }
 
@@ -89,11 +96,66 @@ export function syncPlayPauseButton(paused: boolean): void {
 export function syncLabelsButton(showLabels: boolean): void {
   const btn = requireElement('btn-toggle-labels');
   btn.className = showLabels
-    ? 'px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-100 bg-white/[0.08] hover:bg-white/[0.12] transition flex items-center gap-1.5'
-    : 'px-2 py-1 rounded-md text-[10px] font-medium tracking-wider uppercase text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition flex items-center gap-1.5';
+    ? 'px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition flex items-center gap-1.5'
+    : 'px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-400 hover:text-white hover:bg-blue-300/10 transition flex items-center gap-1.5';
   const icon = btn.querySelector('svg');
   if (icon) {
-    icon.classList.toggle('text-[#67b7ff]', showLabels);
+    icon.classList.toggle('text-[#5eb8ff]', showLabels);
+  }
+}
+
+export function syncActiveExperiment(experimentId: ExperimentId | null): void {
+  document.querySelectorAll<HTMLButtonElement>('.experiment-card').forEach((card) => {
+    const isActive = experimentId !== null && card.dataset.experiment === experimentId;
+    card.className = isActive
+      ? 'experiment-card w-full text-left p-2.5 rounded-lg bg-[#f4b860]/12 border border-[#f4b860]/50 transition space-y-1'
+      : 'experiment-card w-full text-left p-2.5 rounded-lg bg-blue-300/[0.06] hover:bg-blue-300/[0.12] border border-blue-200/12 hover:border-blue-200/25 transition space-y-1';
+  });
+}
+
+function renderExperimentCards(actions: ControlActions): void {
+  const list = requireElement('experiments-list');
+  list.innerHTML = '';
+
+  for (const experiment of EXPERIMENTS) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.dataset.experiment = experiment.id;
+    card.className =
+      'experiment-card w-full text-left p-2.5 rounded-lg bg-blue-300/[0.06] hover:bg-blue-300/[0.12] border border-blue-200/12 hover:border-blue-200/25 transition space-y-1';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'flex items-center justify-between gap-2';
+
+    const tag = document.createElement('span');
+    tag.className =
+      'text-[9px] font-mono-tech uppercase tracking-wider text-[#f4b860]';
+    tag.textContent = experiment.tag;
+
+    const actionHint = document.createElement('span');
+    actionHint.className = 'text-[9px] font-mono-tech text-slate-400';
+    actionHint.textContent = 'Probar →';
+
+    topRow.appendChild(tag);
+    topRow.appendChild(actionHint);
+
+    const title = document.createElement('div');
+    title.className = 'text-[12px] font-semibold text-slate-100 leading-snug';
+    title.textContent = experiment.title;
+
+    const desc = document.createElement('p');
+    desc.className = 'text-[10px] text-slate-300/85 leading-snug';
+    desc.textContent = experiment.description;
+
+    card.appendChild(topRow);
+    card.appendChild(title);
+    card.appendChild(desc);
+
+    card.addEventListener('click', () => {
+      actions.onRunExperiment(experiment.id);
+    });
+
+    list.appendChild(card);
   }
 }
 
@@ -105,11 +167,67 @@ function setDesktopPanelVisibility(
   panel.classList.toggle('lg:flex', visible);
   panel.classList.toggle('lg:hidden', !visible);
   toggleButton.className = visible
-    ? 'px-2 py-1 rounded-md text-zinc-200 bg-white/[0.08] hover:bg-white/[0.12] transition'
-    : 'px-2 py-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition';
+    ? 'px-2 py-1 rounded-lg text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition'
+    : 'px-2 py-1 rounded-lg text-slate-400 hover:text-white hover:bg-blue-300/10 transition';
+}
+
+function setLeftTab(tab: 'explore' | 'lab'): void {
+  const isExplore = tab === 'explore';
+  requireElement('left-tab-explore').classList.toggle('hidden', !isExplore);
+  requireElement('left-tab-lab').classList.toggle('hidden', isExplore);
+
+  requireElement('btn-left-explore').className = isExplore
+    ? 'flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-100 border-b-2 border-[#f4b860] transition'
+    : 'flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition';
+
+  requireElement('btn-left-lab').className = !isExplore
+    ? 'flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-100 border-b-2 border-[#5eb8ff] transition'
+    : 'flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition';
+}
+
+function bindLabAccordions(): void {
+  const triggers = document.querySelectorAll<HTMLButtonElement>('.lab-accordion-trigger');
+  triggers.forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const targetKey = trigger.dataset.accordion;
+      if (!targetKey) {
+        return;
+      }
+
+      const targetBody = document.querySelector<HTMLElement>(
+        `[data-accordion-body="${targetKey}"]`
+      );
+      const isCurrentlyOpen = targetBody !== null && !targetBody.classList.contains('hidden');
+
+      triggers.forEach((otherTrigger) => {
+        const key = otherTrigger.dataset.accordion;
+        if (!key) {
+          return;
+        }
+        const body = document.querySelector<HTMLElement>(`[data-accordion-body="${key}"]`);
+        const chevron = otherTrigger.querySelector('.accordion-chevron');
+        const shouldOpen = key === targetKey && !isCurrentlyOpen;
+        if (body) {
+          body.classList.toggle('hidden', !shouldOpen);
+        }
+        if (chevron) {
+          chevron.classList.toggle('rotate-180', shouldOpen);
+        }
+      });
+    });
+  });
 }
 
 export function bindControls(actions: ControlActions): void {
+  renderExperimentCards(actions);
+  bindLabAccordions();
+
+  requireElement('btn-left-explore').addEventListener('click', () => setLeftTab('explore'));
+  requireElement('btn-left-lab').addEventListener('click', () => setLeftTab('lab'));
+  requireElement('btn-open-lab-from-explore').addEventListener('click', () =>
+    setLeftTab('lab')
+  );
+
   let leftVisibleDesktop = true;
   let rightVisibleDesktop = true;
 
@@ -121,8 +239,8 @@ export function bindControls(actions: ControlActions): void {
 
   const syncHudToggleVisual = (): void => {
     const anyVisible = leftVisibleDesktop || rightVisibleDesktop;
-    toggleHudBtn.classList.toggle('text-zinc-100', anyVisible);
-    toggleHudBtn.classList.toggle('text-[#67b7ff]', !anyVisible);
+    toggleHudBtn.classList.toggle('text-slate-200', anyVisible);
+    toggleHudBtn.classList.toggle('text-[#5eb8ff]', !anyVisible);
   };
 
   toggleLeftBtn.addEventListener('click', () => {
@@ -297,8 +415,8 @@ export function bindControls(actions: ControlActions): void {
       document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((tabBtn) => {
         tabBtn.className =
           tabBtn.dataset.tab === tab
-            ? 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-100 border-b-2 border-[#67b7ff] transition'
-            : 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300 border-b-2 border-transparent transition';
+            ? 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 border-b-2 border-[#5eb8ff] transition'
+            : 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition';
       });
       actions.onSelectTelemetryTab(tab);
     });

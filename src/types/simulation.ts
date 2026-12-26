@@ -227,6 +227,7 @@ export interface OrbitLinesVisibility {
   moon: boolean;
   planets: boolean;
   guides: boolean;
+  cleanFastTrails: boolean;
 }
 
 export interface SimulationState {

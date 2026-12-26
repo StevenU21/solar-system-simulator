@@ -183,7 +183,13 @@ export function createTimeJumpAndReset(
     syncSolarStormButton(false);
     syncIntruderButton(false);
     syncSolarDistanceBounds(false);
-    state.orbitLines = { earth: true, moon: true, planets: true, guides: true };
+    state.orbitLines = {
+      earth: true,
+      moon: true,
+      planets: true,
+      guides: true,
+      cleanFastTrails: true
+    };
     syncOrbitLinesUI(state.orbitLines);
     state.cam.lockToSun = false;
     syncSunLockButton(false);

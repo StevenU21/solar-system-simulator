@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { TIME_SCALES } from '../config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { computeClimateVisualFactors } from '../physics/climateEngine';
 import {
   computeTidalMultiplier,
+  getBinaryMuKm3PerDay2,
   getHillRadiusKm
 } from '../physics/orbitalMath';
 import { SimulationState } from '../types/simulation';
@@ -11,6 +13,7 @@ import { updateAtmosphereMaterial } from './atmosphere';
 import { updateDeepSpace } from './deepSpace';
 import {
   appendTrailPoint,
+  clearTrailBuffer,
   getMaxSafeLocalOrbitUnits,
   SceneContext
 } from './sceneSetup';
@@ -223,9 +226,19 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   ctx.sunCoronaSprite.material.rotation += 0.0008;
 
   const lines = state.orbitLines;
-  ctx.earthOrbitRing.visible = lines.earth;
-  for (const ring of ctx.planetOrbitRings) {
-    ring.visible = lines.planets;
+  const frameDays =
+    (TIME_SCALES[state.timeScale].baseDaysPerSecond * state.speedMultiplier) / 60;
+  const muSun =
+    state.gravityMultiplier *
+    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
+    Math.max(0.05, state.sun.massSolar);
+
+  ctx.earthOrbitRing.visible =
+    lines.earth && !state.solar.engulfed && !state.solar.escaped;
+  if (ctx.earthOrbitRing.visible) {
+    ctx.earthOrbitRing.scale.setScalar(
+      Math.max(0.05, state.sun.active ? state.solar.rAU : state.sunInitialDistanceAU)
+    );
   }
 
   const intr = state.intruder;
@@ -247,21 +260,41 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   const ez = state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS;
   ctx.earthSystemGroup.visible = !state.solar.engulfed;
   ctx.earthSystemGroup.position.set(ex, 0, ez);
-  ctx.earthHelioTrail.line.visible = lines.earth && !state.solar.engulfed;
 
-  if (!state.solar.engulfed) {
-    appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
+  const earthSolarPeriod =
+    2 *
+    Math.PI *
+    Math.sqrt(Math.pow(Math.max(0.05, state.solar.rAU), 3) / Math.max(1e-9, muSun));
+  const suppressEarthHelio =
+    lines.cleanFastTrails && !state.solar.escaped && frameDays > earthSolarPeriod * 0.045;
+  if (suppressEarthHelio) {
+    clearTrailBuffer(ctx.earthHelioTrail);
+    ctx.earthHelioTrail.line.visible = false;
+  } else {
+    ctx.earthHelioTrail.line.visible = lines.earth && !state.solar.engulfed;
+    if (!state.solar.engulfed) {
+      appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
+    }
   }
 
   for (let i = 0; i < ctx.planets.length; i++) {
     const planet = ctx.planets[i];
     const body = state.solarPlanets[i];
+    const ring = ctx.planetOrbitRings[i];
     planet.mesh.visible = !body.engulfed;
-    if (planet.trail) {
-      planet.trail.line.visible = lines.planets && !body.engulfed;
+    if (ring) {
+      ring.visible = lines.planets && !body.engulfed && !body.ejected;
     }
     if (body.engulfed) {
+      if (planet.trail) {
+        planet.trail.line.visible = false;
+      }
       continue;
+    }
+    const rNow = Math.hypot(body.xAU, body.zAU);
+    if (ring && ring.visible) {
+      const targetAU = body.eccentricity < 0.08 ? rNow : body.initialAU;
+      ring.scale.setScalar(Math.max(0.05, targetAU / planet.config.au));
     }
     planet.mesh.position.set(
       body.xAU * VISUAL_SCALES.AU_TO_UNITS,
@@ -275,7 +308,19 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     );
     planet.mesh.rotation.y += rotSign * rotStep;
     if (planet.trail) {
-      appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 220);
+      const planetPeriod =
+        2 *
+        Math.PI *
+        Math.sqrt(Math.pow(Math.max(0.2, rNow), 3) / Math.max(1e-9, muSun));
+      const suppressPlanetTrail =
+        lines.cleanFastTrails && !body.ejected && frameDays > planetPeriod * 0.045;
+      if (suppressPlanetTrail) {
+        clearTrailBuffer(planet.trail);
+        planet.trail.line.visible = false;
+      } else {
+        planet.trail.line.visible = lines.planets;
+        appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 220);
+      }
     }
   }
 
@@ -337,10 +382,28 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     ctx.earthMesh.rotation.y += 0.012;
     ctx.moonMesh.rotation.y += 0.01;
 
-    ctx.earthTrail.line.visible = lines.earth;
-    ctx.moonTrail.line.visible = lines.moon;
-    appendTrailPoint(ctx.earthTrail, ctx.earthMesh.position, 0.25, 180);
-    appendTrailPoint(ctx.moonTrail, ctx.moonMesh.position, 0.25, 220);
+    const rRel = Math.max(
+      PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.2,
+      Math.hypot(state.rel.x, state.rel.y, state.rel.z)
+    );
+    const muBin = getBinaryMuKm3PerDay2(state);
+    const binaryPeriodDays =
+      2 * Math.PI * Math.sqrt(Math.pow(rRel, 3) / Math.max(1e6, muBin));
+    const suppressBinaryTrails =
+      lines.cleanFastTrails &&
+      state.status !== OrbitStatus.Ruptured &&
+      frameDays > binaryPeriodDays * 0.045;
+    if (suppressBinaryTrails) {
+      clearTrailBuffer(ctx.earthTrail);
+      clearTrailBuffer(ctx.moonTrail);
+      ctx.earthTrail.line.visible = false;
+      ctx.moonTrail.line.visible = false;
+    } else {
+      ctx.earthTrail.line.visible = lines.earth;
+      ctx.moonTrail.line.visible = lines.moon;
+      appendTrailPoint(ctx.earthTrail, ctx.earthMesh.position, 0.25, 180);
+      appendTrailPoint(ctx.moonTrail, ctx.moonMesh.position, 0.25, 220);
+    }
   } else {
     ctx.earthTrail.line.visible = false;
     ctx.moonTrail.line.visible = false;

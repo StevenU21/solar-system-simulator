@@ -373,6 +373,17 @@ export function createSimulationCoordinator(
       syncOrbitLinesUI(state.orbitLines);
     },
 
+    onToggleCleanFastTrails: () => {
+      state.orbitLines.cleanFastTrails = !state.orbitLines.cleanFastTrails;
+      syncOrbitLinesUI(state.orbitLines);
+      showToast(
+        state.orbitLines.cleanFastTrails
+          ? 'Corrección de estelas en cámara rápida activada.'
+          : 'Estelas sin filtro en cámara rápida.',
+        ToastVariant.Info
+      );
+    },
+
     onSelectPlanet: selectPlanet,
 
     onChangePlanetDistance: (au) => {

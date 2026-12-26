@@ -43,6 +43,7 @@ export interface ControlActions {
   onToggleLabels: () => void;
   onToggleOrbitLines: () => void;
   onToggleOrbitLineGroup: (group: OrbitLineGroup) => void;
+  onToggleCleanFastTrails: () => void;
   onSelectPlanet: (planetName: string | null) => void;
   onChangePlanetDistance: (au: number) => void;
   onChangePlanetMass: (multiplier: number) => void;
@@ -282,6 +283,16 @@ export function syncOrbitLinesUI(lines: OrbitLinesVisibility): void {
       ? 'orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition'
       : 'orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-400 border border-blue-200/15 transition';
   });
+
+  const cleanBtn = requireElement<HTMLButtonElement>('btn-toggle-clean-trails');
+  const cleanPill = requireElement('clean-trails-pill');
+  cleanBtn.className = lines.cleanFastTrails
+    ? 'w-full py-1.5 px-2.5 rounded-lg text-[10px] font-medium bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 transition flex items-center justify-between gap-2'
+    : 'w-full py-1.5 px-2.5 rounded-lg text-[10px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-400 border border-blue-200/15 transition flex items-center justify-between gap-2';
+  cleanPill.textContent = lines.cleanFastTrails ? 'Activa' : 'Inactiva';
+  cleanPill.className = lines.cleanFastTrails
+    ? 'text-[9px] font-mono-tech text-emerald-300'
+    : 'text-[9px] font-mono-tech text-slate-400';
 }
 
 export function selectTelemetryTabUI(tab: TelemetryTab): void {
@@ -468,6 +479,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-toggle-labels').addEventListener('click', () => {
     actions.onToggleLabels();
+  });
+
+  requireElement('btn-toggle-clean-trails').addEventListener('click', () => {
+    actions.onToggleCleanFastTrails();
   });
 
   requireElement('btn-toggle-orbits').addEventListener('click', () => {

@@ -90,7 +90,7 @@ export function createInitialSimulationState(): SimulationState {
       pinchDistance: 0
     },
     showLabels: true,
-    orbitLines: { earth: true, moon: true, planets: true, guides: true },
+    orbitLines: { earth: true, moon: true, planets: true, guides: true, cleanFastTrails: true },
     selectedPlanetName: null,
     activeExperimentId: null,
     solarPlanets: createInitialSolarPlanetsState()

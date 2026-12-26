@@ -18,7 +18,9 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
   Object.freeze({ name: 'Venus', au: 0.72, periodDays: 224.7, visualRadius: 1.25, colorHex: 0xfcd34d, initialAngle: 2.4, massEarthUnits: 0.815, isInnerNBody: true }),
   Object.freeze({ name: 'Marte', au: 1.52, periodDays: 686.98, visualRadius: 0.92, colorHex: 0xf97316, initialAngle: -0.7, massEarthUnits: 0.107, isInnerNBody: true }),
   Object.freeze({ name: 'Júpiter', au: 2.85, periodDays: 4332.59, visualRadius: 3.85, colorHex: 0xd97706, initialAngle: 1.1, massEarthUnits: 317.8, isInnerNBody: false }),
-  Object.freeze({ name: 'Saturno', au: 4.15, periodDays: 10759.22, visualRadius: 3.15, colorHex: 0xeab308, initialAngle: -2.1, massEarthUnits: 95.16, isInnerNBody: false, hasRings: true })
+  Object.freeze({ name: 'Saturno', au: 4.15, periodDays: 10759.22, visualRadius: 3.15, colorHex: 0xeab308, initialAngle: -2.1, massEarthUnits: 95.16, isInnerNBody: false, hasRings: true }),
+  Object.freeze({ name: 'Urano', au: 5.45, periodDays: 30687.15, visualRadius: 2.15, colorHex: 0x67e8f9, initialAngle: 0.45, massEarthUnits: 14.54, isInnerNBody: false }),
+  Object.freeze({ name: 'Neptuno', au: 6.65, periodDays: 60190.03, visualRadius: 2.08, colorHex: 0x3b82f6, initialAngle: 2.15, massEarthUnits: 17.15, isInnerNBody: false })
 ]);
 
 export const CLIMATE_SCENARIOS: Readonly<Record<ClimateScenario, ClimateScenarioConfig>> = Object.freeze({
@@ -71,7 +73,7 @@ export const CAMERA_PRESETS: Readonly<Record<CameraMode, CameraPresetConfig>> = 
     computeTargetDistance: () => 235
   }),
   [CameraMode.Solar]: Object.freeze({
-    computeTargetDistance: () => 540
+    computeTargetDistance: () => 790
   })
 });
 

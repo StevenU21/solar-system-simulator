@@ -442,8 +442,8 @@ export function createDeepSpace(
   const kuiperBeltGroup = new THREE.Group();
   const kuiperRocks = buildInstancedRocks(
     260,
-    4.85,
-    6.85,
+    7.35,
+    9.6,
     30,
     0.38,
     0.85,
@@ -452,7 +452,7 @@ export function createDeepSpace(
     7310,
     true
   );
-  const kuiperDust = buildBeltDust(900, 4.85, 6.85, 34, 1.3, 0.18, 7311, true, starDotTexture);
+  const kuiperDust = buildBeltDust(900, 7.35, 9.6, 34, 1.3, 0.18, 7311, true, starDotTexture);
   kuiperBeltGroup.add(kuiperRocks);
   kuiperBeltGroup.add(kuiperDust);
   kuiperBeltGroup.rotation.x = 0.03;
@@ -520,9 +520,9 @@ export function createDeepSpace(
     proximaWorldPos,
     oortLabelPos: new THREE.Vector3(-1320, 420, 620),
     kuiperLabelPos: new THREE.Vector3(
-      -4.2 * VISUAL_SCALES.AU_TO_UNITS,
-      22,
-      3.8 * VISUAL_SCALES.AU_TO_UNITS
+      -6.2 * VISUAL_SCALES.AU_TO_UNITS,
+      28,
+      5.8 * VISUAL_SCALES.AU_TO_UNITS
     ),
     glowTexture,
     starSprites

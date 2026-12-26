@@ -24,7 +24,9 @@ const PLANET_THERMAL_PROFILES: Readonly<Record<string, PlanetThermalProfile>> = 
   Venus: Object.freeze({ albedo: 0.75, greenhouseK: 480, auScaleRatio: 1.0 }),
   Marte: Object.freeze({ albedo: 0.25, greenhouseK: 6, auScaleRatio: 1.0 }),
   Júpiter: Object.freeze({ albedo: 0.5, greenhouseK: 15, auScaleRatio: 5.2 / 2.85 }),
-  Saturno: Object.freeze({ albedo: 0.47, greenhouseK: 10, auScaleRatio: 9.5 / 4.15 })
+  Saturno: Object.freeze({ albedo: 0.47, greenhouseK: 10, auScaleRatio: 9.5 / 4.15 }),
+  Urano: Object.freeze({ albedo: 0.3, greenhouseK: 12, auScaleRatio: 19.2 / 5.45 }),
+  Neptuno: Object.freeze({ albedo: 0.29, greenhouseK: 15, auScaleRatio: 30.1 / 6.65 })
 });
 
 const DEFAULT_THERMAL_PROFILE: PlanetThermalProfile = Object.freeze({
@@ -137,15 +139,15 @@ function finalizeBodyState(
   const specificEnergy = 0.5 * v2 - muSun / Math.max(0.16, rNow);
 
   const wasEjected = body.ejected;
-  if (specificEnergy >= 0 || rNow > 16.0) {
+  if (specificEnergy >= 0 || rNow > 22.0) {
     body.ejected = true;
     if (!wasEjected) {
       events.push({ planetName: name, type: 'ejected' });
     }
   }
 
-  if (rNow > 24.0) {
-    const clampScale = 24.0 / rNow;
+  if (rNow > 30.0) {
+    const clampScale = 30.0 / rNow;
     x *= clampScale;
     z *= clampScale;
     vx *= 0.94;

@@ -168,5 +168,35 @@ export function renderPlanetsTab(
     }
   }
 
+  const uranus = state.solarPlanets.find((body) => body.name === 'Urano');
+  const neptune = state.solarPlanets.find((body) => body.name === 'Neptuno');
+  const iceStatus = requireElement('imp-ice-status');
+  const iceDesc = requireElement('imp-ice-desc');
+  if (uranus && neptune) {
+    const uR = Math.hypot(uranus.xAU, uranus.zAU);
+    const nR = Math.hypot(neptune.xAU, neptune.zAU);
+    if (uranus.ejected || neptune.ejected) {
+      iceStatus.textContent = 'Expulsado';
+      iceStatus.className = 'font-mono-tech text-red-300';
+      iceDesc.textContent =
+        `Urano en ${uR.toFixed(2)} UA (${formatRoundedCelsius(uranus.estimatedTempC)}) · Neptuno en ${nR.toFixed(2)} UA (${formatRoundedCelsius(neptune.estimatedTempC)}). Perturbación gravitacional severa.`;
+    } else if (sun.active && sun.massSolar < 0.98) {
+      iceStatus.textContent = 'Expandiendo órbitas';
+      iceStatus.className = 'font-mono-tech text-[#f4b860]';
+      iceDesc.textContent =
+        `Urano en ${uR.toFixed(2)} UA (${formatRoundedCelsius(uranus.estimatedTempC)}) · Neptuno en ${nR.toFixed(2)} UA (${formatRoundedCelsius(neptune.estimatedTempC)}). Se alejan al perder masa el Sol.`;
+    } else if (uranus.eccentricity > 0.04 || neptune.eccentricity > 0.04) {
+      iceStatus.textContent = 'Perturbados';
+      iceStatus.className = 'font-mono-tech text-[#f4b860]';
+      iceDesc.textContent =
+        `Urano (${uR.toFixed(2)} UA, e=${uranus.eccentricity.toFixed(3)}) y Neptuno (${nR.toFixed(2)} UA, e=${neptune.eccentricity.toFixed(3)}) presentan órbitas alteradas.`;
+    } else {
+      iceStatus.textContent = 'Estables';
+      iceStatus.className = 'font-mono-tech text-emerald-300';
+      iceDesc.textContent =
+        `Urano (${uR.toFixed(2)} UA, ${formatRoundedCelsius(uranus.estimatedTempC)}) y Neptuno (${nR.toFixed(2)} UA, ${formatRoundedCelsius(neptune.estimatedTempC)}) integran sus órbitas vía RK4.`;
+    }
+  }
+
   requireElement('imp-asteroids').textContent = `${state.asteroidsDeflected} desvíos`;
 }

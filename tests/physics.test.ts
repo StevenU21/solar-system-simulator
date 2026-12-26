@@ -98,6 +98,13 @@ runTest('Equilibrio base Tierra-Luna (20 años)', () => {
   );
   assert(state.climate.lifeProb >= 94, `Vida esperada >= 94%, obtenida ${state.climate.lifeProb.toFixed(2)}%`);
   assert(state.status === OrbitStatus.Stable, `Estado orbital esperado stable, obtenido ${state.status}`);
+  assert(state.solarPlanets.length === 7, `Se esperan 7 planetas adicionales (8 con la Tierra), obtenidos ${state.solarPlanets.length}`);
+  const uranus = state.solarPlanets.find((p) => p.name === 'Urano');
+  const neptune = state.solarPlanets.find((p) => p.name === 'Neptuno');
+  assert(Boolean(uranus) && !uranus!.ejected && uranus!.eccentricity < 0.01, 'Urano debe estar ligado y estable');
+  assert(Boolean(neptune) && !neptune!.ejected && neptune!.eccentricity < 0.01, 'Neptuno debe estar ligado y estable');
+  assert(uranus!.estimatedTempC < -150, `Urano debe estar frío (< -150 °C), obtenido ${uranus!.estimatedTempC.toFixed(1)}`);
+  assert(neptune!.estimatedTempC < -150, `Neptuno debe estar frío (< -150 °C), obtenido ${neptune!.estimatedTempC.toFixed(1)}`);
 });
 
 runTest('Muerte del Sol en 500 años (1.00 UA y 0.72 UA)', () => {
@@ -124,6 +131,12 @@ runTest('Muerte del Sol en 500 años (1.00 UA y 0.72 UA)', () => {
   assert(!normal.solar.engulfed, 'La Tierra a 1.00 UA debe sobrevivir');
   assert(normal.solar.rAU > 1.65, `Órbita expandida esperada > 1.65 UA, obtenida ${normal.solar.rAU.toFixed(2)}`);
   assert(normal.sun.saturnRingIntegrity < 0.5, `Anillos de Saturno deben sublimar (< 0.5), obtenido ${normal.sun.saturnRingIntegrity.toFixed(2)}`);
+  const uranus = normal.solarPlanets.find((p) => p.name === 'Urano');
+  const neptune = normal.solarPlanets.find((p) => p.name === 'Neptuno');
+  assert(Boolean(uranus) && !uranus!.engulfed && !uranus!.ejected, 'Urano debe sobrevivir ligado tras la Gigante Roja');
+  assert(Boolean(neptune) && !neptune!.engulfed && !neptune!.ejected, 'Neptuno debe sobrevivir ligado tras la Gigante Roja');
+  assert(Math.hypot(uranus!.xAU, uranus!.zAU) > uranus!.initialAU * 1.4, 'La órbita de Urano debe expandirse');
+  assert(Math.hypot(neptune!.xAU, neptune!.zAU) > neptune!.initialAU * 1.4, 'La órbita de Neptuno debe expandirse');
 
   const inner = createBaselineState(0.72);
   inner.sun.active = true;

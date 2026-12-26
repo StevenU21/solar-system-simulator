@@ -14,6 +14,12 @@ export interface EarthImpactScar {
   sootIntensity: number;
 }
 
+export interface EarthSurfaceVisualState {
+  readonly waterPresence: number;
+  readonly vegetation: number;
+  readonly cloudFactor: number;
+}
+
 interface ContinentPatch {
   x: number;
   y: number;
@@ -56,22 +62,38 @@ export function renderDynamicEarthTexture(
   iceCover: number,
   heatFactor: number,
   dustFactor: number,
-  impactScar?: EarthImpactScar
+  impactScar?: EarthImpactScar,
+  surfaceState?: EarthSurfaceVisualState
 ): void {
   const { canvas, context: ctx, texture } = surface;
   const w = canvas.width;
   const h = canvas.height;
   const effectiveDust = Math.max(dustFactor, impactScar ? impactScar.sootIntensity : 0);
+  const waterPresence = Math.max(0, Math.min(1, surfaceState ? surfaceState.waterPresence : 1));
+  const vegetation = Math.max(0, Math.min(1, surfaceState ? surfaceState.vegetation : 1));
+  const cloudFactor = Math.max(0, Math.min(1, surfaceState ? surfaceState.cloudFactor : 1));
 
-  const oceanR = Math.round((11 + heatFactor * 145) * (1 - effectiveDust * 0.28) + effectiveDust * 28);
-  const oceanG = Math.round((58 + heatFactor * 38) * (1 - effectiveDust * 0.34) + effectiveDust * 22);
-  const oceanB = Math.round((135 - heatFactor * 95) * (1 - effectiveDust * 0.38) + effectiveDust * 16);
+  const wetR = (11 + heatFactor * 145) * (1 - effectiveDust * 0.28) + effectiveDust * 28;
+  const wetG = (58 + heatFactor * 38) * (1 - effectiveDust * 0.34) + effectiveDust * 22;
+  const wetB = (135 - heatFactor * 95) * (1 - effectiveDust * 0.38) + effectiveDust * 16;
+  const dryR = 48 + heatFactor * 95 + effectiveDust * 22;
+  const dryG = 44 + heatFactor * 36 + effectiveDust * 14;
+  const dryB = 46 - heatFactor * 16 + effectiveDust * 8;
+  const oceanR = Math.round(dryR + (wetR - dryR) * waterPresence);
+  const oceanG = Math.round(dryG + (wetG - dryG) * waterPresence);
+  const oceanB = Math.round(dryB + (wetB - dryB) * waterPresence);
   ctx.fillStyle = `rgb(${oceanR},${oceanG},${oceanB})`;
   ctx.fillRect(0, 0, w, h);
 
-  const landR = Math.round(38 + heatFactor * 140 + effectiveDust * 52);
-  const landG = Math.round(125 - heatFactor * 32 - effectiveDust * 52);
-  const landB = Math.round(62 - heatFactor * 28 - effectiveDust * 14);
+  const lushR = 38 + heatFactor * 140 + effectiveDust * 52;
+  const lushG = Math.max(24, 125 - heatFactor * 32 - effectiveDust * 52);
+  const lushB = Math.max(18, 62 - heatFactor * 28 - effectiveDust * 14);
+  const barrenR = 88 + heatFactor * 90 + effectiveDust * 26;
+  const barrenG = 78 + heatFactor * 28 + effectiveDust * 14;
+  const barrenB = Math.max(22, 70 - heatFactor * 22 + effectiveDust * 6);
+  const landR = Math.round(barrenR + (lushR - barrenR) * vegetation);
+  const landG = Math.round(barrenG + (lushG - barrenG) * vegetation);
+  const landB = Math.round(barrenB + (lushB - barrenB) * vegetation);
   ctx.fillStyle = `rgb(${landR},${Math.max(24, landG)},${Math.max(18, landB)})`;
 
   for (const patch of EARTH_CONTINENT_PATCHES) {
@@ -82,6 +104,29 @@ export function renderDynamicEarthTexture(
     ctx.ellipse(0, 0, patch.rx * w, patch.ry * h, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  if (waterPresence < 0.45 && iceCover < 0.6) {
+    const rockMask = Math.max(0, Math.min(1, (1 - waterPresence) * (1 - iceCover * 0.8)));
+    const randRock = createSeededRandom(73);
+    for (let i = 0; i < 48; i++) {
+      const rx = randRock() * w;
+      const ry = (0.06 + randRock() * 0.88) * h;
+      const rr = 3 + randRock() * 14;
+      const isDark = i % 2 === 0;
+      const alpha = rockMask * (0.18 + randRock() * 0.24);
+      ctx.fillStyle = isDark
+        ? `rgba(34, 30, 29, ${alpha.toFixed(3)})`
+        : `rgba(128, 114, 102, ${(alpha * 0.72).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+      if (rr > 8 && i % 3 === 0) {
+        ctx.strokeStyle = `rgba(146, 132, 118, ${(alpha * 0.55).toFixed(3)})`;
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      }
+    }
   }
 
   if (impactScar) {
@@ -183,18 +228,24 @@ export function renderDynamicEarthTexture(
     }
   }
 
-  const randC = createSeededRandom(101);
-  const cloudColor =
-    effectiveDust > 0.12
-      ? `rgba(58, 52, 48, ${(0.32 + effectiveDust * 0.48).toFixed(2)})`
-      : `rgba(255, 255, 255, ${(0.22 + (1 - heatFactor) * 0.14).toFixed(2)})`;
-  ctx.fillStyle = cloudColor;
-  for (let i = 0; i < 36; i++) {
-    const cx = randC() * w;
-    const cy = randC() * h;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 18 + randC() * 42, 3 + randC() * 7, 0, 0, Math.PI * 2);
-    ctx.fill();
+  if (cloudFactor > 0.04) {
+    const randC = createSeededRandom(101);
+    const cloudAlpha =
+      effectiveDust > 0.12
+        ? (0.32 + effectiveDust * 0.48) * cloudFactor
+        : (0.22 + (1 - heatFactor) * 0.14) * cloudFactor;
+    const cloudColor =
+      effectiveDust > 0.12
+        ? `rgba(58, 52, 48, ${cloudAlpha.toFixed(2)})`
+        : `rgba(255, 255, 255, ${cloudAlpha.toFixed(2)})`;
+    ctx.fillStyle = cloudColor;
+    for (let i = 0; i < 36; i++) {
+      const cx = randC() * w;
+      const cy = randC() * h;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 18 + randC() * 42, 3 + randC() * 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   texture.needsUpdate = true;

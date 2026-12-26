@@ -10,6 +10,7 @@ import './styles/main.css';
 import * as THREE from 'three';
 import { createSimulationCoordinator } from './app/simulationCoordinator';
 import { TIME_SCALES } from './config/catalogs';
+import { PHYSICS_CONSTANTS } from './config/constants';
 import {
   CameraMode,
   ClimateScenario,
@@ -261,9 +262,19 @@ function bootstrap(): () => void {
     if (uiFrameCounter % 5 === 0) {
       coordinator.refreshTelemetry();
     } else if (
-      state.solarStorm.auroraIntensity > 0.02 &&
       uiFrameCounter % 2 === 0 &&
-      !requireElement('tab-sky').classList.contains('hidden')
+      !requireElement('tab-sky').classList.contains('hidden') &&
+      (state.solarStorm.auroraIntensity > 0.02 ||
+        (state.status === OrbitStatus.Collided &&
+          (state.collision.timer < 6.0 || state.climate.tempC > 460)) ||
+        (state.status !== OrbitStatus.Collided &&
+          Math.hypot(state.rel.x, state.rel.y, state.rel.z) <
+            PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.22) ||
+        (state.asteroidImpact.active &&
+          (!state.asteroidImpact.impacted ||
+            state.asteroidImpact.flashTimer < 5.0 ||
+            (state.asteroidImpact.yearsSinceImpact < 26 &&
+              state.climate.event === ClimateScenario.Winter))))
     ) {
       const skyCanvas = requireElement<HTMLCanvasElement>('sky-canvas');
       renderSkyPreview(skyCanvas, state, computeTelemetrySnapshot(state));

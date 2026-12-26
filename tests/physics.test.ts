@@ -151,6 +151,26 @@ runTest('Muerte del Sol en 500 años (1.00 UA y 0.72 UA)', () => {
   assert(!normal.solar.engulfed, 'La Tierra a 1.00 UA debe sobrevivir');
   assert(normal.solar.rAU > 1.65, `Órbita expandida esperada > 1.65 UA, obtenida ${normal.solar.rAU.toFixed(2)}`);
   assert(normal.sun.saturnRingIntegrity < 0.5, `Anillos de Saturno deben sublimar (< 0.5), obtenido ${normal.sun.saturnRingIntegrity.toFixed(2)}`);
+  assert(
+    normal.climate.atmosphere < 0.1,
+    `La atmósfera de la Tierra a 1.00 UA debe haber sido erosionada (< 0.1 atm), obtenida ${normal.climate.atmosphere.toFixed(3)}`
+  );
+  assert(
+    normal.climate.liquidWater < 0.02,
+    `La Tierra a 1.00 UA no debe conservar agua líquida (< 0.02), obtenida ${normal.climate.liquidWater.toFixed(3)}`
+  );
+  assert(
+    normal.climate.iceCover < 0.05,
+    `Sin atmósfera ni agua, la Tierra a 1.00 UA no debe tener hielo (< 0.05), obtenido ${normal.climate.iceCover.toFixed(3)}`
+  );
+  assert(
+    normal.climate.lifeProb === 0,
+    `La Tierra a 1.00 UA debe quedar estrictamente en 0% de vida, obtenida ${normal.climate.lifeProb.toFixed(2)}%`
+  );
+  assert(
+    normal.climate.factors.temp === 0,
+    `El factor Temp/Agua de la Tierra a 1.00 UA debe ser 0%, obtenido ${normal.climate.factors.temp}%`
+  );
   const uranus = normal.solarPlanets.find((p) => p.name === 'Urano');
   const neptune = normal.solarPlanets.find((p) => p.name === 'Neptuno');
   assert(Boolean(uranus) && !uranus!.engulfed && !uranus!.ejected, 'Urano debe sobrevivir ligado tras la Gigante Roja');

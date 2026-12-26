@@ -261,6 +261,8 @@ export function updateLabelsOverlay(
       }
     } else if (state.climate.tempC > 525) {
       overlay.earthText.textContent = 'Tierra · Incandescente';
+    } else if (state.climate.solarAtmoRetention < 0.15) {
+      overlay.earthText.textContent = 'Tierra · Roca estéril';
     } else if (
       (state.sun.phase === SolarPhase.WhiteDwarf ||
         state.sun.phase === SolarPhase.BlackHole ||

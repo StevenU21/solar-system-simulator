@@ -47,11 +47,13 @@ function computeScenarioDecay(climate: ClimateState): number {
 function evaluateHabitability(
   effectiveTempC: number,
   liquidWater: number,
+  iceCover: number,
   earthGravityRel: number,
   atmosphere: number,
   tideMult: number,
   axialStability: number
 ): { factors: ClimateFactors; potentialLife: number } {
+  const hasHydrosphere = liquidWater + iceCover >= 0.05 && atmosphere >= 0.12;
   let scoreTemp = 1.0;
   if (effectiveTempC >= 4 && effectiveTempC <= 26) {
     scoreTemp = 1.0;
@@ -61,7 +63,9 @@ function evaluateHabitability(
     } else if (effectiveTempC > -85) {
       scoreTemp = 0.10 + 0.28 * ((effectiveTempC + 85) / 60);
     } else {
-      scoreTemp = Math.max(0.03, 0.10 * Math.exp((effectiveTempC + 85) / 65));
+      scoreTemp = hasHydrosphere
+        ? Math.max(0.03, 0.10 * Math.exp((effectiveTempC + 85) / 65))
+        : 0.0;
     }
   } else {
     if (effectiveTempC < 58) {
@@ -74,6 +78,9 @@ function evaluateHabitability(
   }
   if (liquidWater < 0.05 && effectiveTempC > 75) {
     scoreTemp *= 0.15;
+  }
+  if (liquidWater < 0.01 && iceCover < 0.05 && atmosphere < 0.12) {
+    scoreTemp = 0.0;
   }
 
   let scoreGrav = 1.0;
@@ -283,6 +290,7 @@ export function stepClimateAndLife(
     const habitability = evaluateHabitability(
       c.tempC,
       c.liquidWater,
+      c.iceCover,
       earthGravityRel,
       c.atmosphere,
       tideMult,
@@ -381,7 +389,7 @@ export function stepClimateAndLife(
 
   const waterRetention =
     c.solarAtmoRetention < 0.45
-      ? Math.min(1, c.atmosphere / 0.35)
+      ? Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.28))
       : 1.0;
 
   let rawTargetIce = 0.12;
@@ -412,6 +420,7 @@ export function stepClimateAndLife(
   const habitability = evaluateHabitability(
     effectiveTempC,
     c.liquidWater,
+    c.iceCover,
     earthGravityRel,
     c.atmosphere,
     tideMult,
@@ -420,6 +429,10 @@ export function stepClimateAndLife(
   c.factors = habitability.factors;
 
   let targetLife = habitability.potentialLife;
+  if (c.solarAtmoRetention < 0.15 && c.liquidWater < 0.02) {
+    targetLife = 0;
+    c.factors.temp = 0;
+  }
   if (c.event === ClimateScenario.Winter) {
     targetLife *= Math.max(0.18, 1 - 0.85 * Math.pow(scenarioDecay, 0.45));
   }
@@ -428,7 +441,9 @@ export function stepClimateAndLife(
       state.sun.phase === SolarPhase.BlackHole ||
       state.sun.phase === SolarPhase.NeutronStar) &&
     effectiveTempC < -80 &&
-    m1 >= 0.4
+    m1 >= 0.4 &&
+    c.solarAtmoRetention >= 0.15 &&
+    c.liquidWater + c.iceCover >= 0.05
   ) {
     targetLife = Math.max(targetLife, 3.5);
   }
@@ -441,6 +456,9 @@ export function stepClimateAndLife(
         : 2.2;
   const effectiveDtYears = Math.max(dtYears, isFastForward ? dtYears : 0.04);
   c.lifeProb += (targetLife - c.lifeProb) * (1 - Math.exp(-effectiveDtYears / lifeTau));
+  if (targetLife === 0 && c.lifeProb < 0.45) {
+    c.lifeProb = 0;
+  }
   recordClimateHistoryPoint(state, false);
 }
 

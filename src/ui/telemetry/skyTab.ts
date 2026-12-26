@@ -1,4 +1,4 @@
-import { OrbitStatus, SolarPhase } from '../../config/enums';
+import { ClimateScenario, OrbitStatus, SolarPhase } from '../../config/enums';
 import { renderSkyPreview } from '../../rendering/skyCanvas';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
 import { requireElement } from '../dom';
@@ -19,22 +19,81 @@ export function renderSkyTab(
     requireElement('sky-desc').textContent =
       'La Tierra y la Luna dejaron de existir al quedar dentro de la Gigante Roja.';
   } else {
-    badge.textContent = telemetry.hasActiveSatellite
-      ? `${phase.name} · ${phase.illumPct}%`
-      : phase.name;
+    const isFreshImpact =
+      state.status === OrbitStatus.Collided &&
+      state.collision.postCollisionYears < 0.5 &&
+      state.collision.timer < 3.8;
+    const isMagmaSky =
+      state.status === OrbitStatus.Collided &&
+      !telemetry.hasActiveSatellite &&
+      state.climate.tempC > 525;
+
+    const isAsteroidActive =
+      state.status !== OrbitStatus.Collided && state.asteroidImpact.active;
+    const isAsteroidEntering = isAsteroidActive && !state.asteroidImpact.impacted;
+    const isFreshAsteroidBlast =
+      isAsteroidActive &&
+      state.asteroidImpact.impacted &&
+      state.asteroidImpact.flashTimer < 3.6 &&
+      state.asteroidImpact.yearsSinceImpact < 8.0;
+    const isAsteroidWinter =
+      isAsteroidActive &&
+      state.asteroidImpact.impacted &&
+      state.asteroidImpact.yearsSinceImpact < 25 &&
+      state.climate.event === ClimateScenario.Winter;
+
+    if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
+      badge.textContent = isFreshImpact
+        ? 'Impacto lunar'
+        : isMagmaSky
+          ? 'Cielo de magma'
+          : phase.name;
+    } else if (isAsteroidEntering) {
+      badge.textContent = 'Bólido 10 km';
+    } else if (isFreshAsteroidBlast) {
+      badge.textContent = 'Impacto Chicxulub';
+    } else if (isAsteroidWinter) {
+      badge.textContent = 'Invierno de Impacto';
+    } else if (
+      state.sun.phase === SolarPhase.WhiteDwarf &&
+      telemetry.fullBrightnessMultiplier < 0.02
+    ) {
+      badge.textContent = `Penumbra · ${phase.illumPct}%`;
+    } else {
+      badge.textContent = telemetry.hasActiveSatellite
+        ? `${phase.name} · ${phase.illumPct}%`
+        : phase.name;
+    }
     if (state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed) {
       badge.textContent += ' · Auroras';
     }
 
     if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
-      requireElement('sky-ang-size').textContent = 'Anillo';
-      requireElement('sky-deg').textContent = 'Arco en el horizonte';
-      requireElement('sky-brightness').textContent =
-        state.collision.postCollisionYears < 25 ? 'Resplandor ígneo' : 'Brillo rocoso';
-      requireElement('sky-bright-max').textContent =
-        `Densidad ${Math.round(state.collision.ringRemaining * 100)}%`;
-      requireElement('sky-desc').textContent =
-        'En lugar de la Luna, un enorme anillo de escombros cruza el cielo, enfriándose de naranja incandescente a polvo gris.';
+      if (isFreshImpact) {
+        requireElement('sky-ang-size').textContent = 'Impacto';
+        requireElement('sky-deg').textContent = 'Onda de choque global';
+        requireElement('sky-brightness').textContent = 'Destello cegador';
+        requireElement('sky-bright-max').textContent = 'Atmósfera vaporizada';
+        requireElement('sky-desc').textContent =
+          'Impacto cataclísmico desde la superficie: una bóveda de fuego y vapor de roca cubre todo el cielo mientras los escombros salen eyectados a órbita.';
+      } else if (isMagmaSky) {
+        requireElement('sky-ang-size').textContent = 'Anillo + Lluvia';
+        requireElement('sky-deg').textContent = 'Cielo de vapor rocoso';
+        requireElement('sky-brightness').textContent = 'Resplandor ígneo';
+        requireElement('sky-bright-max').textContent =
+          `Densidad ${Math.round(state.collision.ringRemaining * 100)}%`;
+        requireElement('sky-desc').textContent =
+          'Desde el océano de magma el cielo arde en rojo por el vapor de silicato; fragmentos incandescentes llueven desde el anillo de escombros.';
+      } else {
+        requireElement('sky-ang-size').textContent = 'Anillo';
+        requireElement('sky-deg').textContent = 'Arco en el horizonte';
+        requireElement('sky-brightness').textContent =
+          state.collision.postCollisionYears < 25 ? 'Resplandor ígneo' : 'Brillo rocoso';
+        requireElement('sky-bright-max').textContent =
+          `Densidad ${Math.round(state.collision.ringRemaining * 100)}%`;
+        requireElement('sky-desc').textContent =
+          'En lugar de la Luna, un enorme anillo de escombros cruza el cielo, enfriándose de naranja incandescente a polvo gris.';
+      }
     } else {
       const liveBright = telemetry.liveBrightnessMultiplier;
       const fullBright = telemetry.fullBrightnessMultiplier;
@@ -48,7 +107,17 @@ export function renderSkyTab(
         `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
 
       const desc =
-        state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed
+        isAsteroidEntering
+          ? 'Un asteroide de 10 km atraviesa la atmósfera como una bola de fuego cegadora en rumbo directo hacia el horizonte.'
+          : isFreshAsteroidBlast
+            ? 'Destello de impacto y columna de eyecta: el choque proyecta polvo y hollín incandescentes hacia la estratosfera.'
+            : isAsteroidWinter
+              ? 'Cielo cubierto por un denso velo de hollín y ceniza: las estrellas desaparecen y la luz lunar se atenúa durante décadas.'
+              : state.status !== OrbitStatus.Collided &&
+        state.status !== OrbitStatus.Ruptured &&
+        telemetry.currentDistanceDL < 0.2
+          ? 'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'
+          : state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed
           ? 'Tormenta geomagnética (G5): la magnetosfera desvía el viento solar hacia los polos, encendiendo auroras boreales verdes y violetas en el cielo.'
           : state.sun.phase === SolarPhase.BlackHole
           ? 'Sin luz solar que reflejar, la Luna no tiene fases y queda en negro absoluto, visible solo al ocultar estrellas.'

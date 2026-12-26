@@ -154,12 +154,15 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     return;
   }
 
+  const rAU = Math.max(0.045, state.solar.rAU);
+  const solarFlux = state.sun.luminositySolar / (rAU * rAU);
+
   if (magmaFactor > 0.005) {
     ctx.earthMesh.material.emissive.setHex(0xd9380a);
     ctx.earthMesh.material.emissiveIntensity = magmaFactor * 1.15;
   } else {
     ctx.earthMesh.material.emissive.setHex(0x0b1729);
-    ctx.earthMesh.material.emissiveIntensity = 0.34;
+    ctx.earthMesh.material.emissiveIntensity = solarFlux < 0.05 ? 0.09 : 0.34;
   }
 
   const impact = state.asteroidImpact;
@@ -167,10 +170,18 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     ? Math.exp(-impact.yearsSinceImpact / 11.0)
     : 0;
   const effectiveDust = Math.max(dustFactor, impactSoot);
+  const waterPresence = Math.max(0, Math.min(1, c.liquidWater / 0.35 + c.iceCover * 0.45));
+  const vegetation = Math.max(0, Math.min(1, (c.lifeProb - 8) / 42));
+  const atmoCloudBase = Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.45));
+  const cloudFactor =
+    atmoCloudBase * Math.max(effectiveDust, Math.min(1, c.liquidWater * 1.6 + c.iceCover * 0.35));
 
   if (
     Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
     Math.abs(heatFactor - c.lastTextureHeat) > 0.025 ||
+    Math.abs(c.liquidWater - c.lastTextureWater) > 0.025 ||
+    Math.abs(c.lifeProb - c.lastTextureLife) > 3.0 ||
+    c.lastTextureWater < 0 ||
     (impact.impacted &&
       (impact.lastVisualAge < 0 ||
         Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
@@ -188,10 +199,17 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
             years: impact.yearsSinceImpact,
             sootIntensity: impactSoot
           }
-        : undefined
+        : undefined,
+      {
+        waterPresence,
+        vegetation,
+        cloudFactor
+      }
     );
     c.lastTextureIce = iceCover;
     c.lastTextureHeat = heatFactor;
+    c.lastTextureWater = c.liquidWater;
+    c.lastTextureLife = c.lifeProb;
     if (impact.impacted) {
       impact.lastVisualAge = impact.yearsSinceImpact;
     }
@@ -219,11 +237,17 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.78);
   } else if (effectiveDust > 0.05) {
     updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.7);
+  } else if (c.atmosphere < 0.15) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0x64748b,
+      Math.max(0.02, c.atmosphere * 0.5)
+    );
   } else {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0x67b7ff,
-      Math.max(0.24, Math.min(0.88, 0.72 * c.atmosphere))
+      Math.max(0.18, Math.min(0.88, 0.72 * c.atmosphere))
     );
   }
 }

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { VISUAL_SCALES } from '../config/constants';
 import { OrbitStatus } from '../config/enums';
-import { getProtoMoonRecessionProgress } from '../physics/orbitalMath';
+import {
+  getProtoMoonRecessionProgress,
+  hasActiveProtoMoon
+} from '../physics/orbitalMath';
 import { SimulationState } from '../types/simulation';
-import { SceneContext } from './sceneSetup';
+import { getMaxSafeLocalOrbitUnits, SceneContext } from './sceneSetup';
 import { createDebrisRingTexture, createStarDotTexture } from './textures';
 
 interface DebrisFragment {
@@ -337,6 +340,11 @@ export function stepCollisionDebris(
   const ringRemaining = state.collision.ringRemaining;
   const protoProgress = state.collision.protoMoonProgress;
   const recession = getProtoMoonRecessionProgress(state);
+  const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
+  const maxSafeLocal = getMaxSafeLocalOrbitUnits(state);
+  const ringOuter = earthVisR * 3.15;
+  const groupScale = Math.min(1, maxSafeLocal / Math.max(0.1, ringOuter));
+  effects.debrisGroup.scale.setScalar(groupScale);
   state.collision.shake = Math.max(0, state.collision.shake - dtSec * 1.1);
 
   if (effects.flashLight) {
@@ -360,11 +368,12 @@ export function stepCollisionDebris(
   }
 
   if (effects.protoMoonMesh) {
-    if (protoProgress > 0.02) {
+    if (protoProgress > 0.02 && hasActiveProtoMoon(state)) {
       effects.protoMoonMesh.visible = true;
       const scale = 0.18 + protoProgress * 0.82;
       effects.protoMoonMesh.scale.setScalar(scale);
-      const orbitR = effects.protoMoonBaseOrbitRadius + recession * 1.65;
+      const rawOrbitR = effects.protoMoonBaseOrbitRadius + recession * 1.65;
+      const orbitR = Math.min(rawOrbitR, maxSafeLocal / Math.max(0.1, groupScale));
       const angle = state.collision.protoMoonAngleRad;
       effects.protoMoonMesh.position.set(
         Math.cos(angle) * orbitR,

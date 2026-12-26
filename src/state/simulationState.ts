@@ -19,6 +19,7 @@ export function createInitialClimateState(): ClimateState {
     iceCover: 0.12,
     liquidWater: 0.88,
     atmosphere: 1.0,
+    solarAtmoRetention: 1.0,
     axialStability: 0.96,
     lifeProb: 96,
     factors: { temp: 100, grav: 100, tides: 100, axial: 96 },

@@ -89,9 +89,26 @@ function renderLiveStoryAndHints(
     text = 'El Sol expulsa sus capas exteriores; todos los planetas sobrevivientes migran hacia afuera al caer la masa solar.';
     borderClass = 'border-l-cyan-300';
   } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
-    title = 'Enana Blanca fría';
-    text = 'Queda un núcleo compacto de 0.55 M☉; el sistema solar sobreviviente queda congelado y en penumbra eterna.';
-    borderClass = 'border-l-[#5eb8ff]';
+    if (state.climate.lifeProb >= 20) {
+      title = 'Refugio junto a la Enana Blanca';
+      text = 'La Tierra rescatada descongela sus océanos en la estrecha zona habitable (0.06 UA), aunque la marea solar arranca a la Luna.';
+      borderClass = 'border-l-emerald-400';
+    } else if (state.climate.liquidWater >= 0.15 || state.climate.tempC >= 5) {
+      title = 'Océanos junto a la Enana Blanca';
+      text =
+        state.status === OrbitStatus.Collided
+          ? 'La Tierra rescatada mantiene agua líquida en 0.06 UA; tras el impacto, la biosfera tarda siglos en recuperarse.'
+          : 'La Tierra rescatada descongela sus océanos gracias al calor compacto de la Enana Blanca en 0.06 UA.';
+      borderClass = 'border-l-[#5eb8ff]';
+    } else if (state.climate.atmosphere >= 0.5) {
+      title = 'Tierra rescatada congelada';
+      text = 'Al alejarla durante la Gigante Roja conservó su atmósfera y hielo. Acércala a 0.06 UA para probar la zona habitable.';
+      borderClass = 'border-l-[#5eb8ff]';
+    } else {
+      title = 'Enana Blanca fría';
+      text = 'Queda un núcleo compacto de 0.55 M☉; el sistema solar sobreviviente queda congelado y en penumbra eterna.';
+      borderClass = 'border-l-[#5eb8ff]';
+    }
   } else if (state.sun.phase === SolarPhase.RedGiant) {
     title = 'El Sol es una Gigante Roja';
     text = `Luminosidad ${Math.round(state.sun.luminositySolar)}× L☉ y masa ${state.sun.massSolar.toFixed(2)} M☉: las órbitas se expanden mientras los planetas interiores arden o son engullidos.`;
@@ -200,7 +217,8 @@ function renderLiveStoryAndHints(
   if (state.solar.engulfed) {
     sunHint.textContent = 'La Tierra fue absorbida por la Gigante Roja. Pulsa Restaurar para reiniciar.';
   } else if (state.sun.active) {
-    sunHint.textContent = `${getSolarPhaseLabel(state.sun.phase)} (${Math.round(state.sun.elapsedYears)}/500 a) · Masa ${state.sun.massSolar.toFixed(2)} M☉.`;
+    const cappedYears = Math.min(500, Math.round(state.sun.elapsedYears));
+    sunHint.textContent = `${getSolarPhaseLabel(state.sun.phase)} (${cappedYears}/500 a) · Masa ${state.sun.massSolar.toFixed(2)} M☉.`;
   } else if (state.solar.escaped) {
     sunHint.textContent = 'Fuera de órbita solar: sin calor del Sol la superficie se congela.';
   } else if (state.solar.rAU < 0.85) {
@@ -288,7 +306,7 @@ function renderClimateTab(
     climateLabel = 'Roca Incandescente';
     climateClass = 'font-medium text-red-300';
   } else if (state.sun.phase === SolarPhase.WhiteDwarf && c.tempC < -100) {
-    climateLabel = 'Roca Congelada Sin Aire';
+    climateLabel = c.atmosphere >= 0.5 ? 'Bola de Nieve Rescatada' : 'Roca Congelada Sin Aire';
     climateClass = 'font-medium text-[#5eb8ff]';
   } else if (c.tempC < -30) {
     climateLabel = 'Tierra Bola de Nieve';
@@ -346,8 +364,21 @@ function renderClimateTab(
     summary =
       'Al estar demasiado cerca del Sol, la Tierra cayó dentro de la fotosfera de la Gigante Roja y se vaporizó junto con la Luna.';
   } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
-    summary =
-      'Tras perder su atmósfera y océanos durante la Gigante Roja, la Tierra orbita mucho más lejos como un mundo helado y oscuro.';
+    if (c.lifeProb >= 20) {
+      summary =
+        'En 0.06 UA alrededor de la Enana Blanca, la Tierra rescatada mantiene agua líquida gracias al calor compacto, aunque pierde estabilidad lunar por la Esfera de Hill.';
+    } else if (c.liquidWater >= 0.15 || c.tempC >= 5) {
+      summary =
+        state.status === OrbitStatus.Collided
+          ? 'Los océanos volvieron a ser líquidos bajo la Enana Blanca, pero la biosfera aún se está recuperando tras el impacto lunar.'
+          : 'En la zona habitable de la Enana Blanca el agua líquida persiste gracias a la atmósfera que salvaste durante la Gigante Roja.';
+    } else if (c.atmosphere >= 0.5) {
+      summary =
+        'Al evitar la radiación extrema de la Gigante Roja, la Tierra conservó su atmósfera y océanos congelados. Prueba acercarla a 0.06 UA.';
+    } else {
+      summary =
+        'Tras perder su atmósfera y océanos durante la Gigante Roja, la Tierra orbita como un mundo helado y oscuro.';
+    }
   } else if (state.sun.phase === SolarPhase.PlanetaryNebula) {
     summary =
       'El superviento solar expulsa la atmósfera residual mientras la luz cae abruptamente y la corteza se enfría.';

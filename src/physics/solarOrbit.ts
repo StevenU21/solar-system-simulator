@@ -1,8 +1,10 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
+import { SolarPhase } from '../config/enums';
 import { SimulationState, SolarStepResult } from '../types/simulation';
 
 export function resetSolarOrbit(state: SimulationState, auDistance: number): void {
-  const rAU = Math.max(0.35, Math.min(3.2, auDistance));
+  const minAU = state.sun.phase === SolarPhase.WhiteDwarf ? 0.05 : 0.35;
+  const rAU = Math.max(minAU, Math.min(3.2, auDistance));
   const muSun =
     state.gravityMultiplier *
     state.sun.massSolar *
@@ -38,18 +40,18 @@ export function stepSolarOrbitRK4(
 
   const acceleration = (px: number, pz: number) => {
     const r2 = px * px + pz * pz;
-    const r = Math.max(0.18, Math.sqrt(r2));
+    const r = Math.max(0.04, Math.sqrt(r2));
     const invR3 = -muSun / (r * r * r);
     return { ax: px * invR3, az: pz * invR3 };
   };
 
   let safetyIter = 0;
-  while (remaining > 1e-6 && safetyIter < 3000) {
+  while (remaining > 1e-6 && safetyIter < 4000) {
     safetyIter++;
-    const rCur = Math.max(0.18, Math.hypot(x, z));
+    const rCur = Math.max(0.04, Math.hypot(x, z));
     const localPeriod =
       2 * Math.PI * Math.sqrt((rCur * rCur * rCur) / Math.max(1e-9, muSun));
-    const hMax = Math.max(0.05, Math.min(2.5, localPeriod / 90));
+    const hMax = Math.max(0.02, Math.min(2.5, localPeriod / 90));
     const h = Math.min(remaining, hMax);
 
     const k1 = acceleration(x, z);
@@ -77,7 +79,7 @@ export function stepSolarOrbitRK4(
 
   let rNow = Math.hypot(x, z);
   const v2 = vx * vx + vz * vz;
-  const specificEnergy = 0.5 * v2 - muSun / Math.max(0.18, rNow);
+  const specificEnergy = 0.5 * v2 - muSun / Math.max(0.04, rNow);
 
   if (
     !state.solar.engulfed &&

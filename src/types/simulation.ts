@@ -79,6 +79,7 @@ export interface ClimateState {
   iceCover: number;
   liquidWater: number;
   atmosphere: number;
+  solarAtmoRetention: number;
   axialStability: number;
   lifeProb: number;
   factors: ClimateFactors;

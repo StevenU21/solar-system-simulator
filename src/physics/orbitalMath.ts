@@ -8,10 +8,21 @@ import {
 
 const PROTO_MOON_ACTIVE_THRESHOLD = 0.15;
 
+function getPrimaryHillRadiusKm(state: SimulationState): number {
+  const rAU = Math.max(0.045, state.solar.rAU);
+  const sunMass = PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.sun.massSolar;
+  return (
+    rAU *
+    PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM *
+    Math.cbrt(state.earthMass / (3 * sunMass))
+  );
+}
+
 export function hasActiveProtoMoon(state: SimulationState): boolean {
   return (
     state.status === OrbitStatus.Collided &&
-    state.collision.protoMoonProgress >= PROTO_MOON_ACTIVE_THRESHOLD
+    state.collision.protoMoonProgress >= PROTO_MOON_ACTIVE_THRESHOLD &&
+    getPrimaryHillRadiusKm(state) >= 42000
   );
 }
 
@@ -21,7 +32,9 @@ export function getProtoMoonRecessionProgress(state: SimulationState): number {
 
 export function getProtoMoonDistanceKm(state: SimulationState): number {
   const recession = getProtoMoonRecessionProgress(state);
-  return (60000 + 115000 * Math.pow(recession, 0.65)) * state.earthRadius;
+  const rawKm = (60000 + 115000 * Math.pow(recession, 0.65)) * state.earthRadius;
+  const maxBoundKm = getPrimaryHillRadiusKm(state) * 0.78;
+  return Math.max(36000 * state.earthRadius, Math.min(rawKm, maxBoundKm));
 }
 
 export function getProtoMoonMassEarthUnits(state: SimulationState): number {
@@ -50,7 +63,7 @@ export function getBinaryMuKm3PerDay2(state: SimulationState): number {
 }
 
 export function getSolarAngularVelocityRadPerDay(state: SimulationState): number {
-  const rAU = Math.max(0.22, state.solar.rAU);
+  const rAU = Math.max(0.045, state.solar.rAU);
   const muSun =
     state.gravityMultiplier *
     state.sun.massSolar *
@@ -59,7 +72,7 @@ export function getSolarAngularVelocityRadPerDay(state: SimulationState): number
 }
 
 export function getHillRadiusKm(state: SimulationState): number {
-  const rAU = Math.max(0.22, state.solar.rAU);
+  const rAU = Math.max(0.045, state.solar.rAU);
   const satelliteMass = hasActiveProtoMoon(state)
     ? getProtoMoonMassEarthUnits(state)
     : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
@@ -237,7 +250,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const planetaryPullFactor = totalMass * state.gravityMultiplier;
   const solarFlux = state.solar.engulfed
     ? 0
-    : state.sun.luminositySolar / Math.max(0.04, state.solar.rAU * state.solar.rAU);
+    : state.sun.luminositySolar / Math.max(0.002, state.solar.rAU * state.solar.rAU);
 
   const phase = computeMoonPhase(state);
   const angularSizeMultiplier = collidedNoMoon
@@ -248,7 +261,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const fullBrightnessMultiplier = collidedNoMoon
     ? 0
     : (angularSizeMultiplier * angularSizeMultiplier * lumScale) /
-      Math.max(0.15, state.solar.rAU * state.solar.rAU);
+      Math.max(0.002, state.solar.rAU * state.solar.rAU);
   const liveBrightnessMultiplier = fullBrightnessMultiplier * Math.pow(phase.illum, 1.35);
 
   const satelliteLabel = protoActive

@@ -123,7 +123,7 @@ export function stepSolarEvolution(
     sun.phase = SolarPhase.PlanetaryNebula;
     sun.massSolar = lerp(0.75, 0.55, s);
     sun.luminositySolar = 350.0 * Math.pow(0.08 / 350.0, s);
-    sun.visualRadiusAU = lerp(0.98, 0.032, Math.pow(u, 0.65));
+    sun.visualRadiusAU = lerp(0.98, 0.016, Math.pow(u, 0.65));
     sun.engulfRadiusAU = 0;
     sun.nebulaProgress = u;
     sun.colorHex = lerpHexColor(0xef4423, 0xbfe4ff, s);
@@ -134,7 +134,7 @@ export function stepSolarEvolution(
     sun.phase = SolarPhase.WhiteDwarf;
     sun.massSolar = 0.55;
     sun.luminositySolar = lerp(0.08, 0.004, s);
-    sun.visualRadiusAU = lerp(0.032, 0.028, s);
+    sun.visualRadiusAU = lerp(0.016, 0.014, s);
     sun.engulfRadiusAU = 0;
     sun.nebulaProgress = Math.max(0, 1 - u);
     sun.colorHex = 0xdbeafe;

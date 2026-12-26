@@ -20,12 +20,16 @@ const DRAPER_POINT_C = 525;
 function computePostCollisionAtmosphericRetention(state: SimulationState): number {
   const earthGravityRel =
     state.gravityMultiplier * (state.earthMass / (state.earthRadius * state.earthRadius));
-  const rAU = Math.max(0.22, state.solar.rAU);
+  const rAU = Math.max(0.045, state.solar.rAU);
+  const solarFlux = state.sun.luminositySolar / (rAU * rAU);
   const gravRetention =
     earthGravityRel < 0.45
       ? Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8))
       : Math.min(1.45, 1.0 + Math.max(0, earthGravityRel - 1.25) * 0.3);
-  const solarRetention = rAU < 0.55 ? Math.max(0.25, rAU / 0.55) : 1.0;
+  const solarRetention =
+    solarFlux > 3.5 && state.sun.phase !== SolarPhase.WhiteDwarf
+      ? Math.max(0.25, Math.sqrt(3.5 / solarFlux))
+      : 1.0;
   return gravRetention * solarRetention;
 }
 
@@ -186,16 +190,14 @@ export function stepClimateAndLife(
   const m1 = state.earthMass;
   const r1 = state.earthRadius;
   const earthGravityRel = state.gravityMultiplier * (m1 / (r1 * r1));
-  const rAU = Math.max(0.22, state.solar.rAU);
+  const rAU = Math.max(0.045, state.solar.rAU);
   const solarFlux = state.sun.luminositySolar / (rAU * rAU);
-  const solarWindFactor =
-    state.sun.phase === SolarPhase.WhiteDwarf
-      ? 0.04
-      : state.sun.phase === SolarPhase.PlanetaryNebula
-        ? 0.05
-        : state.sun.luminositySolar > 30
-          ? Math.max(0.06, 30 / state.sun.luminositySolar)
-          : 1.0;
+
+  if (solarFlux > 45) {
+    const stripIntensity = Math.min(1, (solarFlux - 45) / 110);
+    c.solarAtmoRetention +=
+      (0.04 - c.solarAtmoRetention) * (1 - Math.exp((-dtYears * stripIntensity) / 28));
+  }
 
   if (state.status === OrbitStatus.Collided) {
     state.collision.postCollisionYears += dtYears;
@@ -221,7 +223,7 @@ export function stepClimateAndLife(
 
     const retention = computePostCollisionAtmosphericRetention(state);
     const targetAtmo =
-      Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention) * solarWindFactor;
+      Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention) * c.solarAtmoRetention;
     c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 18.0));
 
     const tideMult = computeTidalMultiplier(state, 1.0);
@@ -316,10 +318,10 @@ export function stepClimateAndLife(
   } else if (earthGravityRel > 1.25) {
     targetAtmo = Math.min(2.2, 1.0 + (earthGravityRel - 1.25) * 0.42);
   }
-  if (rAU < 0.55) {
-    targetAtmo *= Math.max(0.25, rAU / 0.55);
+  if (solarFlux > 3.5 && state.sun.phase !== SolarPhase.WhiteDwarf) {
+    targetAtmo *= Math.max(0.25, Math.sqrt(3.5 / solarFlux));
   }
-  targetAtmo = Math.min(2.2, targetAtmo * scenario.atmosphereMultiplier) * solarWindFactor;
+  targetAtmo = Math.min(2.2, targetAtmo * scenario.atmosphereMultiplier) * c.solarAtmoRetention;
   c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 16.0));
 
   let targetAxial = 0.96;
@@ -366,7 +368,7 @@ export function stepClimateAndLife(
   const effectiveTempC = c.tempC + c.seasonalWaveC * 0.35;
 
   const waterRetention =
-    state.sun.active && state.sun.elapsedYears > 180
+    c.solarAtmoRetention < 0.45
       ? Math.min(1, c.atmosphere / 0.35)
       : 1.0;
 

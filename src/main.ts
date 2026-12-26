@@ -91,6 +91,7 @@ import {
   syncPhysicsSliders,
   syncPlayPauseButton,
   syncSolarDeathButton,
+  syncSolarDistanceBounds,
   syncSunDistanceUI,
   syncSunLockButton,
   syncTimeControls
@@ -134,7 +135,8 @@ function bootstrap(): () => void {
     } else if (phase === SolarPhase.PlanetaryNebula) {
       showToast('Nebulosa Planetaria: el Sol expulsa sus capas exteriores.', ToastVariant.Info);
     } else if (phase === SolarPhase.WhiteDwarf) {
-      showToast('Enana Blanca: el núcleo solar se apaga y el sistema restante se congela.', ToastVariant.Info);
+      syncSolarDistanceBounds(true);
+      showToast('Enana Blanca: ahora puedes acercar la Tierra hasta 0.05 UA para probar su zona habitable.', ToastVariant.Info);
     }
   };
 
@@ -345,6 +347,7 @@ function bootstrap(): () => void {
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
+    syncSolarDistanceBounds(false);
     state.cam.lockToSun = false;
     syncSunLockButton(false);
     syncEarthScale(sceneCtx, state);
@@ -414,6 +417,7 @@ function bootstrap(): () => void {
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
     syncSolarDeathButton(Boolean(config.startSolarDeath));
+    syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);
     selectCameraMode(config.cameraMode);
     syncSolarVisuals(sceneCtx, state);
@@ -635,6 +639,7 @@ function bootstrap(): () => void {
   selectCameraMode(CameraMode.Earth);
   state.cam.lockToSun = false;
   syncSunLockButton(false);
+  syncSolarDistanceBounds(false);
   syncLabelsButton(state.showLabels);
   syncPerfButton(showPerf);
   perfMonitor.setVisible(showPerf);

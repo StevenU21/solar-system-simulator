@@ -69,6 +69,13 @@ export function syncSunDistanceUI(au: number): void {
   requireElement('sun-dist-val').textContent = `${au.toFixed(2)} UA`;
 }
 
+export function syncSolarDistanceBounds(isWhiteDwarf: boolean): void {
+  const slider = requireElement<HTMLInputElement>('sun-dist-slider');
+  slider.min = isWhiteDwarf ? '0.05' : '0.35';
+  slider.step = isWhiteDwarf ? '0.01' : '0.05';
+  requireElement('btn-wd-hz').classList.toggle('hidden', !isWhiteDwarf);
+}
+
 export function syncCameraButtons(mode: CameraMode): void {
   document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
     const isActive = btn.dataset.cam === mode;
@@ -404,6 +411,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-eject-solar').addEventListener('click', () =>
     actions.onEjectSolarOrbit()
+  );
+
+  requireElement('btn-wd-hz').addEventListener('click', () =>
+    actions.onChangeSunDistance(0.06)
   );
 
   requireElement('btn-dying-sun').addEventListener('click', () =>

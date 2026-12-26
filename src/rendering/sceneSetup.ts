@@ -449,17 +449,26 @@ export function syncEarthScale(ctx: SceneContext, state: SimulationState): void 
   ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
 }
 
+export function getMaxSafeLocalOrbitUnits(state: SimulationState): number {
+  const earthDist = state.solar.rAU * VISUAL_SCALES.AU_TO_UNITS;
+  const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+  return Math.max(
+    VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius + 0.55,
+    earthDist - sunUnits - 0.55
+  );
+}
+
 export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
   const sun = state.sun;
-  const sunUnits = Math.max(2.0, sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+  const sunUnits = Math.max(1.25, sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
   ctx.sunMesh.scale.setScalar(sunUnits / VISUAL_SCALES.SUN_VISUAL_RADIUS);
   ctx.sunMesh.material.color.setHex(sun.colorHex);
 
   const isExpanded = sun.visualRadiusAU > 0.35;
   const isDwarf = sun.phase === SolarPhase.WhiteDwarf;
-  const innerMult = isExpanded ? 2.15 : isDwarf ? 4.4 : 2.9;
-  const coronaMult = isExpanded ? 3.2 : isDwarf ? 8.2 : 5.6;
-  const outerMult = isExpanded ? 4.4 : isDwarf ? 12.0 : 9.8;
+  const innerMult = isExpanded ? 2.15 : isDwarf ? 3.2 : 2.9;
+  const coronaMult = isExpanded ? 3.2 : isDwarf ? 5.0 : 5.6;
+  const outerMult = isExpanded ? 4.4 : isDwarf ? 7.2 : 9.8;
 
   ctx.sunInnerHalo.scale.set(sunUnits * innerMult, sunUnits * innerMult, 1);
   ctx.sunInnerHalo.material.color.setHex(sun.colorHex);
@@ -636,7 +645,11 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   const uTx = -Math.sin(th);
   const uTz = -Math.cos(th);
 
-  const kmToVis = VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
+  const maxSafeLocal = getMaxSafeLocalOrbitUnits(state);
+  const localScale = Math.min(1, maxSafeLocal / 7.0);
+  const kmToVis =
+    (VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM) * localScale;
+  const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
   const m1 = state.earthMass;
   const m2 = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const mTot = m1 + m2;
@@ -663,6 +676,11 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       relVisZ * moonFactor
     );
 
+    const moonWorldPos = ctx.moonMesh.getWorldPosition(new THREE.Vector3());
+    ctx.moonMesh.visible =
+      !state.solar.engulfed &&
+      moonWorldPos.length() > sunUnits + VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.9;
+
     const currDistDL = Math.max(
       0.25,
       Math.hypot(state.rel.x, state.rel.y, state.rel.z) / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM
@@ -674,7 +692,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       state.earthRadius,
       state.earthRadius * bulgeStretch
     );
-    ctx.earthTideBulge.lookAt(ctx.moonMesh.getWorldPosition(new THREE.Vector3()));
+    ctx.earthTideBulge.lookAt(moonWorldPos);
 
     ctx.earthMesh.rotation.y += 0.012;
     ctx.moonMesh.rotation.y += 0.01;

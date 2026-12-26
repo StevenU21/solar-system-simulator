@@ -794,8 +794,10 @@ function renderSkyTab(
 
       const desc =
         state.sun.phase === SolarPhase.BlackHole
-          ? 'Sin luz solar que reflejar, la Luna y el cielo terrestre quedan en oscuridad total.'
-          : state.sun.phase === SolarPhase.RedGiant
+          ? 'Sin luz solar que reflejar, la Luna no tiene fases y queda en negro absoluto, visible solo al ocultar estrellas.'
+          : state.solar.escaped && state.solar.rAU > 10
+            ? 'Lejos del Sol en el espacio interestelar, la Luna no recibe luz y solo se distingue al ocultar estrellas.'
+            : state.sun.phase === SolarPhase.RedGiant
           ? 'La Gigante Roja tiñe el cielo de carmesí y multiplica el brillo reflejado sobre la Luna.'
           : state.sun.phase === SolarPhase.WhiteDwarf
             ? 'Bajo la tenue Enana Blanca, incluso la Luna llena se vuelve casi invisible en una noche perpetua.'

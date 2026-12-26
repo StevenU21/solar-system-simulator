@@ -176,6 +176,10 @@ function classifyPhase(
 }
 
 export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
+  const noSunlight =
+    state.sun.phase === SolarPhase.BlackHole ||
+    (state.solar.escaped && state.solar.rAU > 10);
+
   if (state.status === OrbitStatus.Collided) {
     if (!hasActiveProtoMoon(state)) {
       return {
@@ -185,7 +189,18 @@ export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
         name:
           state.collision.postCollisionYears < 25
             ? 'Anillo incandescente'
-            : 'Anillo rocoso',
+            : noSunlight
+              ? 'Anillo en oscuridad'
+              : 'Anillo rocoso',
+        isSolarEclipse: false
+      };
+    }
+    if (noSunlight) {
+      return {
+        illum: 0,
+        illumPct: 0,
+        isWaxing: false,
+        name: 'Sin luz solar',
         isSolarEclipse: false
       };
     }
@@ -197,6 +212,16 @@ export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
       'Proto-Luna Nueva',
       true
     );
+  }
+
+  if (noSunlight) {
+    return {
+      illum: 0,
+      illumPct: 0,
+      isWaxing: false,
+      name: 'Sin luz solar',
+      isSolarEclipse: false
+    };
   }
 
   const r = Math.max(1, Math.hypot(state.rel.x, state.rel.y, state.rel.z));

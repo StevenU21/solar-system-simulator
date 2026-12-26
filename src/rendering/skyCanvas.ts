@@ -11,14 +11,15 @@ function drawPhasedDisc(
   illum: number,
   isWaxing: boolean,
   litFill: string | CanvasGradient,
-  nightFill: string
+  nightFill: string,
+  rimStroke = 'rgba(148, 163, 184, 0.24)'
 ): void {
   ctx.fillStyle = nightFill;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+  ctx.strokeStyle = rimStroke;
   ctx.lineWidth = 0.8;
   ctx.stroke();
 
@@ -87,10 +88,17 @@ export function renderSkyPreview(
     return;
   }
 
+  const noSunlight =
+    state.sun.phase === SolarPhase.BlackHole ||
+    (state.solar.escaped && state.solar.rAU > 10);
   const skyGlowAlpha =
-    state.status === OrbitStatus.Collided ? 0.35 : 0.04 + phase.illum * 0.22;
+    noSunlight
+      ? 0
+      : state.status === OrbitStatus.Collided
+        ? 0.35
+        : 0.04 + phase.illum * 0.22;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-  if (state.sun.phase === SolarPhase.BlackHole) {
+  if (noSunlight) {
     skyGrad.addColorStop(0, '#02040a');
     skyGrad.addColorStop(0.7, '#040812');
     skyGrad.addColorStop(1, '#060b16');
@@ -111,7 +119,7 @@ export function renderSkyPreview(
   ctx.fillRect(0, 0, w, h);
 
   const randStar = createSeededRandom(777);
-  const starAlpha = Math.max(0.28, 0.85 - phase.illum * 0.45);
+  const starAlpha = noSunlight ? 0.9 : Math.max(0.28, 0.85 - phase.illum * 0.45);
   ctx.fillStyle = `rgba(255,255,255,${starAlpha.toFixed(2)})`;
   for (let i = 0; i < 48; i++) {
     ctx.fillRect(randStar() * w, randStar() * (h - 26), 1.2, 1.2);
@@ -131,9 +139,15 @@ export function renderSkyPreview(
   const refX = w * 0.23;
   const refY = h * 0.46;
   const refGrad = ctx.createRadialGradient(refX - 4, refY - 4, 2, refX, refY, refRadius);
-  refGrad.addColorStop(0, '#e2e8f0');
-  refGrad.addColorStop(1, '#94a3b8');
-  drawPhasedDisc(ctx, refX, refY, refRadius, phase.illum, phase.isWaxing, refGrad, '#0f172a');
+  if (noSunlight) {
+    refGrad.addColorStop(0, '#64748b');
+    refGrad.addColorStop(1, '#334155');
+    drawPhasedDisc(ctx, refX, refY, refRadius, 1, true, refGrad, '#0f172a');
+  } else {
+    refGrad.addColorStop(0, '#e2e8f0');
+    refGrad.addColorStop(1, '#94a3b8');
+    drawPhasedDisc(ctx, refX, refY, refRadius, phase.illum, phase.isWaxing, refGrad, '#0f172a');
+  }
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '10px Inter, sans-serif';
@@ -147,9 +161,9 @@ export function renderSkyPreview(
     const ringHeat = Math.exp(-state.collision.postCollisionYears / 9.0);
     const ringRemaining = state.collision.ringRemaining;
     const archAlpha = Math.max(0.08, 0.72 * ringRemaining);
-    const rr = Math.round(168 + ringHeat * 86);
-    const rg = Math.round(182 - ringHeat * 46);
-    const rb = Math.round(202 - ringHeat * 150);
+    const rr = noSunlight && ringHeat < 0.15 ? 36 : Math.round(168 + ringHeat * 86);
+    const rg = noSunlight && ringHeat < 0.15 ? 44 : Math.round(182 - ringHeat * 46);
+    const rb = noSunlight && ringHeat < 0.15 ? 58 : Math.round(202 - ringHeat * 150);
 
     ctx.save();
     ctx.translate(w * 0.52, h * 0.88);
@@ -169,6 +183,26 @@ export function renderSkyPreview(
 
     if (telemetry.hasActiveSatellite) {
       const drawRadius = Math.max(4, Math.min(52, refRadius * telemetry.angularSizeMultiplier));
+      if (noSunlight) {
+        drawPhasedDisc(
+          ctx,
+          targetX,
+          targetY,
+          drawRadius,
+          0,
+          false,
+          '#02040a',
+          '#02040a',
+          'rgba(148, 163, 184, 0.14)'
+        );
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(
+          'Sin luz solar',
+          targetX,
+          Math.min(h - 30, targetY + drawRadius + 16)
+        );
+        return;
+      }
       if (phase.isSolarEclipse) {
         const corona = ctx.createRadialGradient(
           targetX,
@@ -246,6 +280,23 @@ export function renderSkyPreview(
   const currentDistDL = currentDistKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
   const relativeSize = 1 / Math.max(0.25, currentDistDL);
   const drawRadius = Math.max(3, Math.min(52, refRadius * relativeSize));
+
+  if (noSunlight) {
+    drawPhasedDisc(
+      ctx,
+      targetX,
+      targetY,
+      drawRadius,
+      0,
+      false,
+      '#02040a',
+      '#02040a',
+      'rgba(148, 163, 184, 0.14)'
+    );
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('Sin luz solar', targetX, Math.min(h - 30, targetY + drawRadius + 16));
+    return;
+  }
 
   if (phase.isSolarEclipse) {
     const corona = ctx.createRadialGradient(

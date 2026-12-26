@@ -3,6 +3,7 @@ import { SOLAR_PLANETS } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { SimulationState } from '../types/simulation';
+import { AsteroidImpactVisuals } from './asteroidImpactVisuals';
 import { CollisionEffectsState } from './collisionEffects';
 import { SceneContext } from './sceneSetup';
 
@@ -18,6 +19,7 @@ export interface LabelsOverlay {
   oort: HTMLDivElement;
   proxima: HTMLDivElement;
   intruder: HTMLDivElement;
+  dinoAsteroid: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
@@ -105,6 +107,13 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   );
   container.appendChild(intruder.root);
 
+  const dinoAsteroid = createLabelElement(
+    'Asteroide · 10 km',
+    'w-2 h-2 rounded-full bg-orange-500',
+    'text-[10px] font-mono-tech font-medium text-orange-200 tracking-wider uppercase'
+  );
+  container.appendChild(dinoAsteroid.root);
+
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
@@ -128,6 +137,7 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
     oort: oort.root,
     proxima: proxima.root,
     intruder: intruder.root,
+    dinoAsteroid: dinoAsteroid.root,
     planets
   };
 }
@@ -164,6 +174,7 @@ export function updateLabelsOverlay(
   overlay: LabelsOverlay,
   ctx: SceneContext,
   effects: CollisionEffectsState,
+  asteroidVisuals: AsteroidImpactVisuals,
   state: SimulationState
 ): void {
   if (!state.showLabels) {
@@ -301,5 +312,17 @@ export function updateLabelsOverlay(
     positionLabel(overlay.intruder, worldPosScratch, ctx.camera, width, height, 9.5);
   } else {
     overlay.intruder.style.display = 'none';
+  }
+
+  if (
+    state.asteroidImpact.active &&
+    !state.asteroidImpact.impacted &&
+    !state.solar.engulfed &&
+    asteroidVisuals.asteroidMesh.visible
+  ) {
+    asteroidVisuals.asteroidMesh.getWorldPosition(worldPosScratch);
+    positionLabel(overlay.dinoAsteroid, worldPosScratch, ctx.camera, width, height, 1.3);
+  } else {
+    overlay.dinoAsteroid.style.display = 'none';
   }
 }

@@ -42,7 +42,15 @@ El calentamiento por invernadero combina tres términos:
 | `Normal` | `0 K` | `1.0` | Constante (`null`) | `0` |
 | `IceAge` | `-19.5 K` | `1.0` | Constante (`null`) | `0` |
 | `HotEarth` | `+42.0 K` | `1.35` | Constante (`null`) | `0` |
-| `Winter` | `-24.0 K` | `1.0` | `18.0` años | `+0.30` |
+| `Winter` | `-34.0 K` | `1.0` | `5.0` años | `+0.28` |
+
+## 3.1. Impacto tipo Chicxulub (`src/physics/asteroidImpact.ts`)
+
+Cuando se lanza el experimento **¿Y si cae el asteroide de los dinosaurios?**, un bólido de 10 km se aproxima durante `2.2 s` hacia la cara iluminada de la Tierra y desencadena `ClimateScenario.Winter`:
+
+- **Invierno de impacto (~20 años):** el hollín y polvo estratosféricos aumentan el albedo (`+0.28`) y aplican un forzamiento de `-34.0 K` con decaimiento exponencial `tau = 5.0` años e inercia de congelación continental `iceTau = 22.0` años al crecer el hielo.
+- **Rebote térmico por CO₂ de carbonatos:** `winterReboundK = 22.0 * (1 - decay)^2 * exp(-age / 22)` evita que la Tierra quede atrapada en un estado permanente de *Tierra Bola de Nieve* una vez despejado el polvo.
+- **Extinción masiva parcial y recuperación real:** durante el bloqueo fotosintético la habitabilidad efectiva se multiplica por `max(0.18, 1 - 0.85 * decay^0.45)` (`96% → ~29%`), y cuando las condiciones mejoran la recuperación biológica avanza con `tau = 14.0` años a lo largo de varias décadas.
 
 En modos lentos (`Días/s`, `Meses/s`) se añade una onda estacional `sin(2 × earthHelioAngle) × (1 - axialStability) × 18 °C`. En saltos rápidos (`Años/s`, `Décadas/s`, `+10 Años`) esa onda se promedia a `0` para evitar artefactos.
 

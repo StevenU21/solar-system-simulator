@@ -48,10 +48,10 @@ export const CLIMATE_SCENARIOS: Readonly<Record<ClimateScenario, ClimateScenario
   }),
   [ClimateScenario.Winter]: Object.freeze({
     label: 'Invierno Global',
-    thermalForcingK: -24.0,
+    thermalForcingK: -34.0,
     atmosphereMultiplier: 1.0,
-    decayYears: 18.0,
-    dustAlbedoBoost: 0.30,
+    decayYears: 5.0,
+    dustAlbedoBoost: 0.28,
     visualDustIntensity: 1.0
   })
 });
@@ -122,6 +122,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     timeScale: TimeScale.Years,
     speedMultiplier: 1.5,
     collapseToBlackHole: true
+  }),
+  Object.freeze({
+    id: 'dino_asteroid',
+    tag: 'Extinción',
+    title: '¿Y si cae el asteroide de los dinosaurios?',
+    description: 'Un asteroide de 10 km (Chicxulub) golpea la Tierra: invierno de hollín, extinción parcial y recuperación en décadas.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Days,
+    speedMultiplier: 1.0,
+    launchDinoAsteroid: true
   }),
   Object.freeze({
     id: 'lose_moon',

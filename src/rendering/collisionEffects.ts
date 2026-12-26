@@ -345,7 +345,6 @@ export function stepCollisionDebris(
   const ringOuter = earthVisR * 3.15;
   const groupScale = Math.min(1, maxSafeLocal / Math.max(0.1, ringOuter));
   effects.debrisGroup.scale.setScalar(groupScale);
-  state.collision.shake = Math.max(0, state.collision.shake - dtSec * 1.1);
 
   if (effects.flashLight) {
     effects.flashLight.intensity = Math.max(0, 11.0 * Math.exp(-t * 1.9));

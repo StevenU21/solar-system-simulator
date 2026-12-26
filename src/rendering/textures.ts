@@ -7,6 +7,13 @@ export interface DynamicEarthSurface {
   texture: THREE.CanvasTexture;
 }
 
+export interface EarthImpactScar {
+  u: number;
+  v: number;
+  years: number;
+  sootIntensity: number;
+}
+
 interface ContinentPatch {
   x: number;
   y: number;
@@ -48,22 +55,24 @@ export function renderDynamicEarthTexture(
   surface: DynamicEarthSurface,
   iceCover: number,
   heatFactor: number,
-  dustFactor: number
+  dustFactor: number,
+  impactScar?: EarthImpactScar
 ): void {
   const { canvas, context: ctx, texture } = surface;
   const w = canvas.width;
   const h = canvas.height;
+  const effectiveDust = Math.max(dustFactor, impactScar ? impactScar.sootIntensity : 0);
 
-  const oceanR = Math.round(11 + heatFactor * 145);
-  const oceanG = Math.round(58 + heatFactor * 38);
-  const oceanB = Math.round(135 - heatFactor * 95);
+  const oceanR = Math.round((11 + heatFactor * 145) * (1 - effectiveDust * 0.28) + effectiveDust * 28);
+  const oceanG = Math.round((58 + heatFactor * 38) * (1 - effectiveDust * 0.34) + effectiveDust * 22);
+  const oceanB = Math.round((135 - heatFactor * 95) * (1 - effectiveDust * 0.38) + effectiveDust * 16);
   ctx.fillStyle = `rgb(${oceanR},${oceanG},${oceanB})`;
   ctx.fillRect(0, 0, w, h);
 
-  const landR = Math.round(38 + heatFactor * 140 + dustFactor * 55);
-  const landG = Math.round(125 - heatFactor * 32 - dustFactor * 40);
-  const landB = Math.round(62 - heatFactor * 28 + dustFactor * 18);
-  ctx.fillStyle = `rgb(${landR},${landG},${landB})`;
+  const landR = Math.round(38 + heatFactor * 140 + effectiveDust * 52);
+  const landG = Math.round(125 - heatFactor * 32 - effectiveDust * 52);
+  const landB = Math.round(62 - heatFactor * 28 - effectiveDust * 14);
+  ctx.fillStyle = `rgb(${landR},${Math.max(24, landG)},${Math.max(18, landB)})`;
 
   for (const patch of EARTH_CONTINENT_PATCHES) {
     ctx.save();
@@ -73,6 +82,83 @@ export function renderDynamicEarthTexture(
     ctx.ellipse(0, 0, patch.rx * w, patch.ry * h, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  if (impactScar) {
+    const cx = impactScar.u * w;
+    const cy = impactScar.v * h;
+    const moltenHeat = Math.exp(-impactScar.years / 3.5);
+    const ashFade = Math.max(0.28, Math.exp(-impactScar.years / 42));
+    const offsets = cx < 60 ? [0, w] : cx > w - 60 ? [0, -w] : [0];
+
+    for (const dx of offsets) {
+      const px = cx + dx;
+      const haloGrad = ctx.createRadialGradient(px, cy, 4, px, cy, 46);
+      haloGrad.addColorStop(0, `rgba(28, 22, 18, ${(0.88 * ashFade).toFixed(3)})`);
+      haloGrad.addColorStop(0.45, `rgba(48, 36, 26, ${(0.56 * ashFade).toFixed(3)})`);
+      haloGrad.addColorStop(1, 'rgba(28, 22, 18, 0)');
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(px, cy, 46, 0, Math.PI * 2);
+      ctx.fill();
+
+      const randRays = createSeededRandom(6600);
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2 + (randRays() - 0.5) * 0.35;
+        const len = 18 + randRays() * 30;
+        const rayGrad = ctx.createLinearGradient(
+          px,
+          cy,
+          px + Math.cos(ang) * len,
+          cy + Math.sin(ang) * len
+        );
+        rayGrad.addColorStop(0, `rgba(115, 96, 78, ${(0.72 * ashFade).toFixed(3)})`);
+        rayGrad.addColorStop(1, 'rgba(60, 48, 38, 0)');
+        ctx.strokeStyle = rayGrad;
+        ctx.lineWidth = 1.6 + randRays() * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(px + Math.cos(ang) * 9, cy + Math.sin(ang) * 9);
+        ctx.lineTo(px + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(22, 20, 22, 0.92)';
+      ctx.beginPath();
+      ctx.arc(px, cy, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(148, 138, 126, ${(0.65 * ashFade).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(px, cy, 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (moltenHeat > 0.02) {
+        const meltGrad = ctx.createRadialGradient(px, cy, 0, px, cy, 15);
+        meltGrad.addColorStop(0, `rgba(255, 220, 120, ${moltenHeat.toFixed(3)})`);
+        meltGrad.addColorStop(0.5, `rgba(234, 88, 12, ${(0.8 * moltenHeat).toFixed(3)})`);
+        meltGrad.addColorStop(1, 'rgba(180, 45, 10, 0)');
+        ctx.fillStyle = meltGrad;
+        ctx.beginPath();
+        ctx.arc(px, cy, 15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (impactScar.years < 4.5) {
+      const fireFade = Math.exp(-impactScar.years / 2.2);
+      const randFire = createSeededRandom(6619);
+      for (let i = 0; i < 18; i++) {
+        const patch = EARTH_CONTINENT_PATCHES[Math.floor(randFire() * EARTH_CONTINENT_PATCHES.length)];
+        const fx = (patch.x + (randFire() - 0.5) * 0.08) * w;
+        const fy = (patch.y + (randFire() - 0.5) * 0.06) * h;
+        const fr = 1.6 + randFire() * 2.2;
+        ctx.fillStyle = `rgba(255, 130, 35, ${(fireFade * (0.55 + randFire() * 0.45)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   if (iceCover > 0.01) {
@@ -99,8 +185,8 @@ export function renderDynamicEarthTexture(
 
   const randC = createSeededRandom(101);
   const cloudColor =
-    dustFactor > 0.2
-      ? `rgba(148, 138, 128, ${(0.28 + dustFactor * 0.45).toFixed(2)})`
+    effectiveDust > 0.12
+      ? `rgba(58, 52, 48, ${(0.32 + effectiveDust * 0.48).toFixed(2)})`
       : `rgba(255, 255, 255, ${(0.22 + (1 - heatFactor) * 0.14).toFixed(2)})`;
   ctx.fillStyle = cloudColor;
   for (let i = 0; i < 36; i++) {

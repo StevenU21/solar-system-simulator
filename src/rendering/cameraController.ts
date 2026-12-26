@@ -3,7 +3,11 @@ import { CameraMode } from '../config/enums';
 import { SimulationState } from '../types/simulation';
 import { SceneContext } from './sceneSetup';
 
-export function updateCameraTransform(ctx: SceneContext, state: SimulationState): void {
+export function updateCameraTransform(
+  ctx: SceneContext,
+  state: SimulationState,
+  dtSec = 0
+): void {
   state.cam.distance += (state.cam.targetDistance - state.cam.distance) * 0.12;
   const focus = new THREE.Vector3(0, 0, 0);
   if (state.cameraMode === CameraMode.Earth && !state.solar.engulfed) {
@@ -35,6 +39,10 @@ export function updateCameraTransform(ctx: SceneContext, state: SimulationState)
 
   ctx.camera.position.copy(camPos);
   ctx.camera.lookAt(focus);
+
+  if (state.collision.shake > 0) {
+    state.collision.shake = Math.max(0, state.collision.shake - dtSec * 1.1);
+  }
 }
 
 export function bindCameraInputs(

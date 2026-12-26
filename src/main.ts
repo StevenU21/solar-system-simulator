@@ -16,6 +16,7 @@ import {
 } from './config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from './config/constants';
 import {
+  ClimateScenario,
   CameraMode,
   OrbitStatus,
   SolarPhase,
@@ -23,6 +24,11 @@ import {
   TimeScale,
   ToastVariant
 } from './config/enums';
+import {
+  launchChicxulubAsteroid,
+  stepAsteroidImpact,
+  triggerAsteroidImpactNow
+} from './physics/asteroidImpact';
 import {
   resetBinaryOrbit,
   setCollisionCourseVelocity,
@@ -53,6 +59,11 @@ import {
   stepSolarOrbitRK4
 } from './physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from './physics/solarPlanetsPhysics';
+import {
+  clearAsteroidImpactVisuals,
+  createAsteroidImpactVisuals,
+  updateAsteroidImpactVisuals
+} from './rendering/asteroidImpactVisuals';
 import { createAsteroids, stepAsteroids } from './rendering/asteroids';
 import {
   bindCameraInputs,
@@ -92,6 +103,7 @@ import {
   syncBlackHoleButton,
   syncCameraButtons,
   syncClimateButtons,
+  syncDinoAsteroidButton,
   syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
@@ -115,6 +127,7 @@ function bootstrap(): () => void {
   const sceneCtx = createSolarScene(container, state.climate.iceCover);
   const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'));
   const asteroids = createAsteroids(sceneCtx.scene);
+  const asteroidVisuals = createAsteroidImpactVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
 
@@ -266,6 +279,49 @@ function bootstrap(): () => void {
     );
   };
 
+  const syncCraterSurfaceCoords = (): void => {
+    const impact = state.asteroidImpact;
+    const rotY = sceneCtx.earthMesh.rotation.y;
+    const nx = impact.impactNormalX;
+    const ny = Math.max(-1, Math.min(1, impact.impactNormalY));
+    const nz = impact.impactNormalZ;
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const lx = nx * cosR - nz * sinR;
+    const lz = nx * sinR + nz * cosR;
+    impact.craterU = ((Math.atan2(lz, -lx) / (Math.PI * 2)) + 1) % 1;
+    impact.craterV = Math.acos(ny) / Math.PI;
+    impact.impactEarthRotY = rotY;
+    impact.lastVisualAge = -1;
+    state.climate.lastTextureIce = -1;
+  };
+
+  const handleLaunchDinoAsteroid = (): void => {
+    if (state.solar.engulfed) {
+      showToast('La Tierra fue engullida por el Sol; pulsa Restaurar primero.', ToastVariant.Warn);
+      return;
+    }
+    if (state.status === OrbitStatus.Collided) {
+      showToast('La Tierra ya está en fase post-colisión lunar; pulsa Restaurar primero.', ToastVariant.Warn);
+      return;
+    }
+    clearExperimentHighlight();
+    clearAsteroidImpactVisuals(asteroidVisuals);
+    launchChicxulubAsteroid(state);
+    state.paused = false;
+    state.timeScale = TimeScale.Days;
+    state.speedMultiplier = 1.0;
+    selectCameraMode(CameraMode.Earth);
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncDinoAsteroidButton(true);
+    refreshTelemetry();
+    showToast(
+      'Asteroide de 10 km (Chicxulub) detectado en rumbo directo a la Tierra.',
+      ToastVariant.Danger
+    );
+  };
+
   const handleCollision = (impactVelocityKmPerDay: number): void => {
     if (state.status === OrbitStatus.Collided) {
       return;
@@ -342,6 +398,13 @@ function bootstrap(): () => void {
 
     state.daysElapsed += totalJumpDays;
 
+    if (state.asteroidImpact.active && !state.asteroidImpact.impacted) {
+      triggerAsteroidImpactNow(state);
+      state.collision.shake = 0.45;
+      syncCraterSurfaceCoords();
+      syncClimateButtons(ClimateScenario.Winter);
+    }
+
     const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
     let lastPhaseChange: SolarPhase | null = null;
     let earthEngulfedNow = false;
@@ -370,6 +433,9 @@ function bootstrap(): () => void {
         }
       }
       stepClimateAndLife(state, stepDays, true);
+      if (state.asteroidImpact.active && state.asteroidImpact.impacted) {
+        stepAsteroidImpact(state, 0.05, stepDays);
+      }
     }
     if (lastPhaseChange) {
       announceSolarPhase(lastPhaseChange);
@@ -423,6 +489,7 @@ function bootstrap(): () => void {
     resetSimulationState(state);
     clearInnerPlanetTrails(sceneCtx);
     clearIntruderTrail(sceneCtx);
+    clearAsteroidImpactVisuals(asteroidVisuals);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -432,6 +499,7 @@ function bootstrap(): () => void {
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
     syncBlackHoleButton(false);
+    syncDinoAsteroidButton(false);
     syncIntruderButton(false);
     syncSolarDistanceBounds(false);
     state.cam.lockToSun = false;
@@ -459,6 +527,7 @@ function bootstrap(): () => void {
     clearHelioTrail(sceneCtx);
     clearBinaryTrails(sceneCtx);
     clearIntruderTrail(sceneCtx);
+    clearAsteroidImpactVisuals(asteroidVisuals);
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;
@@ -501,6 +570,9 @@ function bootstrap(): () => void {
     if (config.collapseToBlackHole) {
       activateBlackHoleSun(state);
     }
+    if (config.launchDinoAsteroid) {
+      launchChicxulubAsteroid(state);
+    }
 
     syncTimeControls(state);
     syncPlayPauseButton(false);
@@ -511,6 +583,7 @@ function bootstrap(): () => void {
     syncActiveExperiment(config.id);
     syncSolarDeathButton(Boolean(config.startSolarDeath));
     syncBlackHoleButton(Boolean(config.collapseToBlackHole));
+    syncDinoAsteroidButton(Boolean(config.launchDinoAsteroid));
     syncIntruderButton(Boolean(config.launchIntruderStar));
     syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);
@@ -612,6 +685,7 @@ function bootstrap(): () => void {
     onStartSolarDeath: handleStartSolarDeath,
     onLaunchIntruderStar: handleLaunchIntruderStar,
     onCollapseBlackHole: handleCollapseBlackHole,
+    onLaunchDinoAsteroid: handleLaunchDinoAsteroid,
 
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();
@@ -721,16 +795,33 @@ function bootstrap(): () => void {
       }
 
       state.asteroidsDeflected += stepAsteroids(asteroids, state, dtDays);
+      const asteroidRes = stepAsteroidImpact(state, dtSec, dtDays);
+      if (asteroidRes.impactedNow) {
+        syncCraterSurfaceCoords();
+        syncClimateButtons(ClimateScenario.Winter);
+        if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
+          state.timeScale = TimeScale.Years;
+          state.speedMultiplier = 1.2;
+          syncTimeControls(state);
+        }
+        syncEarthClimateVisuals(sceneCtx, state);
+        refreshTelemetry();
+        showToast(
+          'Impacto tipo Chicxulub (10 km): nube global de hollín y extinción parcial; observa la recuperación en décadas.',
+          ToastVariant.Warn
+        );
+      }
       syncEarthClimateVisuals(sceneCtx, state);
     }
 
     stepCollisionDebris(collisionEffects, state, dtSec);
     updateSceneTransforms(sceneCtx, state);
-    updateCameraTransform(sceneCtx, state);
+    updateAsteroidImpactVisuals(asteroidVisuals, sceneCtx, state);
+    updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
     perfMonitor.endGpuPass();
-    updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, state);
+    updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, asteroidVisuals, state);
 
     uiFrameCounter++;
     if (uiFrameCounter % 5 === 0) {
@@ -750,7 +841,9 @@ function bootstrap(): () => void {
   syncSunLockButton(false);
   syncSolarDistanceBounds(false);
   syncBlackHoleButton(false);
+  syncDinoAsteroidButton(false);
   syncIntruderButton(false);
+  clearAsteroidImpactVisuals(asteroidVisuals);
   syncLabelsButton(state.showLabels);
   syncPerfButton(showPerf);
   perfMonitor.setVisible(showPerf);

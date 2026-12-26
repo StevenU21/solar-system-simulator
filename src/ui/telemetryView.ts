@@ -51,6 +51,14 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
     dot.className = 'w-2 h-2 rounded-full bg-orange-400 shrink-0';
     label.textContent = 'INTRUSA';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-orange-300 leading-none';
+  } else if (state.asteroidImpact.active && !state.asteroidImpact.impacted) {
+    dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+    label.textContent = 'ASTEROIDE 10 KM';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
+  } else if (state.asteroidImpact.impacted && state.asteroidImpact.yearsSinceImpact < 22) {
+    dot.className = 'w-2 h-2 rounded-full bg-orange-400 shrink-0';
+    label.textContent = 'INVIERNO IMPACTO';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-orange-300 leading-none';
   } else if (state.status === OrbitStatus.Collided) {
     if (state.climate.tempC > 525) {
       dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
@@ -180,6 +188,22 @@ function renderLiveStoryAndHints(
     title = 'Glaciación profunda';
     text = 'El hielo refleja la luz solar y atrapa a la Tierra en un frío severo.';
     borderClass = 'border-l-[#5eb8ff]';
+  } else if (state.asteroidImpact.active && !state.asteroidImpact.impacted) {
+    title = 'Asteroide de 10 km en rumbo';
+    text = 'Bólido tipo Chicxulub entrando hacia la superficie iluminada; levantará una nube global de polvo y hollín.';
+    borderClass = 'border-l-red-400';
+  } else if (state.asteroidImpact.impacted && state.asteroidImpact.yearsSinceImpact < 22) {
+    title = 'Invierno de Impacto (Chicxulub)';
+    text = `Año ${state.asteroidImpact.yearsSinceImpact.toFixed(1)} post-impacto: el hollín global bloquea la luz solar y frena la fotosíntesis.`;
+    borderClass = 'border-l-[#f4b860]';
+  } else if (
+    state.asteroidImpact.impacted &&
+    state.asteroidImpact.yearsSinceImpact >= 22 &&
+    state.climate.lifeProb < 82
+  ) {
+    title = 'Recuperación tras extinción';
+    text = 'El polvo estratosférico se disipa, el CO2 modera el frío y los ecosistemas sobrevivientes vuelven a expandirse.';
+    borderClass = 'border-l-emerald-400';
   } else if (state.climate.event !== ClimateScenario.Normal) {
     title = `Escenario: ${CLIMATE_SCENARIOS[state.climate.event].label}`;
     text = 'Observa la gráfica de historial o pulsa +10a para ver la evolución climática.';
@@ -338,6 +362,9 @@ function renderClimateTab(
   } else if (state.sun.phase === SolarPhase.WhiteDwarf && c.tempC < -100) {
     climateLabel = c.atmosphere >= 0.5 ? 'Bola de Nieve Rescatada' : 'Roca Congelada Sin Aire';
     climateClass = 'font-medium text-[#5eb8ff]';
+  } else if (c.event === ClimateScenario.Winter && c.eventAgeYears < 22) {
+    climateLabel = 'Invierno de Impacto';
+    climateClass = 'font-medium text-[#f4b860]';
   } else if (c.tempC < -30) {
     climateLabel = 'Tierra Bola de Nieve';
     climateClass = 'font-medium text-[#5eb8ff]';
@@ -438,6 +465,11 @@ function renderClimateTab(
       summary =
         'La corteza ya se enfrió bajo 525 °C y se ve negra/gris sin brillo rojo, envuelta por vapor residual y un anillo de roca gris.';
     }
+  } else if (state.asteroidImpact.impacted && c.event === ClimateScenario.Winter) {
+    summary =
+      c.eventAgeYears < 22
+        ? 'Impacto tipo Chicxulub (10 km): la nube global de hollín y polvo baja la temperatura ~25 °C y provoca una extinción parcial (~25–30% de supervivencia). Avanza décadas para ver la recuperación.'
+        : 'El hollín del asteroide se asentó y el rebote térmico por CO2 de carbonatos evita una glaciación eterna; la biosfera se recupera gradualmente en décadas.';
   } else if (state.solar.escaped) {
     summary =
       'Al perder al Sol, la Tierra se congela hacia el cero absoluto; solo sobreviviría vida microbiana en fosas geotérmicas profundas.';

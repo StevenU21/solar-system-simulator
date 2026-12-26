@@ -687,14 +687,39 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     ctx.earthMesh.material.emissiveIntensity = 0.34;
   }
 
+  const impact = state.asteroidImpact;
+  const impactSoot = impact.impacted
+    ? Math.exp(-impact.yearsSinceImpact / 11.0)
+    : 0;
+  const effectiveDust = Math.max(dustFactor, impactSoot);
+
   if (
     Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
     Math.abs(heatFactor - c.lastTextureHeat) > 0.025 ||
-    dustFactor > 0.05
+    (impact.impacted &&
+      (impact.lastVisualAge < 0 ||
+        Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
+    (!impact.impacted && dustFactor > 0.05)
   ) {
-    renderDynamicEarthTexture(ctx.earthSurface, iceCover, heatFactor, dustFactor);
+    renderDynamicEarthTexture(
+      ctx.earthSurface,
+      iceCover,
+      heatFactor,
+      dustFactor,
+      impact.impacted
+        ? {
+            u: impact.craterU,
+            v: impact.craterV,
+            years: impact.yearsSinceImpact,
+            sootIntensity: impactSoot
+          }
+        : undefined
+    );
     c.lastTextureIce = iceCover;
     c.lastTextureHeat = heatFactor;
+    if (impact.impacted) {
+      impact.lastVisualAge = impact.yearsSinceImpact;
+    }
   }
 
   if (magmaFactor > 0.05) {
@@ -709,9 +734,15 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
       0xf97316,
       Math.min(0.92, 0.52 + heatFactor * 0.36)
     );
+  } else if (effectiveDust > 0.14) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0x9c826b,
+      0.55 + Math.min(0.32, effectiveDust * 0.35)
+    );
   } else if (iceCover > 0.65) {
     updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.78);
-  } else if (dustFactor > 0.25) {
+  } else if (effectiveDust > 0.05) {
     updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.7);
   } else {
     updateAtmosphereMaterial(

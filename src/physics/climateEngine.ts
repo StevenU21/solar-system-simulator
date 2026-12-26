@@ -1,6 +1,6 @@
 import { CLIMATE_SCENARIOS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { OrbitStatus, SolarPhase } from '../config/enums';
+import { ClimateScenario, OrbitStatus, SolarPhase } from '../config/enums';
 import {
   ClimateFactors,
   ClimateState,
@@ -358,13 +358,20 @@ export function stepClimateAndLife(
     tideMult > 25 ? Math.min(180, Math.pow((tideMult - 25) / 35, 0.85) * 3.8) : 0;
 
   const eventForcingK = scenario.thermalForcingK * scenarioDecay;
+  const winterReboundK =
+    c.event === ClimateScenario.Winter
+      ? 22.0 * (1 - scenarioDecay) * (1 - scenarioDecay) * Math.exp(-c.eventAgeYears / 22)
+      : 0;
 
   const axialSwingAmp = (1 - c.axialStability) * 18.0;
   c.seasonalWaveC = isFastForward ? 0 : Math.sin(state.earthHelioAngle * 2) * axialSwingAmp;
 
   const equilibriumTempC = Math.max(
     -245,
-    Math.min(1650, bareTempK + greenhouseK + tidalHeatK + eventForcingK - 273.15)
+    Math.min(
+      1650,
+      bareTempK + greenhouseK + tidalHeatK + eventForcingK + winterReboundK - 273.15
+    )
   );
   c.targetTempC = equilibriumTempC;
 
@@ -386,7 +393,9 @@ export function stepClimateAndLife(
     rawTargetIce = 1 / (1 + Math.exp((effectiveTempC - 1.5) / 6.8));
   }
   const targetIce = rawTargetIce * waterRetention;
-  c.iceCover += (targetIce - c.iceCover) * (1 - Math.exp(-dtYears / 7.5));
+  const iceTau =
+    c.event === ClimateScenario.Winter && targetIce > c.iceCover ? 22.0 : 7.5;
+  c.iceCover += (targetIce - c.iceCover) * (1 - Math.exp(-dtYears / iceTau));
 
   const boilStartC = 68 + Math.min(35, c.atmosphere * 22);
   const boilFullC = boilStartC + 42;
@@ -411,6 +420,9 @@ export function stepClimateAndLife(
   c.factors = habitability.factors;
 
   let targetLife = habitability.potentialLife;
+  if (c.event === ClimateScenario.Winter) {
+    targetLife *= Math.max(0.18, 1 - 0.85 * Math.pow(scenarioDecay, 0.45));
+  }
   if (
     (state.solar.escaped || state.sun.phase === SolarPhase.BlackHole) &&
     effectiveTempC < -80 &&
@@ -419,7 +431,12 @@ export function stepClimateAndLife(
     targetLife = Math.max(targetLife, 3.5);
   }
 
-  const lifeTau = isFastForward ? 1.5 : 2.2;
+  const lifeTau =
+    c.event === ClimateScenario.Winter && targetLife > c.lifeProb
+      ? 14.0
+      : isFastForward
+        ? 1.5
+        : 2.2;
   const effectiveDtYears = Math.max(dtYears, isFastForward ? dtYears : 0.04);
   c.lifeProb += (targetLife - c.lifeProb) * (1 - Math.exp(-effectiveDtYears / lifeTau));
   recordClimateHistoryPoint(state, false);

@@ -24,6 +24,7 @@ export interface ControlActions {
   onStartSolarDeath: () => void;
   onLaunchIntruderStar: () => void;
   onCollapseBlackHole: () => void;
+  onLaunchDinoAsteroid: () => void;
   onSelectClimateScenario: (scenario: ClimateScenario) => void;
   onSelectCameraMode: (mode: CameraMode) => void;
   onToggleSunLock: () => void;
@@ -184,6 +185,24 @@ export function syncBlackHoleButton(active: boolean): void {
       'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-violet-400/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 transition flex items-center justify-center gap-1.5';
     if (label) {
       label.textContent = 'Colapsar Sol en Agujero Negro (1 M☉)';
+    }
+  }
+}
+
+export function syncDinoAsteroidButton(active: boolean): void {
+  const btn = requireElement<HTMLButtonElement>('btn-dino-asteroid');
+  const label = btn.querySelector('span');
+  if (active) {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-orange-400/55 bg-orange-500/20 text-orange-200 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Asteroide Chicxulub activo';
+    }
+  } else {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-orange-400/35 bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Impacto Asteroide 10 km (Chicxulub)';
     }
   }
 }
@@ -465,6 +484,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-black-hole').addEventListener('click', () =>
     actions.onCollapseBlackHole()
+  );
+
+  requireElement('btn-dino-asteroid').addEventListener('click', () =>
+    actions.onLaunchDinoAsteroid()
   );
 
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {

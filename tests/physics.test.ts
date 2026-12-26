@@ -1,0 +1,411 @@
+import * as THREE from 'three';
+import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../src/config/constants';
+import { OrbitStatus, SolarPhase } from '../src/config/enums';
+import {
+  launchChicxulubAsteroid,
+  stepAsteroidImpact,
+  triggerAsteroidImpactNow
+} from '../src/physics/asteroidImpact';
+import { resetBinaryOrbit, stepBinaryHillRK4 } from '../src/physics/binaryOrbit';
+import {
+  computeClimateVisualFactors,
+  initializePostCollisionClimate,
+  stepClimateAndLife
+} from '../src/physics/climateEngine';
+import { launchIntruderStar, stepIntruderStarRK4 } from '../src/physics/intruderStar';
+import {
+  computeTelemetrySnapshot,
+  getHillRadiusKm,
+  getProtoMoonDistanceKm,
+  hasActiveProtoMoon
+} from '../src/physics/orbitalMath';
+import {
+  activateBlackHoleSun,
+  SOLAR_DEATH_EPOCH_YEARS,
+  stepSolarEvolution
+} from '../src/physics/solarEvolution';
+import { resetSolarOrbit, stepSolarOrbitRK4 } from '../src/physics/solarOrbit';
+import { stepSolarPlanetsPhysics } from '../src/physics/solarPlanetsPhysics';
+import { launchSolarStorm, stepSolarStorm } from '../src/physics/solarStorm';
+import {
+  AsteroidField,
+  respawnAsteroidSafe,
+  stepAsteroids
+} from '../src/rendering/asteroids';
+import { createInitialSimulationState } from '../src/state/simulationState';
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function assertFinite(value: number, label: string): void {
+  assert(Number.isFinite(value), `${label} debe ser finito (obtenido: ${value})`);
+}
+
+function runTest(name: string, fn: () => void): void {
+  try {
+    fn();
+    passed++;
+    console.log(`PASS  ${name}`);
+  } catch (error) {
+    failed++;
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`FAIL  ${name}: ${detail}`);
+  }
+}
+
+function createBaselineState(au = 1.0) {
+  const state = createInitialSimulationState();
+  resetSolarOrbit(state, au);
+  resetBinaryOrbit(state);
+  return state;
+}
+
+runTest('Equilibrio base Tierra-Luna (20 años)', () => {
+  const state = createBaselineState(1.0);
+  const dtDays = 2.0;
+  const steps = Math.round((20 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+  let minR = Infinity;
+  let maxR = 0;
+
+  for (let i = 0; i < steps; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepBinaryHillRK4(state, dtDays);
+    stepSolarPlanetsPhysics(state, dtDays);
+    stepClimateAndLife(state, dtDays, false);
+    minR = Math.min(minR, state.solar.rAU);
+    maxR = Math.max(maxR, state.solar.rAU);
+  }
+
+  const e = (maxR - minR) / (maxR + minR);
+  assertFinite(state.solar.rAU, 'solar.rAU');
+  assertFinite(state.climate.tempC, 'climate.tempC');
+  assert(e < 0.001, `Excentricidad terrestre esperada < 0.001, obtenida ${e.toFixed(6)}`);
+  assert(
+    state.climate.tempC >= 14.0 && state.climate.tempC <= 15.6,
+    `Temperatura esperada en [14.0, 15.6] °C, obtenida ${state.climate.tempC.toFixed(2)}`
+  );
+  assert(
+    state.climate.atmosphere >= 0.98 && state.climate.atmosphere <= 1.02,
+    `Atmósfera esperada en [0.98, 1.02] atm, obtenida ${state.climate.atmosphere.toFixed(3)}`
+  );
+  assert(state.climate.lifeProb >= 94, `Vida esperada >= 94%, obtenida ${state.climate.lifeProb.toFixed(2)}%`);
+  assert(state.status === OrbitStatus.Stable, `Estado orbital esperado stable, obtenido ${state.status}`);
+});
+
+runTest('Muerte del Sol en 500 años (1.00 UA y 0.72 UA)', () => {
+  const normal = createBaselineState(1.0);
+  normal.sun.active = true;
+  normal.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
+  const dtDays = 10;
+  const totalSteps = Math.round((505 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+
+  for (let i = 0; i < totalSteps; i++) {
+    normal.daysElapsed += dtDays;
+    stepSolarEvolution(normal, dtDays);
+    stepSolarOrbitRK4(normal, dtDays);
+    stepSolarPlanetsPhysics(normal, dtDays);
+    stepClimateAndLife(normal, dtDays, true);
+  }
+
+  const mercury = normal.solarPlanets.find((p) => p.name === 'Mercurio');
+  const venus = normal.solarPlanets.find((p) => p.name === 'Venus');
+  assert(normal.sun.phase === SolarPhase.WhiteDwarf, `Fase final esperada white_dwarf, obtenida ${normal.sun.phase}`);
+  assert(Math.abs(normal.sun.massSolar - 0.55) < 0.02, `Masa solar final esperada ~0.55 M☉, obtenida ${normal.sun.massSolar.toFixed(3)}`);
+  assert(Boolean(mercury?.engulfed), 'Mercurio debe ser engullido');
+  assert(Boolean(venus?.engulfed), 'Venus debe ser engullido');
+  assert(!normal.solar.engulfed, 'La Tierra a 1.00 UA debe sobrevivir');
+  assert(normal.solar.rAU > 1.65, `Órbita expandida esperada > 1.65 UA, obtenida ${normal.solar.rAU.toFixed(2)}`);
+  assert(normal.sun.saturnRingIntegrity < 0.5, `Anillos de Saturno deben sublimar (< 0.5), obtenido ${normal.sun.saturnRingIntegrity.toFixed(2)}`);
+
+  const inner = createBaselineState(0.72);
+  inner.sun.active = true;
+  for (let i = 0; i < totalSteps; i++) {
+    inner.daysElapsed += dtDays;
+    stepSolarEvolution(inner, dtDays);
+    stepSolarOrbitRK4(inner, dtDays);
+    stepSolarPlanetsPhysics(inner, dtDays);
+    stepClimateAndLife(inner, dtDays, true);
+  }
+  assert(inner.solar.engulfed, 'La Tierra a 0.72 UA debe ser engullida durante la Gigante Roja');
+});
+
+runTest('Rescate orbital en Enana Blanca (2.40 UA -> 0.05 UA)', () => {
+  const state = createBaselineState(2.4);
+  state.sun.active = true;
+  const dtDays = 10;
+  const steps500 = Math.round((505 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+
+  for (let i = 0; i < steps500; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarEvolution(state, dtDays);
+    stepSolarOrbitRK4(state, dtDays);
+    stepSolarPlanetsPhysics(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+  }
+
+  assert(state.sun.phase === SolarPhase.WhiteDwarf, 'Debe alcanzar fase Enana Blanca');
+  assert(state.climate.atmosphere >= 0.85, `Atmósfera rescatada esperada >= 0.85 atm, obtenida ${state.climate.atmosphere.toFixed(3)}`);
+  assert(state.climate.iceCover >= 0.9, `Hielo esperado >= 0.90, obtenido ${state.climate.iceCover.toFixed(3)}`);
+
+  resetSolarOrbit(state, 0.05);
+  const stepsThaw = Math.round((40 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+  for (let i = 0; i < stepsThaw; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+  }
+
+  assertFinite(state.climate.tempC, 'tempC tras rescate');
+  assert(state.climate.liquidWater >= 0.3, `Agua líquida esperada >= 0.30, obtenida ${state.climate.liquidWater.toFixed(3)}`);
+  assert(state.climate.tempC > 0, `Temperatura esperada > 0 °C en 0.05 UA, obtenida ${state.climate.tempC.toFixed(2)}`);
+});
+
+runTest('Estrella intrusa hiperbólica (0.75 M☉)', () => {
+  const state = createBaselineState(1.0);
+  launchIntruderStar(state);
+  const dtDays = 4;
+  const totalSteps = Math.round((12 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+
+  for (let i = 0; i < totalSteps; i++) {
+    state.daysElapsed += dtDays;
+    stepIntruderStarRK4(state, dtDays);
+    stepSolarOrbitRK4(state, dtDays);
+    stepSolarPlanetsPhysics(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+    assertFinite(state.intruder.xAU, 'intruder.xAU');
+    assertFinite(state.solar.rAU, 'solar.rAU con intrusa');
+  }
+
+  assert(state.intruder.minSunDistanceAU < 2.0, `Perihelio esperado < 2.0 UA, obtenido ${state.intruder.minSunDistanceAU.toFixed(2)}`);
+  assert(state.intruder.departed, 'La estrella intrusa debe abandonar el sistema');
+  const maxE = Math.max(...state.solarPlanets.map((p) => p.eccentricity));
+  assert(maxE > 0.02, `Al menos un planeta debe perturbarse (maxE=${maxE.toFixed(4)})`);
+});
+
+runTest('Agujero Negro solar (1.00 M☉, 0 L☉, 100 años)', () => {
+  const state = createBaselineState(1.0);
+  activateBlackHoleSun(state);
+  const dtDays = 10;
+  const totalSteps = Math.round((100 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+  let minR = Infinity;
+  let maxR = 0;
+
+  for (let i = 0; i < totalSteps; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepSolarPlanetsPhysics(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+    if (i % 6 === 0) {
+      stepBinaryHillRK4(state, Math.min(dtDays, 4));
+    }
+    minR = Math.min(minR, state.solar.rAU);
+    maxR = Math.max(maxR, state.solar.rAU);
+  }
+
+  const earthE = (maxR - minR) / (maxR + minR);
+  const tel = computeTelemetrySnapshot(state);
+
+  assert(state.sun.phase === SolarPhase.BlackHole, 'Fase esperada black_hole');
+  assert(Math.abs(state.solar.rAU - 1.0) < 0.005, `Órbita terrestre esperada ~1.00 UA, obtenida ${state.solar.rAU.toFixed(4)}`);
+  assert(earthE < 0.001, `Excentricidad terrestre esperada < 0.001, obtenida ${earthE.toFixed(6)}`);
+  assert(state.climate.tempC < -235, `Tierra debe congelarse < -235 °C, obtenido ${state.climate.tempC.toFixed(2)}`);
+  assert(state.climate.atmosphere >= 0.98, `Atmósfera esperada >= 0.98 atm, obtenida ${state.climate.atmosphere.toFixed(3)}`);
+  assert(state.climate.lifeProb >= 3.0 && state.climate.lifeProb <= 4.0, `Piso geotérmico esperado en [3, 4]%, obtenido ${state.climate.lifeProb.toFixed(2)}%`);
+  assert(tel.solarFlux === 0, `Flujo solar esperado 0, obtenido ${tel.solarFlux}`);
+  assert(tel.fullBrightnessMultiplier === 0, `Brillo lunar esperado 0, obtenido ${tel.fullBrightnessMultiplier}`);
+  assert(tel.phase.name === 'Sin luz solar', `Fase lunar esperada Sin luz solar, obtenida ${tel.phase.name}`);
+  assert(tel.phase.illumPct === 0, `Iluminación lunar esperada 0%, obtenida ${tel.phase.illumPct}%`);
+  assert(!tel.phase.isSolarEclipse, 'Sin luz solar no debe reportar eclipse');
+
+  for (const p of state.solarPlanets) {
+    assert(p.eccentricity < 0.01, `${p.name} debe conservar órbita (e=${p.eccentricity.toFixed(6)})`);
+    assert(p.estimatedTempC < -240, `${p.name} debe congelarse < -240 °C (obtenido ${p.estimatedTempC.toFixed(2)})`);
+    assert(!p.ejected && !p.engulfed, `${p.name} no debe eyectarse ni engullirse`);
+  }
+});
+
+runTest('Impacto asteroide Chicxulub 10 km (80 años)', () => {
+  const state = createBaselineState(1.0);
+  launchChicxulubAsteroid(state);
+  triggerAsteroidImpactNow(state);
+  const dtDays = 5;
+  const totalSteps = Math.round((80 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+  let y65Temp = 0;
+  let y65Life = 0;
+  let y65Ice = 0;
+
+  for (let i = 1; i <= totalSteps; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+    stepAsteroidImpact(state, 0.016, dtDays);
+    assertFinite(state.climate.tempC, 'tempC Chicxulub');
+    const yr = Math.floor(state.asteroidImpact.yearsSinceImpact);
+    if (yr === 65 && y65Life === 0) {
+      y65Temp = state.climate.tempC;
+      y65Life = state.climate.lifeProb;
+      y65Ice = state.climate.iceCover;
+    }
+  }
+
+  assert(
+    state.asteroidImpact.minTempC >= -15 && state.asteroidImpact.minTempC <= -5,
+    `Mínimo térmico esperado en [-15, -5] °C, obtenido ${state.asteroidImpact.minTempC.toFixed(2)}`
+  );
+  assert(
+    state.asteroidImpact.minLifeProb >= 20 && state.asteroidImpact.minLifeProb <= 36,
+    `Extinción parcial esperada en [20, 36]%, obtenida ${state.asteroidImpact.minLifeProb.toFixed(2)}%`
+  );
+  assert(y65Temp > 12, `Recuperación térmica año 65 esperada > 12 °C, obtenida ${y65Temp.toFixed(2)}`);
+  assert(y65Life >= 85, `Recuperación biológica año 65 esperada >= 85%, obtenida ${y65Life.toFixed(2)}%`);
+  assert(y65Ice < 0.25, `Hielo año 65 esperado < 0.25, obtenido ${y65Ice.toFixed(3)}`);
+});
+
+runTest('Tormenta solar / auroras (22 segundos, inocua)', () => {
+  const state = createBaselineState(1.0);
+  launchSolarStorm(state);
+  const dtSec = 0.05;
+  const dtDays = 3.0 * dtSec;
+  let minR = Infinity;
+  let maxR = 0;
+  let hitAt = -1;
+  let maxImpact = 0;
+  let maxAurora = 0;
+
+  for (let i = 0; i < 460; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepBinaryHillRK4(state, dtDays);
+    stepClimateAndLife(state, dtDays, false);
+    const res = stepSolarStorm(state, dtSec);
+    if (res.hitEarthNow) {
+      hitAt = state.solarStorm.elapsedSec;
+    }
+    minR = Math.min(minR, state.solar.rAU);
+    maxR = Math.max(maxR, state.solar.rAU);
+    maxImpact = Math.max(maxImpact, state.solarStorm.impactIntensity);
+    maxAurora = Math.max(maxAurora, state.solarStorm.auroraIntensity);
+  }
+
+  const e = (maxR - minR) / (maxR + minR);
+  assert(hitAt >= 2.5 && hitAt <= 4.0, `Impacto CME esperado en [2.5, 4.0] s, obtenido ${hitAt.toFixed(2)}`);
+  assert(maxImpact >= 0.9, `Impacto magnético esperado >= 0.9, obtenido ${maxImpact.toFixed(3)}`);
+  assert(maxAurora >= 0.9, `Intensidad de auroras esperada >= 0.9, obtenida ${maxAurora.toFixed(3)}`);
+  assert(!state.solarStorm.active, 'La tormenta debe finalizar sola a los 22 s');
+  assert(e < 0.0001, `La tormenta no debe alterar la órbita (e=${e.toFixed(6)})`);
+  assert(
+    state.climate.tempC >= 14.5 && state.climate.tempC <= 15.1,
+    `La tormenta no debe alterar la temperatura (obtenida ${state.climate.tempC.toFixed(2)})`
+  );
+});
+
+runTest('Colisión lunar, punto de Draper y Proto-Luna (600 años)', () => {
+  const state = createBaselineState(1.0);
+  state.status = OrbitStatus.Collided;
+  initializePostCollisionClimate(state);
+  assert(state.climate.tempC === 2250, `Temperatura inicial de magma esperada 2250 °C, obtenida ${state.climate.tempC}`);
+
+  const dtDays = 10;
+  const totalSteps = Math.round((600 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+  for (let i = 0; i < totalSteps; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+  }
+
+  const visuals = computeClimateVisualFactors(state);
+  assert(state.climate.tempC < 525, `Debe enfriarse bajo 525 °C (obtenido ${state.climate.tempC.toFixed(2)})`);
+  assert(visuals.magmaFactor === 0, `Incandescencia esperada 0 bajo Draper, obtenida ${visuals.magmaFactor}`);
+  assert(hasActiveProtoMoon(state), 'Debe formarse una Proto-Luna activa a los 600 años');
+  assert(
+    getProtoMoonDistanceKm(state) < getHillRadiusKm(state),
+    'La Proto-Luna debe permanecer dentro de la Esfera de Hill'
+  );
+});
+
+runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
+  const state = createBaselineState(1.0);
+  const earthPos = new THREE.Vector3(
+    state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS,
+    0,
+    state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS
+  );
+  const moonPos = new THREE.Vector3(earthPos.x + 6.2, 0, earthPos.z);
+
+  const earthHitAU =
+    (VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius + 0.36) /
+    VISUAL_SCALES.AU_TO_UNITS;
+  const moonHitAU =
+    (VISUAL_SCALES.MOON_VISUAL_RADIUS + 0.3) / VISUAL_SCALES.AU_TO_UNITS;
+
+  const mesh = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(0.26, 0),
+    new THREE.MeshStandardMaterial(),
+    4
+  );
+
+  const field: AsteroidField = {
+    mesh,
+    bodies: [
+      { xAU: 1.08, zAU: 0.0, vxAU: -0.025, vzAU: state.solar.vzAU, yOffset: 0, rotY: 0, cooldownDays: 0 },
+      { xAU: 1.08, zAU: earthHitAU * 0.9, vxAU: -0.022, vzAU: state.solar.vzAU, yOffset: 0, rotY: 0, cooldownDays: 0 },
+      { xAU: moonPos.x / VISUAL_SCALES.AU_TO_UNITS + 0.03, zAU: moonPos.z / VISUAL_SCALES.AU_TO_UNITS, vxAU: -0.02, vzAU: state.solar.vzAU, yOffset: 0, rotY: 0, cooldownDays: 0 },
+      { xAU: 1.25, zAU: 0.1, vxAU: 0.0, vzAU: -0.015, yOffset: 0, rotY: 0, cooldownDays: 0 }
+    ]
+  };
+
+  let penetrations = 0;
+  let moonPenetrations = 0;
+  let deflections = 0;
+
+  for (const dtDays of [1.0, 4.0]) {
+    for (let i = 0; i < 250; i++) {
+      deflections += stepAsteroids(field, state, dtDays, earthPos, moonPos);
+      for (const b of field.bodies) {
+        assertFinite(b.xAU, 'asteroid.xAU');
+        assertFinite(b.zAU, 'asteroid.zAU');
+        assertFinite(b.vxAU, 'asteroid.vxAU');
+        assertFinite(b.vzAU, 'asteroid.vzAU');
+
+        const dEarth = Math.hypot(
+          b.xAU - earthPos.x / VISUAL_SCALES.AU_TO_UNITS,
+          b.yOffset / VISUAL_SCALES.AU_TO_UNITS - earthPos.y / VISUAL_SCALES.AU_TO_UNITS,
+          b.zAU - earthPos.z / VISUAL_SCALES.AU_TO_UNITS
+        );
+        if (dEarth < earthHitAU) {
+          penetrations++;
+        }
+
+        const dMoon = Math.hypot(
+          b.xAU - moonPos.x / VISUAL_SCALES.AU_TO_UNITS,
+          b.yOffset / VISUAL_SCALES.AU_TO_UNITS - moonPos.y / VISUAL_SCALES.AU_TO_UNITS,
+          b.zAU - moonPos.z / VISUAL_SCALES.AU_TO_UNITS
+        );
+        if (dMoon < moonHitAU) {
+          moonPenetrations++;
+        }
+      }
+    }
+  }
+
+  const respawned = { xAU: 1.0, zAU: 0, vxAU: 0, vzAU: 0, yOffset: 0, rotY: 0, cooldownDays: 0 };
+  respawnAsteroidSafe(respawned, 0.25, 0.0002959, 1.0, 0);
+  const safeDist = Math.hypot(respawned.xAU - 1.0, respawned.zAU);
+
+  assert(penetrations === 0, `Penetraciones terrestres esperadas 0, obtenidas ${penetrations}`);
+  assert(moonPenetrations === 0, `Penetraciones lunares esperadas 0, obtenidas ${moonPenetrations}`);
+  assert(deflections >= 2, `Desvíos esperados >= 2, obtenidos ${deflections}`);
+  assert(safeDist >= 0.45, `Reinserción segura esperada >= 0.45 UA, obtenida ${safeDist.toFixed(3)}`);
+});
+
+console.log(`\nResumen: ${passed} pasaron, ${failed} fallaron.`);
+if (failed > 0) {
+  throw new Error(`${failed} prueba(s) de física fallaron.`);
+}

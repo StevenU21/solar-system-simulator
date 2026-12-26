@@ -65,6 +65,7 @@ Object.freeze({
 ## Checklist antes de fusionar cambios
 
 - Ejecutar `npm run typecheck` y confirmar cero errores.
+- Ejecutar `npm run test:physics` y confirmar que las 9 suites de regresión pasan.
 - Ejecutar `npm run build` y confirmar que `dist/` se genera limpio.
 - No añadir imports de `three` ni accesos al DOM dentro de `src/physics/`.
 - No escribir comentarios en archivos de código; si una ecuación o regla de negocio requiere contexto, documentarla aquí en `docs/`.

@@ -7,6 +7,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '@fontsource/jetbrains-mono/700.css';
 import './styles/main.css';
+import * as THREE from 'three';
 import {
   BODY_PRESETS,
   CAMERA_PRESETS,
@@ -139,6 +140,8 @@ function bootstrap(): () => void {
   const solarStormVisuals = createSolarStormVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
+  const earthWorldScratch = new THREE.Vector3();
+  const moonWorldScratch = new THREE.Vector3();
 
   let lastFrameTime = performance.now();
   let uiFrameCounter = 0;
@@ -850,7 +853,17 @@ function bootstrap(): () => void {
         }
       }
 
-      state.asteroidsDeflected += stepAsteroids(asteroids, state, dtDays);
+      sceneCtx.earthMesh.getWorldPosition(earthWorldScratch);
+      const moonPos = sceneCtx.moonMesh.visible
+        ? sceneCtx.moonMesh.getWorldPosition(moonWorldScratch)
+        : null;
+      state.asteroidsDeflected += stepAsteroids(
+        asteroids,
+        state,
+        dtDays,
+        earthWorldScratch,
+        moonPos
+      );
       const asteroidRes = stepAsteroidImpact(state, dtSec, dtDays);
       if (asteroidRes.impactedNow) {
         syncCraterSurfaceCoords();

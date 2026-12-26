@@ -122,4 +122,9 @@ Al activar `activateBlackHoleSun(state)` en `src/physics/solarEvolution.ts`, el 
 
 ## 9. Asteroides cercanos (`src/rendering/asteroids.ts`)
 
-Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar dinámica (`baseSunMu × massSolar`) y un tirón del sistema Tierra (`baseSunMu`) cuando la Tierra no está engullida y la distancia es menor a `0.25 UA`. Si un asteroide escapa fuera de `9.5 UA` o cae dentro de `max(0.25, 1.06 × engulfRadiusAU)`, se reinserta fuera de la zona de absorción solar.
+Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar dinámica (`baseSunMu × massSolar`), la estrella intrusa y un tirón gravitatorio del sistema Tierra-Luna (`×420`) cuando la Tierra no está engullida y la distancia 3D es menor a `0.28 UA`.
+
+- **Sub-pasos anti-túnel:** a menos de `0.22 UA` de la Tierra cada asteroide se integra en `4` sub-pasos para evitar que atraviese el planeta en un frame.
+- **Esquive gravitatorio y no penetración:** `stepAsteroids` recibe las posiciones reales `earthMesh` y `moonMesh` en coordenadas de mundo. En rozamientos tangenciales empuja el asteroide fuera del radio visual (`earthHitAU × 1.16` / `moonHitAU × 1.15`) y refleja la componente radial entrante con impulso tangencial (`1.18×`).
+- **Desintegración atmosférica:** un impacto frontal casi directo (`sinAlpha < 0.25` y `dist < earthHitAU × 0.92`) se desintegra y reinserta el asteroide en una órbita segura a `>= 0.45 UA` de la Tierra.
+- **Límites solares:** si un asteroide escapa fuera de `9.5 UA` o cae dentro de `max(0.25, 1.06 × engulfRadiusAU)`, también se reinserta con `respawnAsteroidSafe`.

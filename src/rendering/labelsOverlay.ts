@@ -20,6 +20,7 @@ export interface LabelsOverlay {
   proxima: HTMLDivElement;
   intruder: HTMLDivElement;
   dinoAsteroid: HTMLDivElement;
+  cme: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
@@ -114,6 +115,13 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   );
   container.appendChild(dinoAsteroid.root);
 
+  const cme = createLabelElement(
+    'Eyección Solar (CME)',
+    'w-2 h-2 rounded-full bg-amber-300',
+    'text-[10px] font-mono-tech font-medium text-amber-200 tracking-wider uppercase'
+  );
+  container.appendChild(cme.root);
+
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
@@ -138,6 +146,7 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
     proxima: proxima.root,
     intruder: intruder.root,
     dinoAsteroid: dinoAsteroid.root,
+    cme: cme.root,
     planets
   };
 }
@@ -324,5 +333,17 @@ export function updateLabelsOverlay(
     positionLabel(overlay.dinoAsteroid, worldPosScratch, ctx.camera, width, height, 1.3);
   } else {
     overlay.dinoAsteroid.style.display = 'none';
+  }
+
+  if (state.solarStorm.active && !state.solarStorm.hitEarth) {
+    const rUnits = state.solarStorm.frontAU * VISUAL_SCALES.AU_TO_UNITS;
+    worldPosScratch.set(
+      state.solarStorm.dirX * rUnits,
+      0,
+      state.solarStorm.dirZ * rUnits
+    );
+    positionLabel(overlay.cme, worldPosScratch, ctx.camera, width, height, 14);
+  } else {
+    overlay.cme.style.display = 'none';
   }
 }

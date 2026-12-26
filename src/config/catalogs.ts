@@ -134,6 +134,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     launchDinoAsteroid: true
   }),
   Object.freeze({
+    id: 'solar_storm',
+    tag: 'Magnetosfera',
+    title: '¿Y si llega una Tormenta Solar?',
+    description: 'Una eyección solar viaja hasta la Tierra: observa el escudo magnético desviarla y encender auroras boreales.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Days,
+    speedMultiplier: 0.6,
+    launchSolarStorm: true
+  }),
+  Object.freeze({
     id: 'lose_moon',
     tag: 'Órbita',
     title: '¿Y si perdemos la Luna?',

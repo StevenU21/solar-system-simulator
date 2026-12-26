@@ -66,6 +66,24 @@ export interface AsteroidImpactStepResult {
   impactedNow: boolean;
 }
 
+export interface SolarStormState {
+  active: boolean;
+  elapsedSec: number;
+  durationSec: number;
+  frontAU: number;
+  targetAU: number;
+  dirX: number;
+  dirZ: number;
+  impactIntensity: number;
+  auroraIntensity: number;
+  hitEarth: boolean;
+}
+
+export interface SolarStormStepResult {
+  hitEarthNow: boolean;
+  finishedNow: boolean;
+}
+
 export interface SolarOrbitState {
   xAU: number;
   zAU: number;
@@ -149,6 +167,7 @@ export type ExperimentId =
   | 'intruder_star'
   | 'black_hole_sun'
   | 'dino_asteroid'
+  | 'solar_storm'
   | 'lose_moon'
   | 'venus_orbit'
   | 'rogue_earth'
@@ -174,6 +193,7 @@ export interface ExperimentConfig {
   readonly launchIntruderStar?: boolean;
   readonly collapseToBlackHole?: boolean;
   readonly launchDinoAsteroid?: boolean;
+  readonly launchSolarStorm?: boolean;
 }
 
 export interface SolarPlanetBodyState {
@@ -208,6 +228,7 @@ export interface SimulationState {
   sun: SolarEvolutionState;
   intruder: IntruderStarState;
   asteroidImpact: AsteroidImpactState;
+  solarStorm: SolarStormState;
   solar: SolarOrbitState;
   earthHelioAngle: number;
   rel: RelativeOrbitState;

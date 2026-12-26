@@ -53,6 +53,7 @@ import {
   SOLAR_DEATH_EPOCH_YEARS,
   stepSolarEvolution
 } from './physics/solarEvolution';
+import { launchSolarStorm, stepSolarStorm } from './physics/solarStorm';
 import {
   applySolarEscapeImpulse,
   resetSolarOrbit,
@@ -93,12 +94,18 @@ import {
 } from './rendering/sceneSetup';
 import { renderSkyPreview } from './rendering/skyCanvas';
 import {
+  clearSolarStormVisuals,
+  createSolarStormVisuals,
+  updateSolarStormVisuals
+} from './rendering/solarStormVisuals';
+import {
   createInitialSimulationState,
   resetSimulationState
 } from './state/simulationState';
 import { ExperimentId } from './types/simulation';
 import {
   bindControls,
+  selectTelemetryTabUI,
   syncActiveExperiment,
   syncBlackHoleButton,
   syncCameraButtons,
@@ -112,6 +119,7 @@ import {
   syncPlayPauseButton,
   syncSolarDeathButton,
   syncSolarDistanceBounds,
+  syncSolarStormButton,
   syncSunDistanceUI,
   syncSunLockButton,
   syncTimeControls
@@ -128,6 +136,7 @@ function bootstrap(): () => void {
   const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'));
   const asteroids = createAsteroids(sceneCtx.scene);
   const asteroidVisuals = createAsteroidImpactVisuals(sceneCtx);
+  const solarStormVisuals = createSolarStormVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
 
@@ -322,6 +331,42 @@ function bootstrap(): () => void {
     );
   };
 
+  const applySolarStormView = (): void => {
+    state.paused = false;
+    state.timeScale = TimeScale.Days;
+    state.speedMultiplier = 0.6;
+    selectCameraMode(CameraMode.Earth);
+    state.cam.lockToSun = true;
+    state.cam.yaw = 0.34;
+    state.cam.pitch = 0.16;
+    state.cam.targetDistance = 20;
+    syncSunLockButton(true);
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncSolarStormButton(true);
+    selectTelemetryTabUI(TelemetryTab.Sky);
+  };
+
+  const handleLaunchSolarStorm = (): void => {
+    if (state.sun.phase === SolarPhase.BlackHole) {
+      showToast('Un Agujero Negro sin estrella activa no emite tormentas solares.', ToastVariant.Warn);
+      return;
+    }
+    if (state.solar.engulfed) {
+      showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
+      return;
+    }
+    clearExperimentHighlight();
+    clearSolarStormVisuals(solarStormVisuals);
+    launchSolarStorm(state);
+    applySolarStormView();
+    refreshTelemetry();
+    showToast(
+      'Eyección de masa coronal (CME) lanzada desde el Sol hacia la Tierra.',
+      ToastVariant.Info
+    );
+  };
+
   const handleCollision = (impactVelocityKmPerDay: number): void => {
     if (state.status === OrbitStatus.Collided) {
       return;
@@ -490,6 +535,7 @@ function bootstrap(): () => void {
     clearInnerPlanetTrails(sceneCtx);
     clearIntruderTrail(sceneCtx);
     clearAsteroidImpactVisuals(asteroidVisuals);
+    clearSolarStormVisuals(solarStormVisuals);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -500,6 +546,7 @@ function bootstrap(): () => void {
     syncSolarDeathButton(false);
     syncBlackHoleButton(false);
     syncDinoAsteroidButton(false);
+    syncSolarStormButton(false);
     syncIntruderButton(false);
     syncSolarDistanceBounds(false);
     state.cam.lockToSun = false;
@@ -528,6 +575,7 @@ function bootstrap(): () => void {
     clearBinaryTrails(sceneCtx);
     clearIntruderTrail(sceneCtx);
     clearAsteroidImpactVisuals(asteroidVisuals);
+    clearSolarStormVisuals(solarStormVisuals);
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;
@@ -573,6 +621,9 @@ function bootstrap(): () => void {
     if (config.launchDinoAsteroid) {
       launchChicxulubAsteroid(state);
     }
+    if (config.launchSolarStorm) {
+      launchSolarStorm(state);
+    }
 
     syncTimeControls(state);
     syncPlayPauseButton(false);
@@ -584,10 +635,14 @@ function bootstrap(): () => void {
     syncSolarDeathButton(Boolean(config.startSolarDeath));
     syncBlackHoleButton(Boolean(config.collapseToBlackHole));
     syncDinoAsteroidButton(Boolean(config.launchDinoAsteroid));
+    syncSolarStormButton(Boolean(config.launchSolarStorm));
     syncIntruderButton(Boolean(config.launchIntruderStar));
     syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);
     selectCameraMode(config.cameraMode);
+    if (config.launchSolarStorm) {
+      applySolarStormView();
+    }
     syncSolarVisuals(sceneCtx, state);
     syncEarthClimateVisuals(sceneCtx, state);
     refreshTelemetry();
@@ -686,6 +741,7 @@ function bootstrap(): () => void {
     onLaunchIntruderStar: handleLaunchIntruderStar,
     onCollapseBlackHole: handleCollapseBlackHole,
     onLaunchDinoAsteroid: handleLaunchDinoAsteroid,
+    onLaunchSolarStorm: handleLaunchSolarStorm,
 
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();
@@ -815,8 +871,21 @@ function bootstrap(): () => void {
     }
 
     stepCollisionDebris(collisionEffects, state, dtSec);
+    const stormRes = stepSolarStorm(state, state.paused ? 0 : dtSec);
+    if (stormRes.hitEarthNow) {
+      showToast(
+        'La tormenta solar alcanzó la Tierra: la magnetosfera la desvía y enciende auroras boreales.',
+        ToastVariant.Info
+      );
+    }
+    if (stormRes.finishedNow) {
+      syncSolarStormButton(false);
+      refreshTelemetry();
+      showToast('La tormenta solar concluyó sin alterar las órbitas.', ToastVariant.Info);
+    }
     updateSceneTransforms(sceneCtx, state);
     updateAsteroidImpactVisuals(asteroidVisuals, sceneCtx, state);
+    updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
@@ -826,6 +895,13 @@ function bootstrap(): () => void {
     uiFrameCounter++;
     if (uiFrameCounter % 5 === 0) {
       refreshTelemetry();
+    } else if (
+      state.solarStorm.auroraIntensity > 0.02 &&
+      uiFrameCounter % 2 === 0 &&
+      !requireElement('tab-sky').classList.contains('hidden')
+    ) {
+      const skyCanvas = requireElement<HTMLCanvasElement>('sky-canvas');
+      renderSkyPreview(skyCanvas, state, computeTelemetrySnapshot(state));
     }
     perfMonitor.endFrame();
   };
@@ -842,8 +918,10 @@ function bootstrap(): () => void {
   syncSolarDistanceBounds(false);
   syncBlackHoleButton(false);
   syncDinoAsteroidButton(false);
+  syncSolarStormButton(false);
   syncIntruderButton(false);
   clearAsteroidImpactVisuals(asteroidVisuals);
+  clearSolarStormVisuals(solarStormVisuals);
   syncLabelsButton(state.showLabels);
   syncPerfButton(showPerf);
   perfMonitor.setVisible(showPerf);

@@ -59,6 +59,18 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
     dot.className = 'w-2 h-2 rounded-full bg-orange-400 shrink-0';
     label.textContent = 'INVIERNO IMPACTO';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-orange-300 leading-none';
+  } else if (state.solarStorm.active && !state.solarStorm.hitEarth) {
+    dot.className = 'w-2 h-2 rounded-full bg-cyan-300 shrink-0';
+    label.textContent = 'TORMENTA SOLAR';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-cyan-200 leading-none';
+  } else if (
+    state.solarStorm.active &&
+    state.solarStorm.hitEarth &&
+    state.solarStorm.auroraIntensity > 0.08
+  ) {
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+    label.textContent = 'AURORAS · G5';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-300 leading-none';
   } else if (state.status === OrbitStatus.Collided) {
     if (state.climate.tempC > 525) {
       dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
@@ -203,6 +215,18 @@ function renderLiveStoryAndHints(
   ) {
     title = 'Recuperación tras extinción';
     text = 'El polvo estratosférico se disipa, el CO2 modera el frío y los ecosistemas sobrevivientes vuelven a expandirse.';
+    borderClass = 'border-l-emerald-400';
+  } else if (state.solarStorm.active && !state.solarStorm.hitEarth) {
+    title = 'Eyección Solar (CME) en camino';
+    text = `Onda de plasma a ${state.solarStorm.frontAU.toFixed(2)} UA avanzando hacia la Tierra (${state.solar.rAU.toFixed(2)} UA) sin alterar órbitas.`;
+    borderClass = 'border-l-[#f4b860]';
+  } else if (
+    state.solarStorm.active &&
+    state.solarStorm.hitEarth &&
+    state.solarStorm.auroraIntensity > 0.05
+  ) {
+    title = 'Tormenta Geomagnética y Auroras';
+    text = 'El campo magnético desvía el plasma solar hacia los polos, encendiendo auroras boreales sin alterar órbitas ni clima.';
     borderClass = 'border-l-emerald-400';
   } else if (state.climate.event !== ClimateScenario.Normal) {
     title = `Escenario: ${CLIMATE_SCENARIOS[state.climate.event].label}`;
@@ -802,6 +826,9 @@ function renderSkyTab(
     badge.textContent = telemetry.hasActiveSatellite
       ? `${phase.name} · ${phase.illumPct}%`
       : phase.name;
+    if (state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed) {
+      badge.textContent += ' · Auroras';
+    }
 
     if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
       requireElement('sky-ang-size').textContent = 'Anillo';
@@ -825,7 +852,9 @@ function renderSkyTab(
         `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
 
       const desc =
-        state.sun.phase === SolarPhase.BlackHole
+        state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed
+          ? 'Tormenta geomagnética (G5): la magnetosfera desvía el viento solar hacia los polos, encendiendo auroras boreales verdes y violetas en el cielo.'
+          : state.sun.phase === SolarPhase.BlackHole
           ? 'Sin luz solar que reflejar, la Luna no tiene fases y queda en negro absoluto, visible solo al ocultar estrellas.'
           : state.solar.escaped && state.solar.rAU > 10
             ? 'Lejos del Sol en el espacio interestelar, la Luna no recibe luz y solo se distingue al ocultar estrellas.'

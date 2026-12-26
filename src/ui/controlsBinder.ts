@@ -25,6 +25,7 @@ export interface ControlActions {
   onLaunchIntruderStar: () => void;
   onCollapseBlackHole: () => void;
   onLaunchDinoAsteroid: () => void;
+  onLaunchSolarStorm: () => void;
   onSelectClimateScenario: (scenario: ClimateScenario) => void;
   onSelectCameraMode: (mode: CameraMode) => void;
   onToggleSunLock: () => void;
@@ -205,6 +206,36 @@ export function syncDinoAsteroidButton(active: boolean): void {
       label.textContent = 'Impacto Asteroide 10 km (Chicxulub)';
     }
   }
+}
+
+export function syncSolarStormButton(active: boolean): void {
+  const btn = requireElement<HTMLButtonElement>('btn-solar-storm');
+  const label = btn.querySelector('span');
+  if (active) {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-emerald-400/55 bg-emerald-500/20 text-emerald-200 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Tormenta solar en curso';
+    }
+  } else {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Lanzar Tormenta Solar (Auroras)';
+    }
+  }
+}
+
+export function selectTelemetryTabUI(tab: TelemetryTab): void {
+  Object.values(TelemetryTab).forEach((name) => {
+    requireElement(`tab-${name}`).classList.toggle('hidden', name !== tab);
+  });
+  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((tabBtn) => {
+    tabBtn.className =
+      tabBtn.dataset.tab === tab
+        ? 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 border-b-2 border-[#5eb8ff] transition'
+        : 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition';
+  });
 }
 
 export function syncActiveExperiment(experimentId: ExperimentId | null): void {
@@ -490,6 +521,10 @@ export function bindControls(actions: ControlActions): void {
     actions.onLaunchDinoAsteroid()
   );
 
+  requireElement('btn-solar-storm').addEventListener('click', () =>
+    actions.onLaunchSolarStorm()
+  );
+
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const scenario = btn.dataset.event as ClimateScenario | undefined;
@@ -544,15 +579,7 @@ export function bindControls(actions: ControlActions): void {
       if (!tab) {
         return;
       }
-      Object.values(TelemetryTab).forEach((name) => {
-        requireElement(`tab-${name}`).classList.toggle('hidden', name !== tab);
-      });
-      document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((tabBtn) => {
-        tabBtn.className =
-          tabBtn.dataset.tab === tab
-            ? 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 border-b-2 border-[#5eb8ff] transition'
-            : 'tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition';
-      });
+      selectTelemetryTabUI(tab);
       actions.onSelectTelemetryTab(tab);
     });
   });

@@ -59,6 +59,59 @@ function drawPhasedDisc(
   ctx.restore();
 }
 
+function drawAuroraBorealis(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  intensity: number,
+  timeSec: number
+): void {
+  const horizonGlow = ctx.createLinearGradient(0, h * 0.25, 0, h - 18);
+  horizonGlow.addColorStop(0, 'rgba(16, 185, 129, 0)');
+  horizonGlow.addColorStop(0.75, `rgba(16, 185, 129, ${(0.22 * intensity).toFixed(3)})`);
+  horizonGlow.addColorStop(1, `rgba(52, 211, 153, ${(0.14 * intensity).toFixed(3)})`);
+  ctx.fillStyle = horizonGlow;
+  ctx.fillRect(0, h * 0.25, w, h - 18);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  const ribbons = [
+    { baseY: h * 0.34, amp: 14, freq: 2.3, speed: 1.1, height: 48, alpha: 0.42 },
+    { baseY: h * 0.28, amp: 11, freq: 3.1, speed: -0.85, height: 42, alpha: 0.32 },
+    { baseY: h * 0.42, amp: 10, freq: 1.8, speed: 1.4, height: 34, alpha: 0.28 }
+  ];
+
+  for (let r = 0; r < ribbons.length; r++) {
+    const rb = ribbons[r];
+    for (let x = 0; x < w; x += 3) {
+      const nx = x / w;
+      const wave =
+        Math.sin(nx * Math.PI * rb.freq + timeSec * rb.speed) * rb.amp +
+        Math.sin(nx * Math.PI * 5.2 - timeSec * 1.7 + r) * 5;
+      const edgeFade = Math.sin(nx * Math.PI);
+      const rayPulse =
+        0.5 + 0.5 * Math.sin(nx * 46 + timeSec * 2.8 + r * 2.1);
+      const colAlpha = rb.alpha * intensity * edgeFade * (0.45 + 0.75 * rayPulse);
+      if (colAlpha < 0.01) {
+        continue;
+      }
+      const topY = rb.baseY + wave - rb.height * (0.85 + 0.25 * rayPulse);
+      const botY = rb.baseY + wave + 8;
+      const grad = ctx.createLinearGradient(x, botY, x, topY);
+      grad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      grad.addColorStop(0.24, `rgba(52, 211, 153, ${colAlpha.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(34, 211, 238, ${(colAlpha * 0.78).toFixed(3)})`);
+      grad.addColorStop(0.84, `rgba(168, 85, 247, ${(colAlpha * 0.65).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, topY, 3.2, botY - topY);
+    }
+  }
+
+  ctx.restore();
+}
+
 export function renderSkyPreview(
   canvas: HTMLCanvasElement,
   state: SimulationState,
@@ -123,6 +176,16 @@ export function renderSkyPreview(
   ctx.fillStyle = `rgba(255,255,255,${starAlpha.toFixed(2)})`;
   for (let i = 0; i < 48; i++) {
     ctx.fillRect(randStar() * w, randStar() * (h - 26), 1.2, 1.2);
+  }
+
+  if (state.solarStorm.auroraIntensity > 0.02 && !state.solar.engulfed) {
+    drawAuroraBorealis(
+      ctx,
+      w,
+      h,
+      state.solarStorm.auroraIntensity,
+      state.solarStorm.elapsedSec
+    );
   }
 
   ctx.fillStyle = '#080e1c';

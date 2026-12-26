@@ -22,6 +22,7 @@ export interface ControlActions {
   onChangeSunDistance: (au: number) => void;
   onEjectSolarOrbit: () => void;
   onStartSolarDeath: () => void;
+  onLaunchIntruderStar: () => void;
   onSelectClimateScenario: (scenario: ClimateScenario) => void;
   onSelectCameraMode: (mode: CameraMode) => void;
   onToggleSunLock: () => void;
@@ -146,6 +147,24 @@ export function syncSolarDeathButton(active: boolean): void {
       'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition flex items-center justify-center gap-1.5';
     if (label) {
       label.textContent = 'Iniciar Muerte del Sol (500 a)';
+    }
+  }
+}
+
+export function syncIntruderButton(active: boolean): void {
+  const btn = requireElement<HTMLButtonElement>('btn-intruder-star');
+  const label = btn.querySelector('span');
+  if (active) {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-orange-400/55 bg-orange-500/20 text-orange-200 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Estrella intrusa en tránsito';
+    }
+  } else {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-orange-400/35 bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Lanzar Estrella Intrusa (0.75 M☉)';
     }
   }
 }
@@ -419,6 +438,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-dying-sun').addEventListener('click', () =>
     actions.onStartSolarDeath()
+  );
+
+  requireElement('btn-intruder-star').addEventListener('click', () =>
+    actions.onLaunchIntruderStar()
   );
 
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {

@@ -43,6 +43,10 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
     dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
     label.textContent = 'SUBGIGANTE';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-[#f4b860] leading-none';
+  } else if (state.intruder.active && !state.intruder.departed) {
+    dot.className = 'w-2 h-2 rounded-full bg-orange-400 shrink-0';
+    label.textContent = 'INTRUSA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-orange-300 leading-none';
   } else if (state.status === OrbitStatus.Collided) {
     if (state.climate.tempC > 525) {
       dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
@@ -117,6 +121,17 @@ function renderLiveStoryAndHints(
     title = 'El Sol entra en Subgigante';
     text = 'El brillo solar sube con fuerza; los océanos terrestres empiezan a hervir y el viento estelar erosiona la atmósfera.';
     borderClass = 'border-l-[#f4b860]';
+  } else if (state.intruder.active && !state.intruder.departed) {
+    const dSun = Math.hypot(state.intruder.xAU, state.intruder.zAU);
+    const dEarth = Math.hypot(
+      state.intruder.xAU - state.solar.xAU,
+      state.intruder.zAU - state.solar.zAU
+    );
+    title = state.intruder.perihelionPassed
+      ? 'Estrella intrusa alejándose'
+      : 'Estrella intrusa en el sistema';
+    text = `Enana naranja (0.75 M☉) a ${dSun.toFixed(2)} UA del Sol y ${dEarth.toFixed(2)} UA de la Tierra; su gravedad deforma todas las órbitas.`;
+    borderClass = 'border-l-orange-400';
   } else if (state.status === OrbitStatus.Collided) {
     const temp = state.climate.tempC;
     const proto = state.collision.protoMoonProgress;
@@ -616,6 +631,12 @@ function renderPlanetsTab(
     sunDesc = 'Las capas exteriores se desprenden como gas luminoso dejando el núcleo expuesto.';
   } else if (sun.phase === SolarPhase.WhiteDwarf) {
     sunDesc = 'Remanente estelar denso y tenue enfriándose lentamente en el centro del sistema.';
+  }
+  if (state.intruder.active || state.intruder.minSunDistanceAU < 90) {
+    const intrStatus = state.intruder.departed
+      ? 'salió del sistema'
+      : 'en tránsito';
+    sunDesc += ` Intrusa (0.75 M☉) ${intrStatus} · perihelio ${state.intruder.minSunDistanceAU.toFixed(2)} UA · mín. Tierra ${state.intruder.minEarthDistanceAU.toFixed(2)} UA.`;
   }
   requireElement('sys-sun-desc').textContent = sunDesc;
 

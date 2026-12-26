@@ -104,6 +104,14 @@ Modelo comprimido en 4 fases (sin supernova) que afecta gravedad, luminosidad, r
 - **Esfera de Hill ampliada:** `R_Hill` usa `SUN_MASS × massSolar`, por lo que al perder masa solar y expandirse la órbita terrestre, la Luna permanece aún más ligada.
 - **Temperaturas planetarias estimadas:** `estimatePlanetSurfaceTempC` actualiza la temperatura aproximada de Mercurio, Venus, Marte, Júpiter y Saturno considerando su distancia real escalada (`auScaleRatio`).
 
-## 7. Asteroides cercanos (`src/rendering/asteroids.ts`)
+## 7. Estrella intrusa hiperbólica (`src/physics/intruderStar.ts`)
+
+Simula el paso cercano (*flyby*) de una enana naranja (`0.75 M☉`, `0.30 L☉`) entrando desde `7.5 UA` con velocidad hiperbólica (`v_inf = 0.72 × sqrt(baseSunMu)`) y perihelio `1.42–1.78 UA`.
+
+- **Aceleración heliocéntrica exacta (directa + indirecta):** `a = a_directa(cuerpo ← intrusa) - a_indirecta(Sol ← intrusa)`, aplicada a la **Tierra**, los **5 planetas** y los **36 asteroides** en `RK4`. El término indirecto reproduce el tirón real sobre el Sol.
+- **Esfera de Hill dual:** mientras la intrusa está activa, `R_Hill = min(R_Hill_Sol, R_Hill_intrusa)` para poder arrancar la Luna en un acercamiento extremo.
+- **Pulso térmico:** `computeIntruderFluxAt` suma `0.30 / d²` al flujo recibido por la Tierra.
+
+## 8. Asteroides cercanos (`src/rendering/asteroids.ts`)
 
 Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar dinámica (`baseSunMu × massSolar`) y un tirón del sistema Tierra (`baseSunMu`) cuando la Tierra no está engullida y la distancia es menor a `0.25 UA`. Si un asteroide escapa fuera de `9.5 UA` o cae dentro de `max(0.25, 1.06 × engulfRadiusAU)`, se reinserta fuera de la zona de absorción solar.

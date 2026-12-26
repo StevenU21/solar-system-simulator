@@ -5,6 +5,7 @@ import {
   OrbitStatus,
   TimeScale
 } from '../config/enums';
+import { createInitialIntruderState } from '../physics/intruderStar';
 import { createInitialSolarEvolutionState } from '../physics/solarEvolution';
 import { createInitialSolarPlanetsState } from '../physics/solarPlanetsPhysics';
 import { ClimateState, SimulationState } from '../types/simulation';
@@ -39,6 +40,7 @@ export function createInitialSimulationState(): SimulationState {
     gravityMultiplier: 1.0,
     sunInitialDistanceAU: 1.0,
     sun: createInitialSolarEvolutionState(),
+    intruder: createInitialIntruderState(),
     solar: {
       xAU: 1.0,
       zAU: 0.0,

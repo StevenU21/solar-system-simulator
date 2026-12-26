@@ -17,6 +17,7 @@ export interface LabelsOverlay {
   kuiper: HTMLDivElement;
   oort: HTMLDivElement;
   proxima: HTMLDivElement;
+  intruder: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
@@ -97,6 +98,13 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   );
   container.appendChild(proxima.root);
 
+  const intruder = createLabelElement(
+    'Estrella Intrusa · 0.75 M☉',
+    'w-2 h-2 rounded-full bg-orange-400',
+    'text-[10px] font-mono-tech font-medium text-orange-200 tracking-wider uppercase'
+  );
+  container.appendChild(intruder.root);
+
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
@@ -119,6 +127,7 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
     kuiper: kuiper.root,
     oort: oort.root,
     proxima: proxima.root,
+    intruder: intruder.root,
     planets
   };
 }
@@ -276,5 +285,12 @@ export function updateLabelsOverlay(
     positionLabel(overlay.proxima, ctx.deepSpace.proximaWorldPos, ctx.camera, width, height, 65);
   } else {
     overlay.proxima.style.display = 'none';
+  }
+
+  if (state.intruder.active) {
+    ctx.intruderMesh.getWorldPosition(worldPosScratch);
+    positionLabel(overlay.intruder, worldPosScratch, ctx.camera, width, height, 9.5);
+  } else {
+    overlay.intruder.style.display = 'none';
   }
 }

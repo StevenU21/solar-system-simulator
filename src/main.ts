@@ -39,6 +39,10 @@ import {
   getCollisionLimitKm
 } from './physics/orbitalMath';
 import {
+  launchIntruderStar,
+  stepIntruderStarRK4
+} from './physics/intruderStar';
+import {
   SOLAR_DEATH_EPOCH_YEARS,
   stepSolarEvolution
 } from './physics/solarEvolution';
@@ -68,6 +72,7 @@ import {
   clearBinaryTrails,
   clearHelioTrail,
   clearInnerPlanetTrails,
+  clearIntruderTrail,
   createSolarScene,
   syncEarthClimateVisuals,
   syncEarthScale,
@@ -85,6 +90,7 @@ import {
   syncActiveExperiment,
   syncCameraButtons,
   syncClimateButtons,
+  syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
   syncPerfButton,
@@ -202,6 +208,30 @@ function bootstrap(): () => void {
     );
   };
 
+  const handleLaunchIntruderStar = (): void => {
+    clearExperimentHighlight();
+    clearIntruderTrail(sceneCtx);
+    launchIntruderStar(state);
+    state.paused = false;
+    if (state.timeScale === TimeScale.Days) {
+      state.timeScale = TimeScale.Months;
+    }
+    if (state.speedMultiplier < 1.2) {
+      state.speedMultiplier = 1.5;
+    }
+    if (state.cameraMode === CameraMode.Earth) {
+      selectCameraMode(CameraMode.Solar);
+    }
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncIntruderButton(true);
+    refreshTelemetry();
+    showToast(
+      'Estrella intrusa (0.75 M☉) detectada entrando al Sistema Solar en trayectoria hiperbólica.',
+      ToastVariant.Warn
+    );
+  };
+
   const handleCollision = (impactVelocityKmPerDay: number): void => {
     if (state.status === OrbitStatus.Collided) {
       return;
@@ -281,10 +311,19 @@ function bootstrap(): () => void {
     const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
     let lastPhaseChange: SolarPhase | null = null;
     let earthEngulfedNow = false;
+    let intrPerihelion = false;
+    let intrDeparted = false;
     for (let i = 0; i < steps; i++) {
       const sunRes = stepSolarEvolution(state, stepDays);
       if (sunRes.phaseChangedTo) {
         lastPhaseChange = sunRes.phaseChangedTo;
+      }
+      const intrRes = stepIntruderStarRK4(state, stepDays);
+      if (intrRes.perihelionNow) {
+        intrPerihelion = true;
+      }
+      if (intrRes.departedNow) {
+        intrDeparted = true;
       }
       const solRes = stepSolarOrbitRK4(state, stepDays);
       if (solRes.engulfedNow) {
@@ -300,6 +339,16 @@ function bootstrap(): () => void {
     }
     if (lastPhaseChange) {
       announceSolarPhase(lastPhaseChange);
+    }
+    if (intrPerihelion) {
+      showToast(
+        `La estrella intrusa alcanzó su perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA del Sol.`,
+        ToastVariant.Danger
+      );
+    }
+    if (intrDeparted) {
+      syncIntruderButton(false);
+      showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
     }
     if (earthEngulfedNow) {
       handleEarthEngulfed();
@@ -339,6 +388,7 @@ function bootstrap(): () => void {
   const handleResetSimulation = (): void => {
     resetSimulationState(state);
     clearInnerPlanetTrails(sceneCtx);
+    clearIntruderTrail(sceneCtx);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -347,6 +397,7 @@ function bootstrap(): () => void {
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
+    syncIntruderButton(false);
     syncSolarDistanceBounds(false);
     state.cam.lockToSun = false;
     syncSunLockButton(false);
@@ -372,6 +423,7 @@ function bootstrap(): () => void {
     clearCollisionDebris(sceneCtx, collisionEffects, state);
     clearHelioTrail(sceneCtx);
     clearBinaryTrails(sceneCtx);
+    clearIntruderTrail(sceneCtx);
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;
@@ -408,6 +460,9 @@ function bootstrap(): () => void {
       state.sun.active = true;
       state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
     }
+    if (config.launchIntruderStar) {
+      launchIntruderStar(state);
+    }
 
     syncTimeControls(state);
     syncPlayPauseButton(false);
@@ -417,6 +472,7 @@ function bootstrap(): () => void {
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
     syncSolarDeathButton(Boolean(config.startSolarDeath));
+    syncIntruderButton(Boolean(config.launchIntruderStar));
     syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);
     selectCameraMode(config.cameraMode);
@@ -515,6 +571,7 @@ function bootstrap(): () => void {
     },
 
     onStartSolarDeath: handleStartSolarDeath,
+    onLaunchIntruderStar: handleLaunchIntruderStar,
 
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();
@@ -588,6 +645,18 @@ function bootstrap(): () => void {
         announceSolarPhase(sunResult.phaseChangedTo);
       }
 
+      const intrResult = stepIntruderStarRK4(state, dtDays);
+      if (intrResult.perihelionNow) {
+        showToast(
+          `La estrella intrusa alcanzó su perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA del Sol.`,
+          ToastVariant.Danger
+        );
+      }
+      if (intrResult.departedNow) {
+        syncIntruderButton(false);
+        showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
+      }
+
       const solarResult = stepSolarOrbitRK4(state, dtDays);
       if (solarResult.engulfedNow) {
         handleEarthEngulfed();
@@ -640,6 +709,7 @@ function bootstrap(): () => void {
   state.cam.lockToSun = false;
   syncSunLockButton(false);
   syncSolarDistanceBounds(false);
+  syncIntruderButton(false);
   syncLabelsButton(state.showLabels);
   syncPerfButton(showPerf);
   perfMonitor.setVisible(showPerf);

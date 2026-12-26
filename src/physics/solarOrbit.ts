@@ -1,6 +1,7 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { SolarPhase } from '../config/enums';
 import { SimulationState, SolarStepResult } from '../types/simulation';
+import { computeIntruderHeliocentricAccel } from './intruderStar';
 
 export function resetSolarOrbit(state: SimulationState, auDistance: number): void {
   const minAU = state.sun.phase === SolarPhase.WhiteDwarf ? 0.05 : 0.35;
@@ -42,7 +43,8 @@ export function stepSolarOrbitRK4(
     const r2 = px * px + pz * pz;
     const r = Math.max(0.04, Math.sqrt(r2));
     const invR3 = -muSun / (r * r * r);
-    return { ax: px * invR3, az: pz * invR3 };
+    const intr = computeIntruderHeliocentricAccel(state, px, pz);
+    return { ax: px * invR3 + intr.ax, az: pz * invR3 + intr.az };
   };
 
   let safetyIter = 0;

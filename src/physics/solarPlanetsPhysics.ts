@@ -5,6 +5,7 @@ import {
   SimulationState,
   SolarPlanetBodyState
 } from '../types/simulation';
+import { computeIntruderHeliocentricAccel } from './intruderStar';
 import { estimatePlanetSurfaceTempC } from './solarEvolution';
 
 const EARTH_SOFTENING_SQ = 0.012 * 0.012;
@@ -198,7 +199,8 @@ export function stepSolarPlanetsPhysics(
   const outerAcceleration = (px: number, pz: number) => {
     const rSun = Math.max(0.16, Math.hypot(px, pz));
     const invSun3 = -muSun / (rSun * rSun * rSun);
-    return { ax: px * invSun3, az: pz * invSun3 };
+    const intr = computeIntruderHeliocentricAccel(state, px, pz);
+    return { ax: px * invSun3 + intr.ax, az: pz * invSun3 + intr.az };
   };
 
   for (let i = 0; i < SOLAR_PLANETS.length; i++) {
@@ -248,6 +250,10 @@ export function stepSolarPlanetsPhysics(
       ax += dxJ * invJ3;
       az += dzJ * invJ3;
     }
+
+    const intr = computeIntruderHeliocentricAccel(state, px, pz);
+    ax += intr.ax;
+    az += intr.az;
 
     return { ax, az };
   };

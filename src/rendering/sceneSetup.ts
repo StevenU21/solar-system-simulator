@@ -49,6 +49,10 @@ export interface SceneContext {
   sunOuterAura: THREE.Sprite;
   nebulaInnerMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   nebulaOuterMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  intruderMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  intruderHalo: THREE.Sprite;
+  intruderLight: THREE.PointLight;
+  intruderTrail: TrailBuffer;
   earthSystemGroup: THREE.Group;
   earthMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   earthAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -233,6 +237,33 @@ export function createSolarScene(
   nebulaOuterMesh.visible = false;
   scene.add(nebulaOuterMesh);
 
+  const intruderMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(5.6, 28, 28),
+    new THREE.MeshBasicMaterial({ map: sunTexture, color: 0xff7b42 })
+  );
+  intruderMesh.visible = false;
+  scene.add(intruderMesh);
+
+  const intruderHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: innerHaloTexture,
+      color: 0xff6b35,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9
+    })
+  );
+  intruderHalo.scale.set(25, 25, 1);
+  intruderHalo.visible = false;
+  scene.add(intruderHalo);
+
+  const intruderLight = new THREE.PointLight(0xff9c6b, 0, 0, 0);
+  scene.add(intruderLight);
+
+  const intruderTrail = createTrail(0xff7b42, 0.6);
+  scene.add(intruderTrail.line);
+
   const planets: SolarPlanetEntity[] = SOLAR_PLANETS.map((config) => {
     scene.add(createOrbitRing(config.au * VISUAL_SCALES.AU_TO_UNITS, config.colorHex, 0.22));
     const mesh = new THREE.Mesh(
@@ -351,6 +382,10 @@ export function createSolarScene(
     sunOuterAura,
     nebulaInnerMesh,
     nebulaOuterMesh,
+    intruderMesh,
+    intruderHalo,
+    intruderLight,
+    intruderTrail,
     earthSystemGroup,
     earthMesh,
     earthAtmoMesh,
@@ -389,6 +424,8 @@ export function createSolarScene(
     sunTexture = createPlanetTexture('sun');
     sunMesh.material.map = sunTexture;
     sunMesh.material.needsUpdate = true;
+    intruderMesh.material.map = sunTexture;
+    intruderMesh.material.needsUpdate = true;
 
     innerHaloTexture = createGlowSpriteTexture(
       'rgba(255, 255, 255, 0.95)',
@@ -396,6 +433,8 @@ export function createSolarScene(
     );
     sunInnerHalo.material.map = innerHaloTexture;
     sunInnerHalo.material.needsUpdate = true;
+    intruderHalo.material.map = innerHaloTexture;
+    intruderHalo.material.needsUpdate = true;
 
     coronaTexture = createSolarCoronaTexture();
     sunCoronaSprite.material.map = coronaTexture;
@@ -425,6 +464,11 @@ export function createSolarScene(
 export function clearHelioTrail(ctx: SceneContext): void {
   ctx.earthHelioTrail.points = [];
   ctx.earthHelioTrail.line.geometry.setFromPoints([]);
+}
+
+export function clearIntruderTrail(ctx: SceneContext): void {
+  ctx.intruderTrail.points = [];
+  ctx.intruderTrail.line.geometry.setFromPoints([]);
 }
 
 export function clearBinaryTrails(ctx: SceneContext): void {
@@ -608,6 +652,20 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar);
   ctx.sunMesh.rotation.y += 0.002;
   ctx.sunCoronaSprite.material.rotation += 0.0008;
+
+  const intr = state.intruder;
+  ctx.intruderMesh.visible = intr.active;
+  ctx.intruderHalo.visible = intr.active;
+  ctx.intruderLight.intensity = intr.active ? 1.8 : 0;
+  if (intr.active) {
+    const ix = intr.xAU * VISUAL_SCALES.AU_TO_UNITS;
+    const iz = intr.zAU * VISUAL_SCALES.AU_TO_UNITS;
+    ctx.intruderMesh.position.set(ix, 0, iz);
+    ctx.intruderHalo.position.set(ix, 0, iz);
+    ctx.intruderLight.position.set(ix, 0, iz);
+    ctx.intruderMesh.rotation.y += 0.006;
+    appendTrailPoint(ctx.intruderTrail, ctx.intruderMesh.position, 2.4, 240);
+  }
 
   const ex = state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS;
   const ez = state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS;

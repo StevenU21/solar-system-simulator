@@ -5,6 +5,7 @@ import {
   SimulationState,
   TelemetrySnapshot
 } from '../types/simulation';
+import { computeIntruderFluxAt } from './intruderStar';
 
 const PROTO_MOON_ACTIVE_THRESHOLD = 0.15;
 
@@ -78,11 +79,23 @@ export function getHillRadiusKm(state: SimulationState): number {
     : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const totalMass = state.earthMass + satelliteMass;
   const sunMass = PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.sun.massSolar;
-  return (
+  const rHillSun =
     rAU *
     PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM *
-    Math.cbrt(totalMass / (3 * sunMass))
+    Math.cbrt(totalMass / (3 * sunMass));
+  if (!state.intruder.active) {
+    return rHillSun;
+  }
+  const dIntAU = Math.max(
+    0.06,
+    Math.hypot(state.solar.xAU - state.intruder.xAU, state.solar.zAU - state.intruder.zAU)
   );
+  const intruderMass = PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.intruder.massSolar;
+  const rHillInt =
+    dIntAU *
+    PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM *
+    Math.cbrt(totalMass / (3 * intruderMass));
+  return Math.min(rHillSun, rHillInt);
 }
 
 export function getCollisionLimitKm(state: SimulationState): number {
@@ -250,7 +263,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const planetaryPullFactor = totalMass * state.gravityMultiplier;
   const solarFlux = state.solar.engulfed
     ? 0
-    : state.sun.luminositySolar / Math.max(0.002, state.solar.rAU * state.solar.rAU);
+    : state.sun.luminositySolar / Math.max(0.002, state.solar.rAU * state.solar.rAU) +
+      computeIntruderFluxAt(state, state.solar.xAU, state.solar.zAU);
 
   const phase = computeMoonPhase(state);
   const angularSizeMultiplier = collidedNoMoon

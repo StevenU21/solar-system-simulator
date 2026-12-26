@@ -12,6 +12,7 @@ import {
   getProtoMoonDistanceKm,
   getProtoMoonMassEarthUnits
 } from './orbitalMath';
+import { computeIntruderFluxAt } from './intruderStar';
 
 const MAX_HISTORY_POINTS = 140;
 const MIN_HISTORY_STEP_YEARS = 0.08;
@@ -21,7 +22,9 @@ function computePostCollisionAtmosphericRetention(state: SimulationState): numbe
   const earthGravityRel =
     state.gravityMultiplier * (state.earthMass / (state.earthRadius * state.earthRadius));
   const rAU = Math.max(0.045, state.solar.rAU);
-  const solarFlux = state.sun.luminositySolar / (rAU * rAU);
+  const solarFlux =
+    state.sun.luminositySolar / (rAU * rAU) +
+    computeIntruderFluxAt(state, state.solar.xAU, state.solar.zAU);
   const gravRetention =
     earthGravityRel < 0.45
       ? Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8))
@@ -191,7 +194,9 @@ export function stepClimateAndLife(
   const r1 = state.earthRadius;
   const earthGravityRel = state.gravityMultiplier * (m1 / (r1 * r1));
   const rAU = Math.max(0.045, state.solar.rAU);
-  const solarFlux = state.sun.luminositySolar / (rAU * rAU);
+  const solarFlux =
+    state.sun.luminositySolar / (rAU * rAU) +
+    computeIntruderFluxAt(state, state.solar.xAU, state.solar.zAU);
 
   if (solarFlux > 45) {
     const stripIntensity = Math.min(1, (solarFlux - 45) / 110);

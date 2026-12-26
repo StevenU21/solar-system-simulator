@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
+import { computeIntruderHeliocentricAccel } from '../physics/intruderStar';
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 
@@ -90,8 +91,9 @@ export function stepAsteroids(
     }
 
     const rSun = Math.max(0.25, Math.hypot(asteroid.xAU, asteroid.zAU));
-    let ax = (-muSun * asteroid.xAU) / (rSun * rSun * rSun);
-    let az = (-muSun * asteroid.zAU) / (rSun * rSun * rSun);
+    const intr = computeIntruderHeliocentricAccel(state, asteroid.xAU, asteroid.zAU);
+    let ax = (-muSun * asteroid.xAU) / (rSun * rSun * rSun) + intr.ax;
+    let az = (-muSun * asteroid.zAU) / (rSun * rSun * rSun) + intr.az;
 
     if (earthActive) {
       const dx = asteroid.xAU - ex;

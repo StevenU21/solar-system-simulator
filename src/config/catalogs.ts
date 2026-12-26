@@ -104,6 +104,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     startSolarDeath: true
   }),
   Object.freeze({
+    id: 'intruder_star',
+    tag: 'Caos N-Cuerpos',
+    title: '¿Y si pasa una estrella intrusa?',
+    description: 'Una estrella de 0.75 M☉ cruza el sistema y desordena las órbitas de todos los planetas.',
+    cameraMode: CameraMode.Solar,
+    timeScale: TimeScale.Months,
+    speedMultiplier: 1.5,
+    launchIntruderStar: true
+  }),
+  Object.freeze({
     id: 'lose_moon',
     tag: 'Órbita',
     title: '¿Y si perdemos la Luna?',

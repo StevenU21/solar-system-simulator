@@ -25,6 +25,26 @@ export interface SolarEvolutionStepResult {
   phaseChangedTo: SolarPhase | null;
 }
 
+export interface IntruderStarState {
+  active: boolean;
+  massSolar: number;
+  luminositySolar: number;
+  xAU: number;
+  zAU: number;
+  vxAU: number;
+  vzAU: number;
+  minSunDistanceAU: number;
+  minEarthDistanceAU: number;
+  elapsedYears: number;
+  perihelionPassed: boolean;
+  departed: boolean;
+}
+
+export interface IntruderStepResult {
+  perihelionNow: boolean;
+  departedNow: boolean;
+}
+
 export interface SolarOrbitState {
   xAU: number;
   zAU: number;
@@ -105,6 +125,7 @@ export interface CameraState {
 export type ExperimentId =
   | 'moon_impact'
   | 'dying_sun'
+  | 'intruder_star'
   | 'lose_moon'
   | 'venus_orbit'
   | 'rogue_earth'
@@ -127,6 +148,7 @@ export interface ExperimentConfig {
   readonly launchCollision?: boolean;
   readonly ejectSolar?: boolean;
   readonly startSolarDeath?: boolean;
+  readonly launchIntruderStar?: boolean;
 }
 
 export interface SolarPlanetBodyState {
@@ -159,6 +181,7 @@ export interface SimulationState {
   gravityMultiplier: number;
   sunInitialDistanceAU: number;
   sun: SolarEvolutionState;
+  intruder: IntruderStarState;
   solar: SolarOrbitState;
   earthHelioAngle: number;
   rel: RelativeOrbitState;

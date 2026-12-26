@@ -219,6 +219,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     startSolarDeath: true
   }),
   Object.freeze({
+    id: 'supernova',
+    tag: 'Cataclismo',
+    title: '¿Y si el Sol explotara en Supernova?',
+    description: 'Hipótesis física (>75% pérdida súbita de masa): onda expansiva, escape planetario y Púlsar central.',
+    cameraMode: CameraMode.Inner,
+    timeScale: TimeScale.Months,
+    speedMultiplier: 1.5,
+    triggerSupernova: true
+  }),
+  Object.freeze({
     id: 'intruder_star',
     tag: 'Caos N-Cuerpos',
     title: '¿Y si pasa una estrella intrusa?',

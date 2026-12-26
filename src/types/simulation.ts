@@ -164,6 +164,7 @@ export interface CameraState {
 export type ExperimentId =
   | 'moon_impact'
   | 'dying_sun'
+  | 'supernova'
   | 'intruder_star'
   | 'black_hole_sun'
   | 'dino_asteroid'
@@ -194,6 +195,7 @@ export interface ExperimentConfig {
   readonly collapseToBlackHole?: boolean;
   readonly launchDinoAsteroid?: boolean;
   readonly launchSolarStorm?: boolean;
+  readonly triggerSupernova?: boolean;
 }
 
 export interface SolarPlanetBodyState {
@@ -230,6 +232,26 @@ export interface OrbitLinesVisibility {
   cleanFastTrails: boolean;
 }
 
+export interface SupernovaState {
+  active: boolean;
+  elapsedSec: number;
+  shockwaveRadiusAU: number;
+  flashIntensity: number;
+  remnantIntensity: number;
+  detonated: boolean;
+  mercuryVaporized: boolean;
+  earthHit: boolean;
+  saturnRingsStripped: boolean;
+  transitionedToPulsar: boolean;
+}
+
+export interface SupernovaStepResult {
+  detonatedNow: boolean;
+  mercuryVaporizedNow: boolean;
+  earthHitNow: boolean;
+  becamePulsarNow: boolean;
+}
+
 export interface SimulationState {
   initialDistanceDL: number;
   earthMass: number;
@@ -237,6 +259,7 @@ export interface SimulationState {
   gravityMultiplier: number;
   sunInitialDistanceAU: number;
   sun: SolarEvolutionState;
+  supernova: SupernovaState;
   intruder: IntruderStarState;
   asteroidImpact: AsteroidImpactState;
   solarStorm: SolarStormState;

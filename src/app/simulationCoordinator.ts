@@ -299,6 +299,7 @@ export function createSimulationCoordinator(
     },
 
     onStartSolarDeath: resolvedScenarios.startSolarDeath,
+    onTriggerSupernova: resolvedScenarios.triggerSupernova,
     onLaunchIntruderStar: resolvedScenarios.launchIntruderStar,
     onCollapseBlackHole: resolvedScenarios.collapseBlackHole,
     onLaunchDinoAsteroid: resolvedScenarios.launchDinoAsteroid,

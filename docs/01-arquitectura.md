@@ -60,7 +60,8 @@ the earth/
     │   ├── solarEvolution.ts
     │   ├── solarOrbit.ts
     │   ├── solarPlanetsPhysics.ts
-    │   └── solarStorm.ts
+    │   ├── solarStorm.ts
+    │   └── supernova.ts
     ├── rendering/
     │   ├── asteroidImpactVisuals.ts
     │   ├── asteroids.ts
@@ -75,6 +76,7 @@ the earth/
     │   ├── sceneSync.ts
     │   ├── skyCanvas.ts
     │   ├── solarStormVisuals.ts
+    │   ├── supernovaVisuals.ts
     │   └── textures.ts
     └── ui/
         ├── controlsBinder.ts
@@ -116,6 +118,7 @@ the earth/
 | Física (pura) | `src/physics/intruderStar.ts` | Trayectoria hiperbólica de enana naranja (`0.75 M☉`), aceleración indirecta heliocéntrica y flujo térmico secundario. |
 | Física (pura) | `src/physics/asteroidImpact.ts` | Aproximación frontal del bólido de 10 km (Chicxulub), disparo de `ClimateScenario.Winter` y métricas mínimas post-impacto. |
 | Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
+| Física (pura) | `src/physics/supernova.ts` | Supernova hipotética (pérdida súbita `1.00 → 0.22 M☉`), onda expansiva, vaporización de Mercurio y transición a Púlsar. |
 | Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): Tierra dinámica con cicatriz de Chicxulub, post-colisión, Luna, Sol, corona, anillo de fotones y disco de acreción. |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Vía Láctea en `CubeTexture`, campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
@@ -125,6 +128,7 @@ the earth/
 | Renderizado | `src/rendering/asteroids.ts` | `InstancedMesh` de 36 asteroides cercanos con sub-pasos anti-túnel, desvío por honda gravitatoria y desintegración atmosférica. |
 | Renderizado | `src/rendering/asteroidImpactVisuals.ts` | Bólido de 10 km entrante, bola de fuego, onda expansiva, hotspot del cráter sincronizado con `rotation.y` y capa global de hollín. |
 | Renderizado | `src/rendering/solarStormVisuals.ts` | Arco de plasma CME con `280` partículas, bow-shock Fresnel cian/dorado, `10` líneas dipolares y cortinas polares de auroras 3D. |
+| Renderizado | `src/rendering/supernovaVisuals.ts` | Destello HDR, onda expansiva Fresnel 3D, `360` eyectas, nebulosa remanente y Púlsar giratorio con haces polares. |
 | Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva, anillo de escombros en enfriamiento, fragmentos 3D, partículas y Proto-Luna. |
 | Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch, pellizco), `Fijar Sol`, decaimiento incondicional de `shake` y resize. |
 | Renderizado | `src/rendering/labelsOverlay.ts` | Proyección 2D de etiquetas celestes y retículo de la Tierra sobre el canvas WebGL (conmutable con `L`). |

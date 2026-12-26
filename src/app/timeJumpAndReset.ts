@@ -18,6 +18,7 @@ import { getBinaryMuKm3PerDay2 } from '../physics/orbitalMath';
 import { stepSolarEvolution } from '../physics/solarEvolution';
 import { stepSolarOrbitRK4 } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
+import { completeSupernovaShockwaveNow } from '../physics/supernova';
 import { clearAsteroidImpactVisuals } from '../rendering/asteroidImpactVisuals';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../rendering/sceneSetup';
 import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
 import { clearSolarStormVisuals } from '../rendering/solarStormVisuals';
+import { clearSupernovaVisuals } from '../rendering/supernovaVisuals';
 import { resetSimulationState } from '../state/simulationState';
 import { ExperimentId } from '../types/simulation';
 import {
@@ -46,6 +48,7 @@ import {
   syncSolarStormButton,
   syncSunDistanceUI,
   syncSunLockButton,
+  syncSupernovaButton,
   syncTimeControls
 } from '../ui/controlsBinder';
 import { showToast } from '../ui/toast';
@@ -66,6 +69,7 @@ export function createTimeJumpAndReset(
     sceneCtx,
     asteroidVisuals,
     solarStormVisuals,
+    supernovaVisuals,
     collisionEffects
   } = core.deps;
 
@@ -76,6 +80,10 @@ export function createTimeJumpAndReset(
     const stepDays = totalJumpDays / steps;
 
     state.daysElapsed += totalJumpDays;
+
+    if (state.supernova.active && !state.supernova.transitionedToPulsar) {
+      completeSupernovaShockwaveNow(state);
+    }
 
     if (state.asteroidImpact.active && !state.asteroidImpact.impacted) {
       triggerAsteroidImpactNow(state);
@@ -170,6 +178,7 @@ export function createTimeJumpAndReset(
     clearIntruderTrail(sceneCtx);
     clearAsteroidImpactVisuals(asteroidVisuals);
     clearSolarStormVisuals(solarStormVisuals);
+    clearSupernovaVisuals(supernovaVisuals);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -178,6 +187,7 @@ export function createTimeJumpAndReset(
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
+    syncSupernovaButton(false);
     syncBlackHoleButton(false);
     syncDinoAsteroidButton(false);
     syncSolarStormButton(false);
@@ -218,6 +228,7 @@ export function createTimeJumpAndReset(
     clearIntruderTrail(sceneCtx);
     clearAsteroidImpactVisuals(asteroidVisuals);
     clearSolarStormVisuals(solarStormVisuals);
+    clearSupernovaVisuals(supernovaVisuals);
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;
@@ -253,6 +264,7 @@ export function createTimeJumpAndReset(
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
     syncSolarDeathButton(Boolean(config.startSolarDeath));
+    syncSupernovaButton(Boolean(config.triggerSupernova));
     syncBlackHoleButton(Boolean(config.collapseToBlackHole));
     syncDinoAsteroidButton(Boolean(config.launchDinoAsteroid));
     syncSolarStormButton(Boolean(config.launchSolarStorm));

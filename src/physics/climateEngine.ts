@@ -424,7 +424,9 @@ export function stepClimateAndLife(
     targetLife *= Math.max(0.18, 1 - 0.85 * Math.pow(scenarioDecay, 0.45));
   }
   if (
-    (state.solar.escaped || state.sun.phase === SolarPhase.BlackHole) &&
+    (state.solar.escaped ||
+      state.sun.phase === SolarPhase.BlackHole ||
+      state.sun.phase === SolarPhase.NeutronStar) &&
     effectiveTempC < -80 &&
     m1 >= 0.4
   ) {

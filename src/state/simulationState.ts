@@ -9,6 +9,7 @@ import { createInitialAsteroidImpactState } from '../physics/asteroidImpact';
 import { createInitialIntruderState } from '../physics/intruderStar';
 import { createInitialSolarEvolutionState } from '../physics/solarEvolution';
 import { createInitialSolarStormState } from '../physics/solarStorm';
+import { createInitialSupernovaState } from '../physics/supernova';
 import { createInitialSolarPlanetsState } from '../physics/solarPlanetsPhysics';
 import { ClimateState, SimulationState } from '../types/simulation';
 
@@ -42,6 +43,7 @@ export function createInitialSimulationState(): SimulationState {
     gravityMultiplier: 1.0,
     sunInitialDistanceAU: 1.0,
     sun: createInitialSolarEvolutionState(),
+    supernova: createInitialSupernovaState(),
     intruder: createInitialIntruderState(),
     asteroidImpact: createInitialAsteroidImpactState(),
     solarStorm: createInitialSolarStormState(),

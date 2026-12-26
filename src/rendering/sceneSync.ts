@@ -25,16 +25,25 @@ import {
 export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
   const sun = state.sun;
   const isBlackHole = sun.phase === SolarPhase.BlackHole;
-  ctx.sunMesh.visible = !isBlackHole;
-  ctx.sunInnerHalo.visible = !isBlackHole;
-  ctx.sunCoronaSprite.visible = !isBlackHole;
-  ctx.sunOuterAura.visible = !isBlackHole;
+  const hideSun =
+    isBlackHole ||
+    sun.phase === SolarPhase.NeutronStar ||
+    (sun.phase === SolarPhase.Supernova && state.supernova.detonated);
+  ctx.sunMesh.visible = !hideSun;
+  ctx.sunInnerHalo.visible = !hideSun;
+  ctx.sunCoronaSprite.visible = !hideSun;
+  ctx.sunOuterAura.visible = !hideSun;
   ctx.blackHoleGroup.visible = isBlackHole;
 
-  if (isBlackHole) {
-    ctx.sunLight.color.setHex(0xfdba74);
-    ctx.sunLight.intensity = 0.28;
-    ctx.blackHoleDisk.rotation.z += 0.012;
+  if (hideSun) {
+    if (isBlackHole) {
+      ctx.sunLight.color.setHex(0xfdba74);
+      ctx.sunLight.intensity = 0.28;
+      ctx.blackHoleDisk.rotation.z += 0.012;
+    } else {
+      ctx.sunLight.color.setHex(sun.phase === SolarPhase.Supernova ? 0xe0f2fe : 0xbae6fd);
+      ctx.sunLight.intensity = sun.lightIntensity;
+    }
     ctx.nebulaInnerMesh.visible = false;
     ctx.nebulaOuterMesh.visible = false;
     for (const planet of ctx.planets) {

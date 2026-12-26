@@ -50,7 +50,11 @@ export function renderPlanetsTab(
           ? 'text-[11px] font-medium text-[#5eb8ff]'
           : sun.phase === SolarPhase.BlackHole
             ? 'text-[11px] font-medium text-violet-300'
-            : 'text-[11px] font-medium text-[#f4b860]';
+            : sun.phase === SolarPhase.Supernova
+              ? 'text-[11px] font-medium text-sky-200'
+              : sun.phase === SolarPhase.NeutronStar
+                ? 'text-[11px] font-medium text-cyan-200'
+                : 'text-[11px] font-medium text-[#f4b860]';
 
   const lumLabel =
     sun.luminositySolar >= 10
@@ -62,11 +66,17 @@ export function renderPlanetsTab(
   requireElement('sys-sun-metrics').textContent =
     sun.phase === SolarPhase.BlackHole
       ? '1.00 M☉ · 0× L☉ · R_s 3 km'
-      : `${sun.massSolar.toFixed(2)} M☉ · ${lumLabel} L☉ · R ${sun.visualRadiusAU.toFixed(2)} UA${ageSuffix}`;
+      : sun.phase === SolarPhase.NeutronStar
+        ? '0.22 M☉ · 0.002× L☉ · Púlsar'
+        : `${sun.massSolar.toFixed(2)} M☉ · ${lumLabel} L☉ · R ${sun.visualRadiusAU.toFixed(2)} UA${ageSuffix}`;
 
   let sunDesc = 'Estrella estable fusionando hidrógeno en su núcleo.';
   if (sun.phase === SolarPhase.BlackHole) {
     sunDesc = 'Horizonte de eventos de ~3 km con 1.00 M☉: ningún planeta es succionado; todas las órbitas siguen iguales en oscuridad total.';
+  } else if (sun.phase === SolarPhase.Supernova) {
+    sunDesc = 'Detonación hipotética: la caída súbita de masa (1.00 → 0.22 M☉) desliga gravitacionalmente a los planetas sobrevivientes.';
+  } else if (sun.phase === SolarPhase.NeutronStar) {
+    sunDesc = 'Púlsar central giratorio con haces polares rodeado de una nebulosa remanente; todos los planetas escapan en trayectorias hiperbólicas.';
   } else if (sun.phase === SolarPhase.Subgiant) {
     sunDesc = 'El hidrógeno central se agota y la fotosfera empieza a expandirse.';
   } else if (sun.phase === SolarPhase.RedGiant) {
@@ -89,6 +99,9 @@ export function renderPlanetsTab(
   requireElement('sys-jupiter-ratio').textContent =
     `${telemetry.jupiterMassPct.toFixed(2)}% de Júpiter · ${telemetry.sunMassPct.toFixed(4)}% del Sol`;
 
+  const isSupernovaEra =
+    sun.phase === SolarPhase.Supernova || sun.phase === SolarPhase.NeutronStar;
+
   const mercury = state.solarPlanets.find((body) => body.name === 'Mercurio');
   if (mercury) {
     const status = formatPlanetStatus(mercury);
@@ -96,9 +109,13 @@ export function renderPlanetsTab(
     el.textContent = status.text;
     el.className = status.className;
     requireElement('imp-mercury-desc').textContent = mercury.engulfed
-      ? 'Vaporizado al quedar dentro de la fotosfera de la Gigante Roja.'
+      ? isSupernovaEra
+        ? 'Vaporizado al ser alcanzado por la onda expansiva de la supernova.'
+        : 'Vaporizado al quedar dentro de la fotosfera de la Gigante Roja.'
       : mercury.ejected
-        ? 'Un encuentro cercano expulsó a Mercurio del Sistema Solar.'
+        ? isSupernovaEra
+          ? 'Expulsado tras la pérdida súbita de masa de la supernova.'
+          : 'Un encuentro cercano expulsó a Mercurio del Sistema Solar.'
         : `Temp. aprox.: ${formatRoundedCelsius(mercury.estimatedTempC)}. Órbita N-cuerpos activa.`;
   }
 
@@ -111,7 +128,9 @@ export function renderPlanetsTab(
     requireElement('imp-venus-desc').textContent = venus.engulfed
       ? 'Pese a expandirse levemente, Venus fue engullido por la Gigante Roja.'
       : venus.ejected
-        ? 'Un encuentro cercano lanzó a Venus fuera de su órbita solar.'
+        ? isSupernovaEra
+          ? 'Calcinado por la onda y expulsado al espacio interestelar.'
+          : 'Un encuentro cercano lanzó a Venus fuera de su órbita solar.'
         : venus.closeEncounters > 0
           ? `${venus.closeEncounters} encuentro(s) cercano(s) con la Tierra alteraron su trayectoria (tirón ${pull.toFixed(1)}×).`
           : `Temp. aprox.: ${formatRoundedCelsius(venus.estimatedTempC)}. Física N-cuerpos activa.`;
@@ -135,7 +154,9 @@ export function renderPlanetsTab(
     requireElement('imp-mars-desc').textContent = mars.engulfed
       ? 'Absorbido por el Sol en expansión.'
       : mars.ejected
-        ? 'Un encuentro cercano lanzó a Marte hacia el espacio exterior.'
+        ? isSupernovaEra
+          ? 'Expulsado al espacio exterior tras la caída súbita de masa solar.'
+          : 'Un encuentro cercano lanzó a Marte hacia el espacio exterior.'
         : mars.closeEncounters > 0
           ? `${mars.closeEncounters} encuentro(s) cercano(s) modificaron su excentricidad (tirón ${pull.toFixed(1)}×).`
           : `Temp. aprox.: ${formatRoundedCelsius(marsTemp)}${marsZoneNote}`;
@@ -149,7 +170,12 @@ export function renderPlanetsTab(
     const jR = Math.hypot(jupiter.xAU, jupiter.zAU);
     const sR = Math.hypot(saturn.xAU, saturn.zAU);
     const ringPct = Math.round(sun.saturnRingIntegrity * 100);
-    if (sun.active && sun.massSolar < 0.98) {
+    if (jupiter.ejected || saturn.ejected) {
+      jupStatus.textContent = 'Expulsados';
+      jupStatus.className = 'font-mono-tech text-red-300';
+      jupDesc.textContent =
+        `Júpiter en ${jR.toFixed(2)} UA (${formatRoundedCelsius(jupiter.estimatedTempC)}) · Saturno en ${sR.toFixed(2)} UA (${formatRoundedCelsius(saturn.estimatedTempC)}). Anillos de Saturno: ${ringPct}%.`;
+    } else if (sun.active && sun.massSolar < 0.98) {
       jupStatus.textContent = 'Expandiendo órbitas';
       jupStatus.className = 'font-mono-tech text-[#f4b860]';
       const moonThaw =

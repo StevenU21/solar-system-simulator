@@ -143,6 +143,7 @@ export function renderSkyPreview(
 
   const noSunlight =
     state.sun.phase === SolarPhase.BlackHole ||
+    state.sun.phase === SolarPhase.NeutronStar ||
     (state.solar.escaped && state.solar.rAU > 10);
   const skyGlowAlpha =
     noSunlight

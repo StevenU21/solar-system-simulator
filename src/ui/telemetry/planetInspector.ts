@@ -98,7 +98,11 @@ export function renderPlanetInspector(state: SimulationState): void {
   const tempNote =
     state.sun.phase === SolarPhase.BlackHole
       ? 'Sin luz solar'
-      : state.sun.phase === SolarPhase.WhiteDwarf
+      : state.sun.phase === SolarPhase.NeutronStar
+        ? 'Bajo Púlsar tenue'
+        : state.sun.phase === SolarPhase.Supernova
+          ? 'Onda de supernova'
+          : state.sun.phase === SolarPhase.WhiteDwarf
         ? 'Bajo Enana Blanca'
         : state.sun.phase === SolarPhase.RedGiant
           ? 'Calor de Gigante Roja'
@@ -149,7 +153,11 @@ export function renderPlanetInspector(state: SimulationState): void {
 
   let liveNote = `Órbita RK4 estable alrededor del Sol a ${rAU.toFixed(2)} UA.`;
   if (body.ejected) {
-    liveNote = 'Trayectoria hiperbólica: escapa de la gravedad solar hacia el espacio interestelar.';
+    liveNote =
+      state.sun.phase === SolarPhase.Supernova ||
+      state.sun.phase === SolarPhase.NeutronStar
+        ? 'Expulsado por la pérdida súbita de masa de la supernova (>75%).'
+        : 'Trayectoria hiperbólica: escapa de la gravedad solar hacia el espacio interestelar.';
   } else if (state.sun.phase === SolarPhase.BlackHole) {
     liveNote = 'Con 1.00 M☉ su órbita permanece intacta, pero la temperatura cae hacia el vacío.';
   } else if (state.sun.phase === SolarPhase.RedGiant) {

@@ -29,6 +29,14 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
     dot.className = 'w-2 h-2 rounded-full bg-violet-400 shrink-0';
     label.textContent = 'AGUJERO NEGRO';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-violet-300 leading-none';
+  } else if (state.sun.phase === SolarPhase.Supernova) {
+    dot.className = 'w-2 h-2 rounded-full bg-sky-200 shrink-0';
+    label.textContent = 'SUPERNOVA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-sky-200 leading-none';
+  } else if (state.sun.phase === SolarPhase.NeutronStar) {
+    dot.className = 'w-2 h-2 rounded-full bg-cyan-300 shrink-0';
+    label.textContent = 'PÚLSAR';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-cyan-200 leading-none';
   } else if (state.sun.phase === SolarPhase.Subgiant) {
     dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
     label.textContent = 'SUBGIGANTE';
@@ -131,6 +139,14 @@ export function renderLiveStoryAndHints(
     title = 'Sol colapsado en Agujero Negro';
     text = 'La masa sigue en 1.00 M☉: todas las órbitas continúan intactas, pero sin luz la superficie se congela hacia -240 °C.';
     borderClass = 'border-l-violet-400';
+  } else if (state.sun.phase === SolarPhase.Supernova) {
+    title = 'Supernova hipotética en curso';
+    text = 'Un Sol real de 1 M☉ no explota; aquí simulamos una pérdida súbita >75% de masa (0.22 M☉) que dispara una onda expansiva y libera a los planetas.';
+    borderClass = 'border-l-sky-300';
+  } else if (state.sun.phase === SolarPhase.NeutronStar) {
+    title = 'Remanente Púlsar (0.22 M☉)';
+    text = 'La pérdida súbita de masa rompió las órbitas: la Tierra y los planetas sobrevivientes escapan al espacio interestelar mientras se congelan.';
+    borderClass = 'border-l-cyan-300';
   } else if (state.sun.phase === SolarPhase.Subgiant) {
     title = 'El Sol entra en Subgigante';
     text = 'El brillo solar sube con fuerza; los océanos terrestres empiezan a hervir y el viento estelar erosiona la atmósfera.';

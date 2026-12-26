@@ -27,6 +27,7 @@ export interface ControlActions {
   onChangeSunDistance: (au: number) => void;
   onEjectSolarOrbit: () => void;
   onStartSolarDeath: () => void;
+  onTriggerSupernova: () => void;
   onLaunchIntruderStar: () => void;
   onCollapseBlackHole: () => void;
   onLaunchDinoAsteroid: () => void;
@@ -175,6 +176,24 @@ export function syncSolarDeathButton(active: boolean): void {
       'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition flex items-center justify-center gap-1.5';
     if (label) {
       label.textContent = 'Iniciar Muerte del Sol (500 a)';
+    }
+  }
+}
+
+export function syncSupernovaButton(active: boolean): void {
+  const btn = requireElement<HTMLButtonElement>('btn-supernova');
+  const label = btn.querySelector('span');
+  if (active) {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-cyan-300/55 bg-cyan-400/20 text-cyan-100 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Supernova / Púlsar activo';
+    }
+  } else {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-sky-300/35 bg-sky-400/10 hover:bg-sky-400/20 text-sky-200 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Detonar Supernova (hipótesis)';
     }
   }
 }
@@ -601,6 +620,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-dying-sun').addEventListener('click', () =>
     actions.onStartSolarDeath()
+  );
+
+  requireElement('btn-supernova').addEventListener('click', () =>
+    actions.onTriggerSupernova()
   );
 
   requireElement('btn-intruder-star').addEventListener('click', () =>

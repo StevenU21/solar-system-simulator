@@ -26,6 +26,7 @@ import { stepSolarEvolution } from './physics/solarEvolution';
 import { stepSolarOrbitRK4 } from './physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from './physics/solarPlanetsPhysics';
 import { stepSolarStorm } from './physics/solarStorm';
+import { stepSupernova } from './physics/supernova';
 import {
   clearAsteroidImpactVisuals,
   createAsteroidImpactVisuals,
@@ -56,6 +57,11 @@ import {
   createSolarStormVisuals,
   updateSolarStormVisuals
 } from './rendering/solarStormVisuals';
+import {
+  clearSupernovaVisuals,
+  createSupernovaVisuals,
+  updateSupernovaVisuals
+} from './rendering/supernovaVisuals';
 import { createInitialSimulationState } from './state/simulationState';
 import {
   bindControls,
@@ -72,6 +78,7 @@ import {
   syncSolarDistanceBounds,
   syncSolarStormButton,
   syncSunLockButton,
+  syncSupernovaButton,
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
@@ -88,6 +95,7 @@ function bootstrap(): () => void {
   const asteroids = createAsteroids(sceneCtx.scene);
   const asteroidVisuals = createAsteroidImpactVisuals(sceneCtx);
   const solarStormVisuals = createSolarStormVisuals(sceneCtx);
+  const supernovaVisuals = createSupernovaVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
   const postProcessing = createPostProcessing(sceneCtx, true);
@@ -105,6 +113,7 @@ function bootstrap(): () => void {
     sceneCtx,
     asteroidVisuals,
     solarStormVisuals,
+    supernovaVisuals,
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -202,6 +211,30 @@ function bootstrap(): () => void {
     }
 
     stepCollisionDebris(collisionEffects, state, dtSec);
+    const snRes = stepSupernova(state, state.paused ? 0 : dtSec);
+    if (snRes.detonatedNow) {
+      showToast(
+        'Detonación: la masa solar cayó a 0.22 M☉ y los planetas sobrevivientes inician su escape hiperbólico.',
+        ToastVariant.Danger
+      );
+    }
+    if (snRes.mercuryVaporizedNow) {
+      showToast('La onda de supernova vaporizó a Mercurio.', ToastVariant.Danger);
+    }
+    if (snRes.earthHitNow) {
+      syncEarthClimateVisuals(sceneCtx, state);
+      showToast(
+        'La onda impactó la Tierra: océanos y atmósfera evaporados; escapa junto a la Luna hacia el frío interestelar.',
+        ToastVariant.Danger
+      );
+    }
+    if (snRes.becamePulsarNow) {
+      coordinator.refreshTelemetry();
+      showToast(
+        'En el centro permanece un Púlsar (0.22 M☉) girando con haces polares y nebulosa remanente.',
+        ToastVariant.Info
+      );
+    }
     const stormRes = stepSolarStorm(state, state.paused ? 0 : dtSec);
     if (stormRes.hitEarthNow) {
       showToast(
@@ -217,6 +250,7 @@ function bootstrap(): () => void {
     updateSceneTransforms(sceneCtx, state);
     updateAsteroidImpactVisuals(asteroidVisuals, sceneCtx, state);
     updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
+    updateSupernovaVisuals(supernovaVisuals, state, state.paused ? 0 : dtSec);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     postProcessing.render();
@@ -248,11 +282,13 @@ function bootstrap(): () => void {
   syncSunLockButton(false);
   syncSolarDistanceBounds(false);
   syncBlackHoleButton(false);
+  syncSupernovaButton(false);
   syncDinoAsteroidButton(false);
   syncSolarStormButton(false);
   syncIntruderButton(false);
   clearAsteroidImpactVisuals(asteroidVisuals);
   clearSolarStormVisuals(solarStormVisuals);
+  clearSupernovaVisuals(supernovaVisuals);
   syncLabelsButton(state.showLabels);
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);

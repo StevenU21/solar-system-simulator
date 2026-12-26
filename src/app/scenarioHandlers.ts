@@ -18,6 +18,7 @@ import {
 import { applySolarEscapeImpulse } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { launchSolarStorm } from '../physics/solarStorm';
+import { activateSupernova } from '../physics/supernova';
 import {
   AsteroidImpactVisuals,
   clearAsteroidImpactVisuals
@@ -36,6 +37,10 @@ import {
   clearSolarStormVisuals,
   SolarStormVisuals
 } from '../rendering/solarStormVisuals';
+import {
+  clearSupernovaVisuals,
+  SupernovaVisuals
+} from '../rendering/supernovaVisuals';
 import { ExperimentConfig, SimulationState } from '../types/simulation';
 import {
   selectTelemetryTabUI,
@@ -47,6 +52,7 @@ import {
   syncSolarDistanceBounds,
   syncSolarStormButton,
   syncSunLockButton,
+  syncSupernovaButton,
   syncTimeControls
 } from '../ui/controlsBinder';
 import { PerfMonitor } from '../ui/perfMonitor';
@@ -57,6 +63,7 @@ export interface CoordinatorDeps {
   sceneCtx: SceneContext;
   asteroidVisuals: AsteroidImpactVisuals;
   solarStormVisuals: SolarStormVisuals;
+  supernovaVisuals: SupernovaVisuals;
   collisionEffects: CollisionEffectsState;
   perfMonitor: PerfMonitor;
   postProcessing: PostProcessingContext;
@@ -81,6 +88,7 @@ export interface ScenarioHandlers {
   handleCollision: (impactVelocityKmPerDay: number) => void;
   applySolarStormView: () => void;
   startSolarDeath: () => void;
+  triggerSupernova: () => void;
   launchIntruderStar: () => void;
   collapseBlackHole: () => void;
   launchDinoAsteroid: () => void;
@@ -141,6 +149,12 @@ const EXPERIMENT_TRIGGER_RULES: readonly ExperimentTriggerRule[] = Object.freeze
     postCamera: (scenarios) => {
       scenarios.applySolarStormView();
     }
+  },
+  {
+    isActive: (config) => Boolean(config.triggerSupernova),
+    apply: (core) => {
+      activateSupernova(core.deps.state);
+    }
   }
 ]);
 
@@ -150,6 +164,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     sceneCtx,
     asteroidVisuals,
     solarStormVisuals,
+    supernovaVisuals,
     collisionEffects
   } = core.deps;
 
@@ -180,6 +195,12 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
           ToastVariant.Danger
         );
       } else if (event.type === 'ejected') {
+        if (
+          state.sun.phase === SolarPhase.Supernova ||
+          state.sun.phase === SolarPhase.NeutronStar
+        ) {
+          continue;
+        }
         showToast(
           `La gravedad alteró tanto la órbita que ${event.planetName} salió expulsado del Sistema Solar.`,
           ToastVariant.Danger
@@ -257,6 +278,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncSolarDeathButton(true);
+    syncSupernovaButton(false);
     syncBlackHoleButton(false);
     core.refreshTelemetry();
     showToast(
@@ -309,6 +331,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncSolarDeathButton(false);
+    syncSupernovaButton(false);
     syncBlackHoleButton(true);
     syncSolarDistanceBounds(false);
     syncSolarVisuals(sceneCtx, state);
@@ -347,8 +370,11 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
   };
 
   const launchSolarStormAction = (): void => {
-    if (state.sun.phase === SolarPhase.BlackHole) {
-      showToast('Un Agujero Negro sin estrella activa no emite tormentas solares.', ToastVariant.Warn);
+    if (
+      state.sun.phase === SolarPhase.BlackHole ||
+      state.sun.phase === SolarPhase.NeutronStar
+    ) {
+      showToast('Sin estrella activa de secuencia principal no hay tormentas solares.', ToastVariant.Warn);
       return;
     }
     if (state.solar.engulfed) {
@@ -366,6 +392,34 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     );
   };
 
+  const triggerSupernovaAction = (): void => {
+    if (state.supernova.active) {
+      showToast('La supernova ya está en curso.', ToastVariant.Info);
+      return;
+    }
+    core.clearExperimentHighlight();
+    clearSupernovaVisuals(supernovaVisuals);
+    clearSolarStormVisuals(solarStormVisuals);
+    activateSupernova(state);
+    state.paused = false;
+    state.timeScale = TimeScale.Months;
+    state.speedMultiplier = 1.5;
+    core.selectCameraMode(CameraMode.Inner);
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncSolarDeathButton(false);
+    syncBlackHoleButton(false);
+    syncSolarStormButton(false);
+    syncSupernovaButton(true);
+    syncSolarDistanceBounds(false);
+    syncSolarVisuals(sceneCtx, state);
+    core.refreshTelemetry();
+    showToast(
+      'Supernova hipotética iniciada (un Sol real de 1 M☉ no explota): observa el colapso y la onda expansiva.',
+      ToastVariant.Warn
+    );
+  };
+
   const scenarios: ScenarioHandlers = {
     announceSolarPhase,
     announcePlanetEvents,
@@ -373,6 +427,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     handleCollision,
     applySolarStormView,
     startSolarDeath,
+    triggerSupernova: triggerSupernovaAction,
     launchIntruderStar: launchIntruderStarAction,
     collapseBlackHole,
     launchDinoAsteroid,

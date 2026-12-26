@@ -61,6 +61,10 @@ export function getSolarPhaseLabel(phase: SolarPhase): string {
       return 'Enana Blanca';
     case SolarPhase.BlackHole:
       return 'Agujero Negro';
+    case SolarPhase.Supernova:
+      return 'Supernova';
+    case SolarPhase.NeutronStar:
+      return 'Púlsar';
     default:
       return 'Secuencia Principal';
   }

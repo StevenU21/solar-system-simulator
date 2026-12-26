@@ -178,6 +178,7 @@ function classifyPhase(
 export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
   const noSunlight =
     state.sun.phase === SolarPhase.BlackHole ||
+    state.sun.phase === SolarPhase.NeutronStar ||
     (state.solar.escaped && state.solar.rAU > 10);
 
   if (state.status === OrbitStatus.Collided) {
@@ -297,7 +298,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     : (moonRadiusKm / PHYSICS_CONSTANTS.MOON_RADIUS_KM) / Math.max(0.08, currentDistanceDL);
   const angularSizeDegrees = angularSizeMultiplier * 0.52;
   const lumScale =
-    state.sun.phase === SolarPhase.BlackHole
+    state.sun.phase === SolarPhase.BlackHole ||
+    state.sun.phase === SolarPhase.NeutronStar
       ? 0
       : Math.min(80, Math.max(0.004, state.sun.luminositySolar));
   const fullBrightnessMultiplier = collidedNoMoon

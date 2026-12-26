@@ -50,5 +50,7 @@ export enum SolarPhase {
   RedGiant = 'red_giant',
   PlanetaryNebula = 'planetary_nebula',
   WhiteDwarf = 'white_dwarf',
-  BlackHole = 'black_hole'
+  BlackHole = 'black_hole',
+  Supernova = 'supernova',
+  NeutronStar = 'neutron_star'
 }

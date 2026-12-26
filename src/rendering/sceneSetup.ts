@@ -15,6 +15,7 @@ import {
   createPhotonRingTexture,
   createPlanetTexture,
   createSolarCoronaTexture,
+  createSolarPlanetTexture,
   createStarDotTexture,
   DynamicEarthSurface,
   renderDynamicEarthTexture
@@ -22,7 +23,8 @@ import {
 
 export interface SolarPlanetEntity {
   config: SolarPlanetConfig;
-  mesh: THREE.Mesh;
+  mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
+  texture: THREE.CanvasTexture;
   trail?: TrailBuffer;
   saturnRingsMesh?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 }
@@ -350,12 +352,16 @@ export function createSolarScene(
     );
     planetOrbitRings.push(orbitRing);
     scene.add(orbitRing);
+    const texture = createSolarPlanetTexture(config.name);
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(config.visualRadius, 24, 24),
+      new THREE.SphereGeometry(config.visualRadius, 28, 24),
       new THREE.MeshStandardMaterial({
-        color: config.colorHex,
-        roughness: 0.75,
-        metalness: 0.05
+        map: texture,
+        color: 0xffffff,
+        emissive: 0x0b1220,
+        emissiveIntensity: 0.22,
+        roughness: 0.72,
+        metalness: 0.04
       })
     );
     let saturnRingsMesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
@@ -375,7 +381,7 @@ export function createSolarScene(
     scene.add(mesh);
     const trail = createTrail(config.colorHex, config.isInnerNBody ? 0.45 : 0.32, 220);
     scene.add(trail.line);
-    return { config, mesh, trail, saturnRingsMesh };
+    return { config, mesh, texture, trail, saturnRingsMesh };
   });
 
   const earthOrbitRing = createOrbitRing(VISUAL_SCALES.AU_TO_UNITS, 0x38bdf8, 0.14);
@@ -550,6 +556,15 @@ export function createSolarScene(
     moonMesh.material.map = moonTexture;
     moonMesh.material.needsUpdate = true;
     context.moonTexture = moonTexture;
+
+    for (const planet of planets) {
+      const oldPlanetTex = planet.texture;
+      const nextPlanetTex = createSolarPlanetTexture(planet.config.name);
+      planet.texture = nextPlanetTex;
+      planet.mesh.material.map = nextPlanetTex;
+      planet.mesh.material.needsUpdate = true;
+      oldPlanetTex.dispose();
+    }
 
     earthSurface.texture.needsUpdate = true;
     for (const oldTex of oldTextures) {

@@ -30,10 +30,14 @@ const worldPosScratch = new THREE.Vector3();
 function createLabelElement(
   text: string,
   dotClass: string,
-  textClass: string
+  textClass: string,
+  onClick?: () => void
 ): { root: HTMLDivElement; textSpan: HTMLSpanElement } {
   const root = document.createElement('div');
-  root.className = 'absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap';
+  const baseClass = 'absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap';
+  root.className = onClick
+    ? `${baseClass} pointer-events-auto cursor-pointer hover:text-white transition`
+    : baseClass;
   root.style.willChange = 'transform';
   root.style.display = 'none';
 
@@ -46,10 +50,19 @@ function createLabelElement(
 
   root.appendChild(dot);
   root.appendChild(textSpan);
+  if (onClick) {
+    root.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onClick();
+    });
+  }
   return { root, textSpan };
 }
 
-export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
+export function createLabelsOverlay(
+  container: HTMLElement,
+  onSelectBody?: (planetName: string | null) => void
+): LabelsOverlay {
   container.innerHTML = '';
 
   const sun = createLabelElement(
@@ -62,7 +75,8 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   const earth = createLabelElement(
     'Tierra',
     'w-2 h-2 rounded-full border border-[#5eb8ff] bg-[#5eb8ff]/15',
-    'text-[10px] font-mono-tech font-medium text-[#f1f5f9] tracking-wider uppercase'
+    'text-[10px] font-mono-tech font-medium text-[#f1f5f9] tracking-wider uppercase',
+    onSelectBody ? () => onSelectBody(null) : undefined
   );
   container.appendChild(earth.root);
 
@@ -126,8 +140,9 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
       config.name,
-      'w-1 h-1 rounded-full bg-slate-300/70',
-      'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase'
+      'w-1.5 h-1.5 rounded-full bg-slate-300/75',
+      'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase',
+      onSelectBody ? () => onSelectBody(config.name) : undefined
     );
     container.appendChild(label.root);
     planets.set(config.name, label.root);
@@ -194,7 +209,8 @@ export function updateLabelsOverlay(
   overlay.container.style.display = 'block';
   const width = window.innerWidth;
   const height = window.innerHeight;
-  const showSolarLabels = state.cameraMode !== CameraMode.Earth;
+  const showSolarLabels =
+    state.cameraMode !== CameraMode.Earth || state.selectedPlanetName !== null;
 
   if (showSolarLabels || state.cam.lockToSun) {
     if (state.sun.phase === SolarPhase.BlackHole) {
@@ -280,7 +296,14 @@ export function updateLabelsOverlay(
     if (!el) {
       continue;
     }
-    if (!showSolarLabels || body.engulfed) {
+    const isSelected = state.selectedPlanetName === planet.config.name;
+    const textSpan = el.querySelector('span:last-child');
+    if (textSpan) {
+      textSpan.className = isSelected
+        ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
+        : 'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase';
+    }
+    if ((!showSolarLabels && !isSelected) || body.engulfed) {
       el.style.display = 'none';
       continue;
     }
@@ -291,7 +314,7 @@ export function updateLabelsOverlay(
       ctx.camera,
       width,
       height,
-      planet.config.visualRadius + 2.4
+      planet.config.visualRadius + (isSelected ? 1.8 : 2.4)
     );
   }
 

@@ -87,6 +87,7 @@ the earth/
             ├── headerAndStory.ts
             ├── climateTab.ts
             ├── orbitTab.ts
+            ├── planetInspector.ts
             ├── planetsTab.ts
             └── skyTab.ts
 ```
@@ -133,7 +134,7 @@ the earth/
 | Interfaz | `src/ui/toast.ts` | Notificaciones temporales tipo toast sin usar `alert()`. |
 | Interfaz | `src/ui/perfMonitor.ts` | Monitor HUD `FPS / RAM / CPU / GPU` (`EXT_disjoint_timer_query_webgl2` o draw calls/triángulos, atajo `P`). |
 | Interfaz | `src/ui/telemetryView.ts` | Orquestador delgado que coordina los módulos de `src/ui/telemetry/` y reexporta `syncSimulationStatusBadge`. |
-| Interfaz | `src/ui/telemetry/*.ts` | Renderizado separado por responsabilidad: `formatters.ts`, `headerAndStory.ts`, `climateTab.ts`, `orbitTab.ts`, `planetsTab.ts` y `skyTab.ts`. |
+| Interfaz | `src/ui/telemetry/*.ts` | Renderizado separado por responsabilidad: `formatters.ts`, `headerAndStory.ts`, `climateTab.ts`, `orbitTab.ts`, `planetsTab.ts`, `planetInspector.ts` y `skyTab.ts`. |
 | Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs (`selectTelemetryTabUI`), acordeones y paneles móviles a `ControlActions`. |
 
 ## Reglas de dependencia (Flujo unidireccional)

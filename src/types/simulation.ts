@@ -212,6 +212,7 @@ export interface SolarPlanetBodyState {
   ejected: boolean;
   engulfed: boolean;
   estimatedTempC: number;
+  massMultiplier: number;
 }
 
 export interface PlanetEncounterEvent {
@@ -255,6 +256,7 @@ export interface SimulationState {
   cam: CameraState;
   showLabels: boolean;
   orbitLines: OrbitLinesVisibility;
+  selectedPlanetName: string | null;
   activeExperimentId: ExperimentId | null;
   solarPlanets: SolarPlanetBodyState[];
 }
@@ -269,6 +271,11 @@ export interface SolarPlanetConfig {
   readonly massEarthUnits: number;
   readonly isInnerNBody: boolean;
   readonly hasRings?: boolean;
+  readonly category: string;
+  readonly realDistanceAU: number;
+  readonly radiusEarthUnits: number;
+  readonly surfaceGravityG: number;
+  readonly funFact: string;
 }
 
 export interface ClimateScenarioConfig {

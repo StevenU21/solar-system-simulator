@@ -7,6 +7,7 @@ import {
   syncSimulationStatusBadge
 } from './telemetry/headerAndStory';
 import { renderOrbitTab } from './telemetry/orbitTab';
+import { renderPlanetInspector } from './telemetry/planetInspector';
 import { renderPlanetsTab } from './telemetry/planetsTab';
 import { renderSkyTab } from './telemetry/skyTab';
 
@@ -17,8 +18,13 @@ export function renderTelemetry(
   telemetry: TelemetrySnapshot
 ): void {
   renderHeaderHud(state, telemetry);
-  renderLiveStoryAndHints(state, telemetry);
   renderSolarStatusPill(state);
+  if (state.selectedPlanetName) {
+    renderPlanetInspector(state);
+    return;
+  }
+  renderPlanetInspector(state);
+  renderLiveStoryAndHints(state, telemetry);
   renderClimateTab(state, telemetry);
   renderOrbitTab(state, telemetry);
   renderPlanetsTab(state, telemetry);

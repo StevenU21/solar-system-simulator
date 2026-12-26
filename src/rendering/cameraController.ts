@@ -10,12 +10,20 @@ export function updateCameraTransform(
 ): void {
   state.cam.distance += (state.cam.targetDistance - state.cam.distance) * 0.12;
   const focus = new THREE.Vector3(0, 0, 0);
-  if (state.cameraMode === CameraMode.Earth && !state.solar.engulfed) {
+  if (state.selectedPlanetName) {
+    const idx = ctx.planets.findIndex((item) => item.config.name === state.selectedPlanetName);
+    if (idx >= 0 && !state.solarPlanets[idx].engulfed) {
+      focus.copy(ctx.planets[idx].mesh.position);
+    }
+  } else if (state.cameraMode === CameraMode.Earth && !state.solar.engulfed) {
     focus.copy(ctx.earthSystemGroup.position);
   }
 
   const effectiveYaw =
-    state.cameraMode === CameraMode.Earth && state.cam.lockToSun && !state.solar.engulfed
+    !state.selectedPlanetName &&
+    state.cameraMode === CameraMode.Earth &&
+    state.cam.lockToSun &&
+    !state.solar.engulfed
       ? state.earthHelioAngle + Math.PI / 2 + state.cam.yaw
       : state.cam.yaw;
 
@@ -46,19 +54,91 @@ export function updateCameraTransform(
 }
 
 export function bindCameraInputs(
-  domElement: HTMLCanvasElement,
-  camera: THREE.PerspectiveCamera,
-  renderer: THREE.WebGLRenderer,
-  state: SimulationState
+  ctx: SceneContext,
+  state: SimulationState,
+  onSelectBody?: (planetName: string | null) => void
 ): void {
+  const domElement = ctx.renderer.domElement;
+  const { camera, renderer } = ctx;
+  const raycaster = new THREE.Raycaster();
+  const pointerNDC = new THREE.Vector2();
+  const projScratch = new THREE.Vector3();
+  const worldScratch = new THREE.Vector3();
+  let downX = 0;
+  let downY = 0;
+  let pointerDownOnCanvas = false;
+
+  const pickBodyAt = (clientX: number, clientY: number): void => {
+    if (!onSelectBody) {
+      return;
+    }
+    const rect = domElement.getBoundingClientRect();
+    pointerNDC.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    pointerNDC.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+
+    const candidates: Array<{ object: THREE.Object3D; planetName: string | null }> = [];
+    if (!state.solar.engulfed) {
+      candidates.push({ object: ctx.earthMesh, planetName: null });
+    }
+    for (let i = 0; i < ctx.planets.length; i++) {
+      if (!state.solarPlanets[i].engulfed) {
+        candidates.push({ object: ctx.planets[i].mesh, planetName: ctx.planets[i].config.name });
+      }
+    }
+
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObjects(
+      candidates.map((item) => item.object),
+      false
+    );
+    if (hits.length > 0) {
+      const hitObj = hits[0].object;
+      const match = candidates.find((item) => item.object === hitObj);
+      if (match) {
+        onSelectBody(match.planetName);
+        return;
+      }
+    }
+
+    let bestDist = 24;
+    let bestMatch: { planetName: string | null } | null = null;
+    for (const candidate of candidates) {
+      candidate.object.getWorldPosition(worldScratch);
+      projScratch.copy(worldScratch).project(camera);
+      if (projScratch.z < -1 || projScratch.z > 1) {
+        continue;
+      }
+      const sx = rect.left + (projScratch.x * 0.5 + 0.5) * rect.width;
+      const sy = rect.top + (-projScratch.y * 0.5 + 0.5) * rect.height;
+      const d = Math.hypot(clientX - sx, clientY - sy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestMatch = candidate;
+      }
+    }
+    if (bestMatch) {
+      onSelectBody(bestMatch.planetName);
+    }
+  };
+
   domElement.addEventListener('mousedown', (event) => {
     state.cam.isDragging = true;
     state.cam.lastX = event.clientX;
     state.cam.lastY = event.clientY;
+    downX = event.clientX;
+    downY = event.clientY;
+    pointerDownOnCanvas = true;
   });
 
-  window.addEventListener('mouseup', () => {
+  window.addEventListener('mouseup', (event) => {
+    const wasCanvasClick =
+      pointerDownOnCanvas &&
+      Math.hypot(event.clientX - downX, event.clientY - downY) < 6;
     state.cam.isDragging = false;
+    pointerDownOnCanvas = false;
+    if (wasCanvasClick) {
+      pickBodyAt(event.clientX, event.clientY);
+    }
   });
 
   window.addEventListener('mousemove', (event) => {

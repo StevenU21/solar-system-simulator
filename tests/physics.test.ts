@@ -25,7 +25,13 @@ import {
   stepSolarEvolution
 } from '../src/physics/solarEvolution';
 import { resetSolarOrbit, stepSolarOrbitRK4 } from '../src/physics/solarOrbit';
-import { stepSolarPlanetsPhysics } from '../src/physics/solarPlanetsPhysics';
+import {
+  ejectSolarPlanet,
+  repositionSolarPlanet,
+  resetSingleSolarPlanet,
+  setSolarPlanetMassMultiplier,
+  stepSolarPlanetsPhysics
+} from '../src/physics/solarPlanetsPhysics';
 import { launchSolarStorm, stepSolarStorm } from '../src/physics/solarStorm';
 import {
   AsteroidField,
@@ -419,6 +425,44 @@ runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
   assert(moonPenetrations === 0, `Penetraciones lunares esperadas 0, obtenidas ${moonPenetrations}`);
   assert(deflections >= 2, `Desvíos esperados >= 2, obtenidos ${deflections}`);
   assert(safeDist >= 0.45, `Reinserción segura esperada >= 0.45 UA, obtenida ${safeDist.toFixed(3)}`);
+});
+
+runTest('Inspector planetario: reposición, masa de Júpiter y expulsión', () => {
+  const baseState = createBaselineState(1.0);
+  const heavyState = createBaselineState(1.0);
+
+  const saturn = baseState.solarPlanets.find((p) => p.name === 'Saturno')!;
+  const initialSaturnTemp = saturn.estimatedTempC;
+  assert(repositionSolarPlanet(baseState, 'Saturno', 1.5), 'Debe reposicionar a Saturno');
+  const saturnR = Math.hypot(saturn.xAU, saturn.zAU);
+  assert(Math.abs(saturnR - 1.5) < 0.01, `Saturno esperado en 1.50 UA, obtenido ${saturnR.toFixed(2)}`);
+  assert(
+    saturn.estimatedTempC > initialSaturnTemp + 40,
+    `Saturno cerca del Sol debe calentarse > 40 °C (antes ${initialSaturnTemp.toFixed(1)}, ahora ${saturn.estimatedTempC.toFixed(1)})`
+  );
+
+  assert(setSolarPlanetMassMultiplier(heavyState, 'Júpiter', 5.0), 'Debe escalar masa de Júpiter');
+  const dtDays = 5.0;
+  for (let i = 0; i < 200; i++) {
+    stepSolarPlanetsPhysics(baseState, dtDays);
+    stepSolarPlanetsPhysics(heavyState, dtDays);
+  }
+  const marsBase = baseState.solarPlanets.find((p) => p.name === 'Marte')!;
+  const marsHeavy = heavyState.solarPlanets.find((p) => p.name === 'Marte')!;
+  assert(
+    marsHeavy.eccentricity !== marsBase.eccentricity,
+    'Aumentar masa de Júpiter a 5× debe alterar la órbita de Marte'
+  );
+
+  assert(ejectSolarPlanet(baseState, 'Urano'), 'Debe expulsar a Urano');
+  const uranus = baseState.solarPlanets.find((p) => p.name === 'Urano')!;
+  assert(uranus.ejected, 'Urano debe quedar marcado como expulsado');
+
+  assert(resetSingleSolarPlanet(baseState, 'Saturno'), 'Debe restaurar a Saturno');
+  assert(
+    Math.abs(Math.hypot(saturn.xAU, saturn.zAU) - 4.15) < 0.01 && saturn.massMultiplier === 1.0,
+    'Saturno debe volver a 4.15 UA con masa 1.0×'
+  );
 });
 
 console.log(`\nResumen: ${passed} pasaron, ${failed} fallaron.`);

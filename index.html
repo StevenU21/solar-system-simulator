@@ -468,6 +468,7 @@
             </button>
         </div>
 
+        <div id="earth-telemetry-shell" class="flex-1 flex flex-col overflow-hidden">
         <div id="live-story-banner" class="px-3.5 py-2.5 bg-blue-300/[0.05] border-b border-blue-200/15 border-l-2 border-l-emerald-400 space-y-0.5">
             <div id="live-story-title" class="text-[11px] font-semibold text-slate-100 leading-tight">Planeta en equilibrio</div>
             <p id="live-story-text" class="text-[10px] text-slate-300/90 leading-snug">Clima templado, océanos líquidos y órbita lunar estable.</p>
@@ -718,6 +719,100 @@
                     <p id="sky-desc" class="text-[11px] text-slate-300 leading-relaxed pl-2.5 border-l-2 border-blue-200/25">
                         La Luna cambia de fase a lo largo de su órbita alrededor de la Tierra.
                     </p>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <div id="planet-inspector-panel" class="hidden flex-1 flex flex-col overflow-hidden">
+            <div class="px-3.5 py-3 bg-blue-300/[0.05] border-b border-blue-200/15 border-l-2 border-l-[#f4b860] space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="pi-name" class="text-sm font-semibold text-slate-100 leading-tight">Planeta</h2>
+                            <span id="pi-status" class="text-[10px] font-mono-tech font-semibold text-emerald-300">Estable</span>
+                        </div>
+                        <div id="pi-category" class="text-[10px] uppercase tracking-wider text-slate-400 mt-0.5">Gigante gaseoso</div>
+                    </div>
+                    <button id="btn-pi-back-earth" type="button" class="px-2 py-1 rounded-md text-[10px] font-medium bg-[#5eb8ff]/15 hover:bg-[#5eb8ff]/25 text-[#bae6fd] border border-[#5eb8ff]/35 transition whitespace-nowrap">
+                        ← Tierra
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-y-auto custom-scroll flex-1 divide-y divide-blue-200/12">
+                <div class="grid grid-cols-2 divide-x divide-y divide-blue-200/12">
+                    <div class="px-3.5 py-2.5">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Distancia</div>
+                        <div id="pi-dist-au" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">4.15 UA</div>
+                        <div id="pi-dist-real" class="text-[10px] text-slate-400 font-mono-tech">Eq. real: 9.50 UA</div>
+                    </div>
+                    <div class="px-3.5 py-2.5">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Temp. Aprox.</div>
+                        <div id="pi-temp" class="text-sm font-medium font-mono-tech text-sky-300 mt-0.5">-140 °C</div>
+                        <div id="pi-temp-note" class="text-[10px] text-slate-400">Zona fría</div>
+                    </div>
+                    <div class="px-3.5 py-2.5">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Velocidad</div>
+                        <div id="pi-speed" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">14.6 km/s</div>
+                        <div id="pi-period" class="text-[10px] text-slate-400 font-mono-tech">Periodo: 29.5 años</div>
+                    </div>
+                    <div class="px-3.5 py-2.5">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Órbita / Gravedad</div>
+                        <div id="pi-ecc" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">e = 0.000</div>
+                        <div id="pi-gravity" class="text-[10px] text-slate-400 font-mono-tech">1.07 g · 95 M⊕</div>
+                    </div>
+                </div>
+
+                <div class="px-3.5 py-3 space-y-2.5">
+                    <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Controles del planeta</div>
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="text-slate-300">Distancia al Sol</span>
+                            <span id="pi-dist-slider-val" class="font-mono-tech font-medium text-[#f4b860]">4.15 UA</span>
+                        </div>
+                        <input id="pi-dist-slider" type="range" min="0.25" max="7.50" step="0.05" value="4.15">
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="text-slate-300">Multiplicador de masa</span>
+                            <span id="pi-mass-val" class="font-mono-tech font-medium text-[#5eb8ff]">1.00×</span>
+                        </div>
+                        <input id="pi-mass-slider" type="range" min="0.10" max="5.00" step="0.05" value="1.00">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                        <button id="btn-pi-eject" type="button" class="py-1.5 px-2 rounded-lg text-[10px] font-medium border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition">
+                            Expulsar
+                        </button>
+                        <button id="btn-pi-reset-planet" type="button" class="py-1.5 px-2 rounded-lg text-[10px] font-medium bg-blue-300/[0.08] hover:bg-blue-300/[0.16] text-slate-200 border border-blue-200/15 transition">
+                            Restaurar órbita
+                        </button>
+                    </div>
+                </div>
+
+                <div class="px-3.5 py-3 space-y-2">
+                    <p id="pi-live-note" class="text-[11px] text-slate-200 leading-relaxed pl-2.5 border-l-2 border-[#5eb8ff]/60">
+                        Órbita RK4 estable alrededor del Sol.
+                    </p>
+                    <p id="pi-fact" class="text-[10px] text-slate-300/85 leading-relaxed bg-blue-300/[0.06] rounded-lg px-2.5 py-1.5 border border-blue-200/10">
+                        Dato astronómico.
+                    </p>
+                </div>
+
+                <div class="px-3.5 py-3 space-y-1.5">
+                    <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Cambiar planeta</div>
+                    <div id="pi-switcher" class="grid grid-cols-4 gap-1">
+                        <button type="button" data-inspect-planet="__earth__" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-[#bae6fd] bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/22 border border-[#5eb8ff]/35 transition">Tierra</button>
+                        <button type="button" data-inspect-planet="Mercurio" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Mercurio</button>
+                        <button type="button" data-inspect-planet="Venus" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Venus</button>
+                        <button type="button" data-inspect-planet="Marte" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Marte</button>
+                        <button type="button" data-inspect-planet="Júpiter" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Júpiter</button>
+                        <button type="button" data-inspect-planet="Saturno" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Saturno</button>
+                        <button type="button" data-inspect-planet="Urano" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Urano</button>
+                        <button type="button" data-inspect-planet="Neptuno" class="py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition">Neptuno</button>
+                    </div>
                 </div>
             </div>
         </div>

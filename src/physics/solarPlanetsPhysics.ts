@@ -66,9 +66,100 @@ export function createInitialSolarPlanetsState(): SolarPlanetBodyState[] {
         profile.albedo,
         profile.greenhouseK,
         profile.auScaleRatio
-      )
+      ),
+      massMultiplier: 1.0
     };
   });
+}
+
+export function repositionSolarPlanet(
+  state: SimulationState,
+  planetName: string,
+  targetAU: number
+): boolean {
+  const body = state.solarPlanets.find((item) => item.name === planetName);
+  if (!body) {
+    return false;
+  }
+  const safeAU = Math.max(0.25, Math.min(8.0, targetAU));
+  const muSun =
+    state.gravityMultiplier *
+    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
+    state.sun.massSolar;
+  const vCirc = Math.sqrt(Math.max(1e-9, muSun) / safeAU);
+  const cosA = Math.cos(body.angle);
+  const sinA = Math.sin(body.angle);
+  const profile = getThermalProfile(planetName);
+
+  body.xAU = safeAU * cosA;
+  body.zAU = -safeAU * sinA;
+  body.vxAU = -vCirc * sinA;
+  body.vzAU = -vCirc * cosA;
+  body.initialAU = safeAU;
+  body.minAU = safeAU;
+  body.maxAU = safeAU;
+  body.eccentricity = 0;
+  body.closeEncounters = 0;
+  body.encounterCooldownDays = 0;
+  body.ejected = false;
+  body.engulfed = false;
+  body.estimatedTempC = estimatePlanetSurfaceTempC(
+    safeAU,
+    state.sun.luminositySolar,
+    profile.albedo,
+    profile.greenhouseK,
+    profile.auScaleRatio
+  );
+  return true;
+}
+
+export function setSolarPlanetMassMultiplier(
+  state: SimulationState,
+  planetName: string,
+  multiplier: number
+): boolean {
+  const body = state.solarPlanets.find((item) => item.name === planetName);
+  if (!body) {
+    return false;
+  }
+  body.massMultiplier = Math.max(0.1, Math.min(5.0, multiplier));
+  return true;
+}
+
+export function ejectSolarPlanet(state: SimulationState, planetName: string): boolean {
+  const body = state.solarPlanets.find((item) => item.name === planetName);
+  if (!body || body.engulfed) {
+    return false;
+  }
+  const speed = Math.hypot(body.vxAU, body.vzAU);
+  if (speed > 1e-6) {
+    body.vxAU *= 1.48;
+    body.vzAU *= 1.48;
+  } else {
+    const r = Math.max(0.25, Math.hypot(body.xAU, body.zAU));
+    const muSun =
+      state.gravityMultiplier *
+      PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
+      state.sun.massSolar;
+    const vEsc = Math.sqrt((2 * Math.max(1e-9, muSun)) / r) * 1.1;
+    body.vxAU = (-body.zAU / r) * vEsc;
+    body.vzAU = (body.xAU / r) * vEsc;
+  }
+  body.ejected = true;
+  return true;
+}
+
+export function resetSingleSolarPlanet(
+  state: SimulationState,
+  planetName: string
+): boolean {
+  const config = SOLAR_PLANETS.find((item) => item.name === planetName);
+  const body = state.solarPlanets.find((item) => item.name === planetName);
+  if (!config || !body) {
+    return false;
+  }
+  body.massMultiplier = 1.0;
+  return repositionSolarPlanet(state, planetName, config.au);
 }
 
 function integrateBodyRK4(
@@ -195,9 +286,6 @@ export function stepSolarPlanetsPhysics(
   const muSun = baseSunMu * state.sun.massSolar;
   const earthSystemMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const muEarth = baseSunMu * (earthSystemMass / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES);
-  const muJupiter =
-    baseSunMu * (PHYSICS_CONSTANTS.JUPITER_MASS_IN_EARTH_MASSES / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES);
-
   const outerAcceleration = (px: number, pz: number) => {
     const rSun = Math.max(0.16, Math.hypot(px, pz));
     const invSun3 = -muSun / (rSun * rSun * rSun);
@@ -225,6 +313,11 @@ export function stepSolarPlanetsPhysics(
   const jx = jupiter ? jupiter.xAU : 2.85;
   const jz = jupiter ? jupiter.zAU : 0;
   const jupiterActive = jupiter ? !jupiter.engulfed : true;
+  const muJupiter =
+    baseSunMu *
+    ((PHYSICS_CONSTANTS.JUPITER_MASS_IN_EARTH_MASSES *
+      (jupiter ? jupiter.massMultiplier : 1.0)) /
+      PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES);
   const earthActive = !state.solar.engulfed;
   const ex = state.solar.xAU;
   const ez = state.solar.zAU;

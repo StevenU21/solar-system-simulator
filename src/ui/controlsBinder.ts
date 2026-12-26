@@ -43,6 +43,11 @@ export interface ControlActions {
   onToggleLabels: () => void;
   onToggleOrbitLines: () => void;
   onToggleOrbitLineGroup: (group: OrbitLineGroup) => void;
+  onSelectPlanet: (planetName: string | null) => void;
+  onChangePlanetDistance: (au: number) => void;
+  onChangePlanetMass: (multiplier: number) => void;
+  onEjectSelectedPlanet: () => void;
+  onResetSelectedPlanet: () => void;
   onTogglePerf: () => void;
   onToggleBloom: () => void;
 }
@@ -655,6 +660,40 @@ export function bindControls(actions: ControlActions): void {
       }
       selectTelemetryTabUI(tab);
       actions.onSelectTelemetryTab(tab);
+    });
+  });
+
+  requireElement('btn-pi-back-earth').addEventListener('click', () => {
+    actions.onSelectPlanet(null);
+  });
+
+  requireElement<HTMLInputElement>('pi-dist-slider').addEventListener('input', (event) => {
+    const au = parseFloat((event.currentTarget as HTMLInputElement).value);
+    requireElement('pi-dist-slider-val').textContent = `${au.toFixed(2)} UA`;
+    actions.onChangePlanetDistance(au);
+  });
+
+  requireElement<HTMLInputElement>('pi-mass-slider').addEventListener('input', (event) => {
+    const mult = parseFloat((event.currentTarget as HTMLInputElement).value);
+    requireElement('pi-mass-val').textContent = `${mult.toFixed(2)}×`;
+    actions.onChangePlanetMass(mult);
+  });
+
+  requireElement('btn-pi-eject').addEventListener('click', () => {
+    actions.onEjectSelectedPlanet();
+  });
+
+  requireElement('btn-pi-reset-planet').addEventListener('click', () => {
+    actions.onResetSelectedPlanet();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.inspectPlanet;
+      if (!target) {
+        return;
+      }
+      actions.onSelectPlanet(target === '__earth__' ? null : target);
     });
   });
 

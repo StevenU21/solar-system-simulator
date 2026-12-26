@@ -91,6 +91,7 @@ export function createInitialSimulationState(): SimulationState {
     },
     showLabels: true,
     orbitLines: { earth: true, moon: true, planets: true, guides: true },
+    selectedPlanetName: null,
     activeExperimentId: null,
     solarPlanets: createInitialSolarPlanetsState()
   };

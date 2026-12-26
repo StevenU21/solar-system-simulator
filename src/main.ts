@@ -82,7 +82,9 @@ function bootstrap(): () => void {
   const container = requireElement('canvas-container');
   const state = createInitialSimulationState();
   const sceneCtx = createSolarScene(container, state.climate.iceCover);
-  const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'));
+  const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'), (name) =>
+    coordinator.selectPlanet(name)
+  );
   const asteroids = createAsteroids(sceneCtx.scene);
   const asteroidVisuals = createAsteroidImpactVisuals(sceneCtx);
   const solarStormVisuals = createSolarStormVisuals(sceneCtx);
@@ -112,7 +114,7 @@ function bootstrap(): () => void {
     }
   });
 
-  bindCameraInputs(sceneCtx.renderer.domElement, sceneCtx.camera, sceneCtx.renderer, state);
+  bindCameraInputs(sceneCtx, state, (name) => coordinator.selectPlanet(name));
   bindControls(coordinator.controlActions);
 
   const animate = (now: number): void => {

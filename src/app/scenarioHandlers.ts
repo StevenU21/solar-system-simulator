@@ -171,6 +171,10 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
   ): void => {
     for (const event of events) {
       if (event.type === 'engulfed') {
+        if (state.selectedPlanetName === event.planetName) {
+          state.selectedPlanetName = null;
+          core.selectCameraMode(CameraMode.Inner);
+        }
         showToast(
           `El Sol en fase de Gigante Roja engulló a ${event.planetName}.`,
           ToastVariant.Danger

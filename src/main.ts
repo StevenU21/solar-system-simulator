@@ -38,7 +38,10 @@ import {
   getBinaryMuKm3PerDay2,
   getCollisionLimitKm
 } from './physics/orbitalMath';
-import { stepSolarEvolution } from './physics/solarEvolution';
+import {
+  SOLAR_DEATH_EPOCH_YEARS,
+  stepSolarEvolution
+} from './physics/solarEvolution';
 import {
   applySolarEscapeImpulse,
   resetSolarOrbit,
@@ -88,13 +91,14 @@ import {
   syncPlayPauseButton,
   syncSolarDeathButton,
   syncSunDistanceUI,
+  syncSunLockButton,
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
 import { renderTelemetry, syncSimulationStatusBadge } from './ui/telemetryView';
 import { showToast } from './ui/toast';
 
-function bootstrap(): void {
+function bootstrap(): () => void {
   const container = requireElement('canvas-container');
   const state = createInitialSimulationState();
   const sceneCtx = createSolarScene(container, state.climate.iceCover);
@@ -104,6 +108,8 @@ function bootstrap(): void {
 
   let lastFrameTime = performance.now();
   let uiFrameCounter = 0;
+  let rafId = 0;
+  let disposed = false;
 
   const refreshTelemetry = (): void => {
     renderTelemetry(state, computeTelemetrySnapshot(state));
@@ -169,6 +175,7 @@ function bootstrap(): void {
       return;
     }
     state.sun.active = true;
+    state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
     state.paused = false;
     if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
       state.timeScale = TimeScale.Decades;
@@ -184,7 +191,7 @@ function bootstrap(): void {
     syncSolarDeathButton(true);
     refreshTelemetry();
     showToast(
-      'Iniciando muerte del Sol (500 años): observa las consecuencias en todo el sistema.',
+      'Salto a +5,400 millones de años: el Sol agota su hidrógeno e inicia su fase final (500 a comprimidos).',
       ToastVariant.Warn
     );
   };
@@ -221,11 +228,40 @@ function bootstrap(): void {
 
   const selectCameraMode = (mode: CameraMode): void => {
     state.cameraMode = mode;
+    if (mode !== CameraMode.Earth && state.cam.lockToSun) {
+      state.cam.lockToSun = false;
+      syncSunLockButton(false);
+    }
     state.cam.targetDistance = CAMERA_PRESETS[mode].computeTargetDistance(
       state.initialDistanceDL,
       VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS
     );
     syncCameraButtons(mode);
+  };
+
+  const handleToggleSunLock = (): void => {
+    if (state.solar.engulfed) {
+      showToast('La Tierra fue engullida por el Sol.', ToastVariant.Info);
+      return;
+    }
+    if (!state.cam.lockToSun || state.cameraMode !== CameraMode.Earth) {
+      state.cam.lockToSun = true;
+      state.cam.yaw = 0.28;
+      state.cam.pitch = 0.14;
+      if (state.cameraMode !== CameraMode.Earth) {
+        selectCameraMode(CameraMode.Earth);
+      }
+      syncSunLockButton(true);
+      showToast(
+        'Cámara fijada hacia el Sol desde la Tierra. Arrastra para ajustar el ángulo.',
+        ToastVariant.Info
+      );
+    } else {
+      state.cam.yaw = state.earthHelioAngle + Math.PI / 2 + state.cam.yaw;
+      state.cam.lockToSun = false;
+      syncSunLockButton(false);
+      showToast('Cámara libre restaurada.', ToastVariant.Info);
+    }
   };
 
   const handleJumpDecade = (): void => {
@@ -305,6 +341,8 @@ function bootstrap(): void {
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
+    state.cam.lockToSun = false;
+    syncSunLockButton(false);
     syncEarthScale(sceneCtx, state);
     rebuildSolarOrbit(1.0);
     rebuildBinaryOrbit();
@@ -361,6 +399,7 @@ function bootstrap(): void {
     }
     if (config.startSolarDeath) {
       state.sun.active = true;
+      state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
     }
 
     syncTimeControls(state);
@@ -481,6 +520,7 @@ function bootstrap(): void {
     },
 
     onSelectCameraMode: selectCameraMode,
+    onToggleSunLock: handleToggleSunLock,
 
     onTogglePlayPause: () => {
       state.paused = !state.paused;
@@ -516,7 +556,10 @@ function bootstrap(): void {
   });
 
   const animate = (now: number): void => {
-    requestAnimationFrame(animate);
+    if (disposed) {
+      return;
+    }
+    rafId = requestAnimationFrame(animate);
     const dtSec = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
@@ -576,17 +619,40 @@ function bootstrap(): void {
   syncEarthScale(sceneCtx, state);
   rebuildBinaryOrbit();
   selectCameraMode(CameraMode.Earth);
+  state.cam.lockToSun = false;
+  syncSunLockButton(false);
   syncLabelsButton(state.showLabels);
   syncEarthClimateVisuals(sceneCtx, state);
   refreshTelemetry();
 
   lastFrameTime = performance.now();
-  requestAnimationFrame(animate);
+  rafId = requestAnimationFrame(animate);
+
+  return () => {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    cancelAnimationFrame(rafId);
+    sceneCtx.renderer.dispose();
+    container.innerHTML = '';
+  };
 }
 
+let disposeApp: (() => void) | undefined;
 try {
-  bootstrap();
+  disposeApp = bootstrap();
 } catch (error) {
   console.error('Error al iniciar la simulación:', error);
   showToast('Ocurrió un error al inicializar la escena 3D.', ToastVariant.Danger);
+}
+
+window.addEventListener('pagehide', () => {
+  disposeApp?.();
+});
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    disposeApp?.();
+  });
 }

@@ -24,6 +24,7 @@ export interface ControlActions {
   onStartSolarDeath: () => void;
   onSelectClimateScenario: (scenario: ClimateScenario) => void;
   onSelectCameraMode: (mode: CameraMode) => void;
+  onToggleSunLock: () => void;
   onTogglePlayPause: () => void;
   onChangeTimeScale: (scale: TimeScale) => void;
   onChangeSpeed: (speed: number) => void;
@@ -92,6 +93,13 @@ export function syncClimateButtons(scenario: ClimateScenario): void {
 
 export function syncPlayPauseButton(paused: boolean): void {
   requireElement('btn-play-pause').innerHTML = paused ? PLAY_ICON_SVG : PAUSE_ICON_SVG;
+}
+
+export function syncSunLockButton(locked: boolean): void {
+  const btn = requireElement('btn-lock-sun');
+  btn.className = locked
+    ? 'px-2 py-1 rounded-lg text-[11px] font-medium text-[#f4b860] bg-[#f4b860]/15 border border-[#f4b860]/45 transition flex items-center gap-1.5'
+    : 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
 }
 
 export function syncLabelsButton(showLabels: boolean): void {
@@ -311,6 +319,8 @@ export function bindControls(actions: ControlActions): void {
       actions.onSelectCameraMode(CameraMode.Inner);
     } else if (key === '3') {
       actions.onSelectCameraMode(CameraMode.Solar);
+    } else if (key === 'f') {
+      actions.onToggleSunLock();
     } else if (key === 'l') {
       actions.onToggleLabels();
     } else if (key === 'h') {
@@ -399,6 +409,10 @@ export function bindControls(actions: ControlActions): void {
       }
     });
   });
+
+  requireElement('btn-lock-sun').addEventListener('click', () =>
+    actions.onToggleSunLock()
+  );
 
   requireElement('btn-play-pause').addEventListener('click', () =>
     actions.onTogglePlayPause()

@@ -9,6 +9,7 @@ import {
 export interface SolarEvolutionState {
   active: boolean;
   elapsedYears: number;
+  epochYearOffset: number;
   phase: SolarPhase;
   massSolar: number;
   luminositySolar: number;
@@ -93,6 +94,7 @@ export interface CameraState {
   pitch: number;
   distance: number;
   targetDistance: number;
+  lockToSun: boolean;
   isDragging: boolean;
   lastX: number;
   lastY: number;

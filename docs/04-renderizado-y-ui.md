@@ -69,6 +69,7 @@ Al detectar un impacto lunar, la Tierra **permanece visible** en su órbita sola
 Coordenadas esféricas (`yaw`, `pitch`, `distance`) alrededor del baricentro de la Tierra (modo `Earth`) o del Sol (modos `Inner` y `Solar`):
 
 - Interpolación suave hacia `targetDistance` (`0.12` por frame).
+- **Fijar Sol (`F`):** en vista `Earth`, suma `earthHelioAngle + π/2` al `yaw` relativo para corrotar con la órbita terrestre y mantener el Sol encuadrado mientras se expande (arrastrar sigue ajustando el ángulo relativo).
 - Soporte de ratón (arrastre + rueda) y táctil (1 dedo rotar, 2 dedos zoom pellizco).
 - Sacudida aleatoria tras colisión que decae linealmente (`shake -= dtSec × 1.1`).
 
@@ -106,6 +107,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 | --- | --- |
 | `Espacio` | Pausar o reanudar la simulación |
 | `1` / `2` / `3` | Cambiar cámara (`Tierra`, `Interior`, `Sistema`) |
+| `F` | Fijar o liberar la cámara mirando al Sol desde la Tierra |
 | `L` | Mostrar u ocultar etiquetas celestes proyectadas en 2D |
 | `H` | Mostrar u ocultar ambos paneles laterales (modo observación) |
 | `R` | Restaurar simulación completa a condiciones iniciales |

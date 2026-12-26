@@ -7,6 +7,7 @@ import {
 } from '../types/simulation';
 
 export const SOLAR_DEATH_DURATION_YEARS = 500;
+export const SOLAR_DEATH_EPOCH_YEARS = 5_400_000_000;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -35,6 +36,7 @@ export function createInitialSolarEvolutionState(): SolarEvolutionState {
   return {
     active: false,
     elapsedYears: 0,
+    epochYearOffset: 0,
     phase: SolarPhase.MainSequence,
     massSolar: 1.0,
     luminositySolar: 1.0,

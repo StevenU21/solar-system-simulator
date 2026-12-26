@@ -76,6 +76,7 @@ export function createInitialSimulationState(): SimulationState {
       pitch: 0.42,
       distance: 30,
       targetDistance: 30,
+      lockToSun: false,
       isDragging: false,
       lastX: 0,
       lastY: 0,

@@ -99,6 +99,7 @@ Modelo comprimido en 4 fases (sin supernova) que afecta gravedad, luminosidad, r
 | `330 – 430 a` | `Nebulosa Planetaria` | `0.75 → 0.55 M☉` | `350× → 0.08× L☉` | Contracción del núcleo |
 | `430 – 500 a+` | `Enana Blanca` | `0.55 M☉` | `0.08× → 0.004× L☉` | `0.028 UA` |
 
+- **Época futura (`SOLAR_DEATH_EPOCH_YEARS = 5,400,000,000`):** al activar el evento solar se aplica un desplazamiento visual `epochYearOffset` en el HUD superior (`Año +5,400,000,xxx · Día y`) sin alterar `daysElapsed` ni la escala de la gráfica climática.
 - **Sublimación de los anillos de Saturno:** al subir el flujo real en Saturno por encima de `0.35`, `saturnRingIntegrity` decae irreversiblemente (hasta pulsar **Restaurar**) hacia `0.12`.
 - **Esfera de Hill ampliada:** `R_Hill` usa `SUN_MASS × massSolar`, por lo que al perder masa solar y expandirse la órbita terrestre, la Luna permanece aún más ligada.
 - **Temperaturas planetarias estimadas:** `estimatePlanetSurfaceTempC` actualiza la temperatura aproximada de Mercurio, Venus, Marte, Júpiter y Saturno considerando su distancia real escalada (`auScaleRatio`).

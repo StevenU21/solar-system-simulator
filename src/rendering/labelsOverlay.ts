@@ -140,7 +140,7 @@ export function updateLabelsOverlay(
   const height = window.innerHeight;
   const showSolarLabels = state.cameraMode !== CameraMode.Earth;
 
-  if (showSolarLabels) {
+  if (showSolarLabels || state.cam.lockToSun) {
     if (state.sun.phase === SolarPhase.Subgiant) {
       overlay.sunText.textContent = 'Sol · Subgigante';
     } else if (state.sun.phase === SolarPhase.RedGiant) {

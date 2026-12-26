@@ -10,10 +10,15 @@ export function updateCameraTransform(ctx: SceneContext, state: SimulationState)
     focus.copy(ctx.earthSystemGroup.position);
   }
 
+  const effectiveYaw =
+    state.cameraMode === CameraMode.Earth && state.cam.lockToSun && !state.solar.engulfed
+      ? state.earthHelioAngle + Math.PI / 2 + state.cam.yaw
+      : state.cam.yaw;
+
   const cosPitch = Math.cos(state.cam.pitch);
   const sinPitch = Math.sin(state.cam.pitch);
-  const cosYaw = Math.cos(state.cam.yaw);
-  const sinYaw = Math.sin(state.cam.yaw);
+  const cosYaw = Math.cos(effectiveYaw);
+  const sinYaw = Math.sin(effectiveYaw);
 
   const camPos = new THREE.Vector3(
     focus.x + state.cam.distance * cosPitch * sinYaw,

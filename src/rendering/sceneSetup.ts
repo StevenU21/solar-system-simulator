@@ -112,12 +112,22 @@ function buildStarLayer(
   return new THREE.Points(geometry, material);
 }
 
-function createStarfield(): THREE.Group {
+function createStarfield(dotTexture: THREE.CanvasTexture): {
+  group: THREE.Group;
+  materials: THREE.PointsMaterial[];
+} {
   const group = new THREE.Group();
-  const dotTexture = createStarDotTexture();
-  group.add(buildStarLayer(2400, 2.0, 0.62, 950, 1450, 12345, dotTexture));
-  group.add(buildStarLayer(340, 4.2, 0.92, 850, 1100, 67890, dotTexture));
-  return group;
+  const farLayer = buildStarLayer(2400, 2.0, 0.62, 950, 1450, 12345, dotTexture);
+  const nearLayer = buildStarLayer(340, 4.2, 0.92, 850, 1100, 67890, dotTexture);
+  group.add(farLayer);
+  group.add(nearLayer);
+  return {
+    group,
+    materials: [
+      farLayer.material as THREE.PointsMaterial,
+      nearLayer.material as THREE.PointsMaterial
+    ]
+  };
 }
 
 function createOrbitRing(radiusUnits: number, colorHex: number, opacity: number): THREE.Line {
@@ -165,6 +175,7 @@ export function createSolarScene(
   initialIceCover: number
 ): SceneContext {
   const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x080e1c);
   const camera = new THREE.PerspectiveCamera(
     48,
     window.innerWidth / window.innerHeight,
@@ -179,6 +190,7 @@ export function createSolarScene(
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x080e1c, 1);
+  container.innerHTML = '';
   container.appendChild(renderer.domElement);
 
   const ambientLight = new THREE.AmbientLight(0x1e293b, 0.65);
@@ -188,17 +200,24 @@ export function createSolarScene(
   sunLight.position.set(0, 0, 0);
   scene.add(sunLight);
 
-  scene.add(createStarfield());
+  let starDotTexture = createStarDotTexture();
+  const starfield = createStarfield(starDotTexture);
+  scene.add(starfield.group);
 
+  let sunTexture = createPlanetTexture('sun');
   const sunMesh = new THREE.Mesh(
     new THREE.SphereGeometry(VISUAL_SCALES.SUN_VISUAL_RADIUS, 36, 36),
-    new THREE.MeshBasicMaterial({ map: createPlanetTexture('sun'), color: 0xffd27d })
+    new THREE.MeshBasicMaterial({ map: sunTexture, color: 0xffd27d })
   );
   scene.add(sunMesh);
 
+  let innerHaloTexture = createGlowSpriteTexture(
+    'rgba(255, 255, 255, 0.95)',
+    'rgba(255, 255, 255, 0.42)'
+  );
   const sunInnerHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: createGlowSpriteTexture('rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.42)'),
+      map: innerHaloTexture,
       color: 0xffd27d,
       blending: THREE.AdditiveBlending,
       transparent: true,
@@ -212,9 +231,10 @@ export function createSolarScene(
   );
   scene.add(sunInnerHalo);
 
+  let coronaTexture = createSolarCoronaTexture();
   const sunCoronaSprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: createSolarCoronaTexture(),
+      map: coronaTexture,
       color: 0xffd27d,
       blending: THREE.AdditiveBlending,
       transparent: true,
@@ -229,9 +249,13 @@ export function createSolarScene(
   );
   scene.add(sunCoronaSprite);
 
+  let outerAuraTexture = createGlowSpriteTexture(
+    'rgba(255, 255, 255, 0.24)',
+    'rgba(255, 255, 255, 0.07)'
+  );
   const sunOuterAura = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: createGlowSpriteTexture('rgba(255, 255, 255, 0.24)', 'rgba(255, 255, 255, 0.07)'),
+      map: outerAuraTexture,
       color: 0xffb36b,
       blending: THREE.AdditiveBlending,
       transparent: true,
@@ -314,7 +338,7 @@ export function createSolarScene(
   const earthSurface = createDynamicEarthSurface();
   renderDynamicEarthTexture(earthSurface, initialIceCover, 0, 0);
 
-  const moonTexture = createPlanetTexture('moon');
+  let moonTexture = createPlanetTexture('moon');
 
   const earthMesh = new THREE.Mesh(
     new THREE.SphereGeometry(VISUAL_SCALES.EARTH_VISUAL_RADIUS, 36, 36),
@@ -380,7 +404,7 @@ export function createSolarScene(
   const moonTrail = createTrail(0x38bdf8, 0.72);
   earthSystemGroup.add(moonTrail.line);
 
-  return {
+  const context: SceneContext = {
     scene,
     camera,
     renderer,
@@ -405,6 +429,63 @@ export function createSolarScene(
     earthSurface,
     moonTexture
   };
+
+  renderer.domElement.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+  });
+
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    renderer.setClearColor(0x080e1c, 1);
+
+    const oldTextures = [
+      starDotTexture,
+      sunTexture,
+      innerHaloTexture,
+      coronaTexture,
+      outerAuraTexture,
+      moonTexture
+    ];
+
+    starDotTexture = createStarDotTexture();
+    for (const mat of starfield.materials) {
+      mat.map = starDotTexture;
+      mat.needsUpdate = true;
+    }
+
+    sunTexture = createPlanetTexture('sun');
+    sunMesh.material.map = sunTexture;
+    sunMesh.material.needsUpdate = true;
+
+    innerHaloTexture = createGlowSpriteTexture(
+      'rgba(255, 255, 255, 0.95)',
+      'rgba(255, 255, 255, 0.42)'
+    );
+    sunInnerHalo.material.map = innerHaloTexture;
+    sunInnerHalo.material.needsUpdate = true;
+
+    coronaTexture = createSolarCoronaTexture();
+    sunCoronaSprite.material.map = coronaTexture;
+    sunCoronaSprite.material.needsUpdate = true;
+
+    outerAuraTexture = createGlowSpriteTexture(
+      'rgba(255, 255, 255, 0.24)',
+      'rgba(255, 255, 255, 0.07)'
+    );
+    sunOuterAura.material.map = outerAuraTexture;
+    sunOuterAura.material.needsUpdate = true;
+
+    moonTexture = createPlanetTexture('moon');
+    moonMesh.material.map = moonTexture;
+    moonMesh.material.needsUpdate = true;
+    context.moonTexture = moonTexture;
+
+    earthSurface.texture.needsUpdate = true;
+    for (const oldTex of oldTextures) {
+      oldTex.dispose();
+    }
+  });
+
+  return context;
 }
 
 export function clearHelioTrail(ctx: SceneContext): void {

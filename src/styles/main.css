@@ -60,6 +60,15 @@
     background: rgba(148, 184, 238, 0.42);
 }
 
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 input[type="range"] {
     -webkit-appearance: none;
     appearance: none;

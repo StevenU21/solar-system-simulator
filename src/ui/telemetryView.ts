@@ -216,8 +216,16 @@ function renderHeaderHud(
   state: SimulationState,
   telemetry: TelemetrySnapshot
 ): void {
-  requireElement('hdr-time').textContent =
-    `Día ${Math.floor(state.daysElapsed).toLocaleString('es')} · Año ${telemetry.yearsElapsed.toFixed(1)}`;
+  const hdrTime = requireElement('hdr-time');
+  if (state.sun.epochYearOffset > 0) {
+    const futureYear = state.sun.epochYearOffset + state.sun.elapsedYears;
+    const wholeYear = Math.floor(futureYear);
+    const dayOfYear = Math.floor((futureYear - wholeYear) * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
+    hdrTime.textContent = `Año +${wholeYear.toLocaleString('es')} · Día ${dayOfYear}`;
+  } else {
+    hdrTime.textContent =
+      `Día ${Math.floor(state.daysElapsed).toLocaleString('es')} · Año ${telemetry.yearsElapsed.toFixed(1)}`;
+  }
   syncSimulationStatusBadge(state);
 }
 

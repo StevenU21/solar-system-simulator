@@ -111,6 +111,15 @@ runTest('Equilibrio base Tierra-Luna (20 años)', () => {
   assert(Boolean(neptune) && !neptune!.ejected && neptune!.eccentricity < 0.01, 'Neptuno debe estar ligado y estable');
   assert(uranus!.estimatedTempC < -150, `Urano debe estar frío (< -150 °C), obtenido ${uranus!.estimatedTempC.toFixed(1)}`);
   assert(neptune!.estimatedTempC < -150, `Neptuno debe estar frío (< -150 °C), obtenido ${neptune!.estimatedTempC.toFixed(1)}`);
+  const snap = computeTelemetrySnapshot(state);
+  assert(
+    snap.earthOrbitalSpeedKmS >= 29.0 && snap.earthOrbitalSpeedKmS <= 30.5,
+    `Traslación terrestre esperada en [29.0, 30.5] km/s, obtenida ${snap.earthOrbitalSpeedKmS.toFixed(2)}`
+  );
+  assert(
+    snap.earthRotationSpeedKmH >= 1660 && snap.earthRotationSpeedKmH <= 1690,
+    `Rotación terrestre esperada en [1660, 1690] km/h, obtenida ${snap.earthRotationSpeedKmH.toFixed(1)}`
+  );
 });
 
 runTest('Muerte del Sol en 500 años (1.00 UA y 0.72 UA)', () => {

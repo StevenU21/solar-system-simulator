@@ -306,6 +306,22 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
       Math.max(0.002, state.solar.rAU * state.solar.rAU);
   const liveBrightnessMultiplier = fullBrightnessMultiplier * Math.pow(phase.illum, 1.35);
 
+  const earthSpeedAU = Math.hypot(state.solar.vxAU, state.solar.vzAU);
+  const earthOrbitalSpeedKmS = state.solar.engulfed
+    ? 0
+    : (earthSpeedAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400;
+  const muSun =
+    state.gravityMultiplier *
+    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
+    state.sun.massSolar;
+  const earthSolarPeriodDays =
+    state.solar.engulfed || state.solar.escaped
+      ? 0
+      : 2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.05, state.solar.rAU), 3) / Math.max(1e-9, muSun));
+  const earthRotationSpeedKmH = state.solar.engulfed
+    ? 0
+    : (2 * Math.PI * PHYSICS_CONSTANTS.EARTH_RADIUS_KM * state.earthRadius) / 23.9345;
+
   const satelliteLabel = protoActive
     ? 'Proto-Luna'
     : collidedNoMoon
@@ -338,6 +354,9 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     liveBrightnessMultiplier,
     phase,
     satelliteLabel,
-    hasActiveSatellite: !collidedNoMoon
+    hasActiveSatellite: !collidedNoMoon,
+    earthOrbitalSpeedKmS,
+    earthSolarPeriodDays,
+    earthRotationSpeedKmH
   };
 }

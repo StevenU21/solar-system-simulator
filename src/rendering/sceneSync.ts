@@ -268,7 +268,12 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       0,
       body.zAU * VISUAL_SCALES.AU_TO_UNITS
     );
-    planet.mesh.rotation.y += 0.008;
+    const rotSign = planet.config.rotationPeriodHours < 0 ? -1 : 1;
+    const rotStep = Math.max(
+      0.0018,
+      Math.min(0.02, 0.2 / Math.abs(planet.config.rotationPeriodHours))
+    );
+    planet.mesh.rotation.y += rotSign * rotStep;
     if (planet.trail) {
       appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 220);
     }

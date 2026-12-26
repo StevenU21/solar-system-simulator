@@ -275,6 +275,8 @@ export interface SolarPlanetConfig {
   readonly realDistanceAU: number;
   readonly radiusEarthUnits: number;
   readonly surfaceGravityG: number;
+  readonly rotationPeriodHours: number;
+  readonly rotationSpeedKmH: number;
   readonly funFact: string;
 }
 
@@ -336,6 +338,9 @@ export interface TelemetrySnapshot {
   phase: MoonPhaseInfo;
   satelliteLabel: string;
   hasActiveSatellite: boolean;
+  earthOrbitalSpeedKmS: number;
+  earthSolarPeriodDays: number;
+  earthRotationSpeedKmH: number;
 }
 
 export interface SolarStepResult {

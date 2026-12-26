@@ -27,6 +27,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 0.39,
     radiusEarthUnits: 0.38,
     surfaceGravityG: 0.38,
+    rotationPeriodHours: 1407.6,
+    rotationSpeedKmH: 10.9,
     funFact: 'Su núcleo metálico ocupa cerca del 85% de su radio y casi no retiene atmósfera.'
   }),
   Object.freeze({
@@ -42,6 +44,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 0.72,
     radiusEarthUnits: 0.95,
     surfaceGravityG: 0.9,
+    rotationPeriodHours: -5832.5,
+    rotationSpeedKmH: 6.5,
     funFact: 'Un efecto invernadero extremo mantiene su superficie más caliente que Mercurio.'
   }),
   Object.freeze({
@@ -57,6 +61,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 1.52,
     radiusEarthUnits: 0.53,
     surfaceGravityG: 0.38,
+    rotationPeriodHours: 24.62,
+    rotationSpeedKmH: 868,
     funFact: 'Alberga el Monte Olimpo, el volcán más alto del Sistema Solar con unos 22 km.'
   }),
   Object.freeze({
@@ -72,6 +78,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 5.2,
     radiusEarthUnits: 11.2,
     surfaceGravityG: 2.53,
+    rotationPeriodHours: 9.93,
+    rotationSpeedKmH: 45583,
     funFact: 'Tiene más del doble de masa que todos los demás planetas juntos y moldea órbitas interiores.'
   }),
   Object.freeze({
@@ -88,6 +96,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 9.5,
     radiusEarthUnits: 9.45,
     surfaceGravityG: 1.07,
+    rotationPeriodHours: 10.7,
+    rotationSpeedKmH: 36840,
     funFact: 'Sus anillos están hechos sobre todo de hielo de agua; se subliman si el Sol se expande.'
   }),
   Object.freeze({
@@ -103,6 +113,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 19.2,
     radiusEarthUnits: 4.01,
     surfaceGravityG: 0.89,
+    rotationPeriodHours: -17.24,
+    rotationSpeedKmH: 9320,
     funFact: 'Su eje de rotación está inclinado 98°, por lo que rueda prácticamente de lado en su órbita.'
   }),
   Object.freeze({
@@ -118,6 +130,8 @@ export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
     realDistanceAU: 30.1,
     radiusEarthUnits: 3.88,
     surfaceGravityG: 1.14,
+    rotationPeriodHours: 16.11,
+    rotationSpeedKmH: 9719,
     funFact: 'Registra vientos supersónicos de más de 2,000 km/h pese a recibir mínima luz solar.'
   })
 ]);

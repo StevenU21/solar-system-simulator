@@ -104,6 +104,24 @@ export function renderOrbitTab(
     ? `Baricentro: ${telemetry.barycenterOffsetKm < 1000 ? `${Math.round(telemetry.barycenterOffsetKm)} km` : `${(telemetry.barycenterOffsetKm / 1000).toFixed(1)}k km`}`
     : 'Sin satélite';
 
+  requireElement('orb-earth-trans').textContent = state.solar.engulfed
+    ? '--'
+    : `${telemetry.earthOrbitalSpeedKmS.toFixed(1)} km/s`;
+  requireElement('orb-earth-year').textContent = state.solar.engulfed
+    ? 'Vaporizada'
+    : state.solar.escaped
+      ? 'Escape solar'
+      : telemetry.earthSolarPeriodDays >= 730
+        ? `Año: ${(telemetry.earthSolarPeriodDays / 365.25).toFixed(1)} a`
+        : `Año: ${Math.round(telemetry.earthSolarPeriodDays)} d`;
+
+  requireElement('orb-earth-rot').textContent = state.solar.engulfed
+    ? '--'
+    : `${Math.round(telemetry.earthRotationSpeedKmH).toLocaleString('es')} km/h`;
+  requireElement('orb-earth-day').textContent = state.solar.engulfed
+    ? 'Vaporizada'
+    : 'Día: 23.9 h';
+
   const gEarth = telemetry.earthSurfaceGravityRel;
   const gMoon = telemetry.moonSurfaceGravityRel;
   requireElement('phys-earth-g').textContent =

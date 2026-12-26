@@ -12,6 +12,13 @@ function formatOrbitalPeriod(days: number): string {
   return `${days.toFixed(0)} días`;
 }
 
+function formatRotationPeriod(hours: number): string {
+  const isRetro = hours < 0;
+  const absH = Math.abs(hours);
+  const label = absH >= 48 ? `${(absH / 24).toFixed(absH >= 240 ? 0 : 1)} d` : `${absH.toFixed(1)} h`;
+  return isRetro ? `${label} · retr.` : label;
+}
+
 export function syncPlanetInspectorControls(state: SimulationState): void {
   const name = state.selectedPlanetName;
   if (!name) {
@@ -103,20 +110,32 @@ export function renderPlanetInspector(state: SimulationState): void {
   requireElement('pi-temp-note').textContent = tempNote;
 
   const vAU = Math.hypot(body.vxAU, body.vzAU);
-  const speedKmS = (vAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400;
+  const speedKmS =
+    ((vAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400) /
+    Math.sqrt(Math.max(0.01, scaleRatio));
   const muSun =
     state.gravityMultiplier *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     state.sun.massSolar;
-  const periodDays =
-    2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.25, rAU), 3) / Math.max(1e-9, muSun));
+  const realPeriodDays =
+    2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.25, realAU), 3) / Math.max(1e-9, muSun));
   requireElement('pi-speed').textContent = `${speedKmS.toFixed(1)} km/s`;
-  requireElement('pi-period').textContent = `Periodo: ${formatOrbitalPeriod(periodDays)}`;
+  requireElement('pi-period').textContent = `Periodo: ${formatOrbitalPeriod(realPeriodDays)}`;
+
+  const rotSpeedLabel =
+    config.rotationSpeedKmH >= 100
+      ? Math.round(config.rotationSpeedKmH).toLocaleString('es')
+      : config.rotationSpeedKmH.toFixed(1);
+  requireElement('pi-rot-speed').textContent = `${rotSpeedLabel} km/h`;
+  requireElement('pi-rot-period').textContent = `Día: ${formatRotationPeriod(config.rotationPeriodHours)}`;
 
   const effectiveMassEarth = config.massEarthUnits * body.massMultiplier;
   const effectiveG = config.surfaceGravityG * body.massMultiplier;
   requireElement('pi-ecc').textContent = `e = ${body.eccentricity.toFixed(3)}`;
-  requireElement('pi-gravity').textContent = `${effectiveG.toFixed(2)} g · ${effectiveMassEarth >= 10 ? effectiveMassEarth.toFixed(0) : effectiveMassEarth.toFixed(2)} M⊕`;
+  requireElement('pi-mass-summary').textContent =
+    `Masa: ${effectiveMassEarth >= 10 ? effectiveMassEarth.toFixed(0) : effectiveMassEarth.toFixed(2)} M⊕`;
+  requireElement('pi-gravity').textContent = `${effectiveG.toFixed(2)} g`;
+  requireElement('pi-radius-val').textContent = `Radio: ${config.radiusEarthUnits.toFixed(2)} R⊕`;
 
   if (document.activeElement?.id !== 'pi-dist-slider') {
     const clampedDist = Math.max(0.25, Math.min(7.5, rAU));

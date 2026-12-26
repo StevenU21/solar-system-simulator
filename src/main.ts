@@ -87,6 +87,7 @@ import {
   syncClimateButtons,
   syncLabelsButton,
   syncMoonDistanceUI,
+  syncPerfButton,
   syncPhysicsSliders,
   syncPlayPauseButton,
   syncSolarDeathButton,
@@ -95,6 +96,7 @@ import {
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
+import { createPerfMonitor } from './ui/perfMonitor';
 import { renderTelemetry, syncSimulationStatusBadge } from './ui/telemetryView';
 import { showToast } from './ui/toast';
 
@@ -105,11 +107,13 @@ function bootstrap(): () => void {
   const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'));
   const asteroids = createAsteroids(sceneCtx.scene);
   const collisionEffects = createCollisionEffectsState();
+  const perfMonitor = createPerfMonitor(sceneCtx.renderer);
 
   let lastFrameTime = performance.now();
   let uiFrameCounter = 0;
   let rafId = 0;
   let disposed = false;
+  let showPerf = true;
 
   const refreshTelemetry = (): void => {
     renderTelemetry(state, computeTelemetrySnapshot(state));
@@ -552,6 +556,12 @@ function bootstrap(): () => void {
     onToggleLabels: () => {
       state.showLabels = !state.showLabels;
       syncLabelsButton(state.showLabels);
+    },
+
+    onTogglePerf: () => {
+      showPerf = !showPerf;
+      perfMonitor.setVisible(showPerf);
+      syncPerfButton(showPerf);
     }
   });
 
@@ -560,6 +570,7 @@ function bootstrap(): () => void {
       return;
     }
     rafId = requestAnimationFrame(animate);
+    perfMonitor.beginFrame(now);
     const dtSec = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
@@ -603,13 +614,16 @@ function bootstrap(): () => void {
     stepCollisionDebris(collisionEffects, state, dtSec);
     updateSceneTransforms(sceneCtx, state);
     updateCameraTransform(sceneCtx, state);
+    perfMonitor.beginGpuPass();
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
+    perfMonitor.endGpuPass();
     updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, state);
 
     uiFrameCounter++;
     if (uiFrameCounter % 5 === 0) {
       refreshTelemetry();
     }
+    perfMonitor.endFrame();
   };
 
   rebuildSolarOrbit(1.0);
@@ -622,6 +636,8 @@ function bootstrap(): () => void {
   state.cam.lockToSun = false;
   syncSunLockButton(false);
   syncLabelsButton(state.showLabels);
+  syncPerfButton(showPerf);
+  perfMonitor.setVisible(showPerf);
   syncEarthClimateVisuals(sceneCtx, state);
   refreshTelemetry();
 

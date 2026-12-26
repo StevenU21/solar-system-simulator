@@ -4,17 +4,25 @@ import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 
 export interface AsteroidBody {
-  mesh: THREE.Mesh;
   xAU: number;
   zAU: number;
   vxAU: number;
   vzAU: number;
   yOffset: number;
+  rotY: number;
   cooldownDays: number;
 }
 
-export function createAsteroids(scene: THREE.Scene): AsteroidBody[] {
+export interface AsteroidField {
+  mesh: THREE.InstancedMesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
+  bodies: AsteroidBody[];
+}
+
+const dummy = new THREE.Object3D();
+
+export function createAsteroids(scene: THREE.Scene): AsteroidField {
   const rand = createSeededRandom(888);
+  const count = 36;
   const geometry = new THREE.DodecahedronGeometry(0.26, 0);
   const material = new THREE.MeshStandardMaterial({
     color: 0xfb923c,
@@ -23,34 +31,41 @@ export function createAsteroids(scene: THREE.Scene): AsteroidBody[] {
     roughness: 0.8
   });
 
-  const asteroids: AsteroidBody[] = [];
-  for (let i = 0; i < 36; i++) {
-    const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  const bodies: AsteroidBody[] = [];
+
+  for (let i = 0; i < count; i++) {
     const au = 0.82 + rand() * 0.42;
     const angle = rand() * Math.PI * 2;
     const rUnits = au * VISUAL_SCALES.AU_TO_UNITS;
     const vCirc = Math.sqrt(PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 / au);
     const yOffset = (rand() - 0.5) * 3.5;
 
-    mesh.position.set(Math.cos(angle) * rUnits, (rand() - 0.5) * 4, -Math.sin(angle) * rUnits);
-    scene.add(mesh);
+    dummy.position.set(Math.cos(angle) * rUnits, yOffset, -Math.sin(angle) * rUnits);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
 
-    asteroids.push({
-      mesh,
+    bodies.push({
       xAU: Math.cos(angle) * au,
       zAU: -Math.sin(angle) * au,
       vxAU: -Math.sin(angle) * vCirc * (0.94 + rand() * 0.12),
       vzAU: -Math.cos(angle) * vCirc * (0.94 + rand() * 0.12),
       yOffset,
+      rotY: rand() * Math.PI * 2,
       cooldownDays: 0
     });
   }
 
-  return asteroids;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return { mesh, bodies };
 }
 
 export function stepAsteroids(
-  asteroids: AsteroidBody[],
+  field: AsteroidField,
   state: SimulationState,
   dtDays: number
 ): number {
@@ -68,7 +83,8 @@ export function stepAsteroids(
   const minR = Math.max(0.25, state.sun.engulfRadiusAU * 1.06);
   let deflections = 0;
 
-  for (const asteroid of asteroids) {
+  for (let i = 0; i < field.bodies.length; i++) {
+    const asteroid = field.bodies[i];
     if (asteroid.cooldownDays > 0) {
       asteroid.cooldownDays -= step;
     }
@@ -113,13 +129,18 @@ export function stepAsteroids(
       asteroid.vzAU = -Math.cos(angle) * vCirc;
     }
 
-    asteroid.mesh.position.set(
+    asteroid.rotY += 0.02;
+    dummy.position.set(
       asteroid.xAU * VISUAL_SCALES.AU_TO_UNITS,
       asteroid.yOffset,
       asteroid.zAU * VISUAL_SCALES.AU_TO_UNITS
     );
-    asteroid.mesh.rotation.y += 0.02;
+    dummy.rotation.set(0, asteroid.rotY, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    field.mesh.setMatrixAt(i, dummy.matrix);
   }
 
+  field.mesh.instanceMatrix.needsUpdate = true;
   return deflections;
 }

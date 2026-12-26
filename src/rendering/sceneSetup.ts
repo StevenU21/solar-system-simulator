@@ -8,8 +8,13 @@ import {
   getHillRadiusKm
 } from '../physics/orbitalMath';
 import { SimulationState, SolarPlanetConfig } from '../types/simulation';
-import { createSeededRandom } from '../utils/random';
 import { createAtmosphereMaterial, updateAtmosphereMaterial } from './atmosphere';
+import {
+  createDeepSpace,
+  DeepSpaceContext,
+  refreshDeepSpaceTextures,
+  updateDeepSpace
+} from './deepSpace';
 import {
   createDynamicEarthSurface,
   createGlowSpriteTexture,
@@ -55,79 +60,9 @@ export interface SceneContext {
   moonTrail: TrailBuffer;
   earthHelioTrail: TrailBuffer;
   planets: SolarPlanetEntity[];
+  deepSpace: DeepSpaceContext;
   earthSurface: DynamicEarthSurface;
   moonTexture: THREE.CanvasTexture;
-}
-
-function buildStarLayer(
-  count: number,
-  size: number,
-  opacity: number,
-  minRadius: number,
-  radiusSpan: number,
-  seed: number,
-  dotTexture: THREE.CanvasTexture
-): THREE.Points {
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const rand = createSeededRandom(seed);
-
-  for (let i = 0; i < count; i++) {
-    const r = minRadius + rand() * radiusSpan;
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = r * Math.cos(phi);
-    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-
-    const tint = rand();
-    if (tint < 0.22) {
-      colors[i * 3] = 0.78;
-      colors[i * 3 + 1] = 0.88;
-      colors[i * 3 + 2] = 1.0;
-    } else if (tint > 0.84) {
-      colors[i * 3] = 1.0;
-      colors[i * 3 + 1] = 0.9;
-      colors[i * 3 + 2] = 0.76;
-    } else {
-      const lum = 0.78 + rand() * 0.22;
-      colors[i * 3] = lum;
-      colors[i * 3 + 1] = lum;
-      colors[i * 3 + 2] = Math.min(1.0, lum + 0.04);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const material = new THREE.PointsMaterial({
-    size,
-    map: dotTexture,
-    vertexColors: true,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  return new THREE.Points(geometry, material);
-}
-
-function createStarfield(dotTexture: THREE.CanvasTexture): {
-  group: THREE.Group;
-  materials: THREE.PointsMaterial[];
-} {
-  const group = new THREE.Group();
-  const farLayer = buildStarLayer(2400, 2.0, 0.62, 950, 1450, 12345, dotTexture);
-  const nearLayer = buildStarLayer(340, 4.2, 0.92, 850, 1100, 67890, dotTexture);
-  group.add(farLayer);
-  group.add(nearLayer);
-  return {
-    group,
-    materials: [
-      farLayer.material as THREE.PointsMaterial,
-      nearLayer.material as THREE.PointsMaterial
-    ]
-  };
 }
 
 function createOrbitRing(radiusUnits: number, colorHex: number, opacity: number): THREE.Line {
@@ -180,7 +115,7 @@ export function createSolarScene(
     48,
     window.innerWidth / window.innerHeight,
     0.1,
-    6500
+    14000
   );
 
   const renderer = new THREE.WebGLRenderer({
@@ -188,7 +123,7 @@ export function createSolarScene(
     powerPreference: 'high-performance'
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(0x080e1c, 1);
   container.innerHTML = '';
   container.appendChild(renderer.domElement);
@@ -201,8 +136,9 @@ export function createSolarScene(
   scene.add(sunLight);
 
   let starDotTexture = createStarDotTexture();
-  const starfield = createStarfield(starDotTexture);
-  scene.add(starfield.group);
+  const deepSpace = createDeepSpace(starDotTexture, renderer.getPixelRatio());
+  scene.background = deepSpace.milkyWayCube;
+  scene.add(deepSpace.group);
 
   let sunTexture = createPlanetTexture('sun');
   const sunMesh = new THREE.Mesh(
@@ -426,6 +362,7 @@ export function createSolarScene(
     moonTrail,
     earthHelioTrail,
     planets,
+    deepSpace,
     earthSurface,
     moonTexture
   };
@@ -447,10 +384,7 @@ export function createSolarScene(
     ];
 
     starDotTexture = createStarDotTexture();
-    for (const mat of starfield.materials) {
-      mat.map = starDotTexture;
-      mat.needsUpdate = true;
-    }
+    refreshDeepSpaceTextures(deepSpace, starDotTexture, scene);
 
     sunTexture = createPlanetTexture('sun');
     sunMesh.material.map = sunTexture;
@@ -662,6 +596,7 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
 
 export function updateSceneTransforms(ctx: SceneContext, state: SimulationState): void {
   syncSolarVisuals(ctx, state);
+  updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar);
   ctx.sunMesh.rotation.y += 0.002;
   ctx.sunCoronaSprite.material.rotation += 0.0008;
 

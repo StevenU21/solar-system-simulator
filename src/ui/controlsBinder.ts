@@ -32,6 +32,7 @@ export interface ControlActions {
   onResetSimulation: () => void;
   onSelectTelemetryTab: (tab: TelemetryTab) => void;
   onToggleLabels: () => void;
+  onTogglePerf: () => void;
 }
 
 const PLAY_ICON_SVG =
@@ -100,6 +101,17 @@ export function syncSunLockButton(locked: boolean): void {
   btn.className = locked
     ? 'px-2 py-1 rounded-lg text-[11px] font-medium text-[#f4b860] bg-[#f4b860]/15 border border-[#f4b860]/45 transition flex items-center gap-1.5'
     : 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
+}
+
+export function syncPerfButton(visible: boolean): void {
+  const btn = requireElement('btn-toggle-perf');
+  btn.className = visible
+    ? 'px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition flex items-center gap-1.5'
+    : 'px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-400 hover:text-white hover:bg-blue-300/10 transition flex items-center gap-1.5';
+  const icon = btn.querySelector('svg');
+  if (icon) {
+    icon.classList.toggle('text-[#5eb8ff]', visible);
+  }
 }
 
 export function syncLabelsButton(showLabels: boolean): void {
@@ -293,6 +305,10 @@ export function bindControls(actions: ControlActions): void {
 
   toggleHudBtn.addEventListener('click', toggleCleanHud);
 
+  requireElement('btn-toggle-perf').addEventListener('click', () => {
+    actions.onTogglePerf();
+  });
+
   requireElement('btn-toggle-labels').addEventListener('click', () => {
     actions.onToggleLabels();
   });
@@ -323,6 +339,8 @@ export function bindControls(actions: ControlActions): void {
       actions.onToggleSunLock();
     } else if (key === 'l') {
       actions.onToggleLabels();
+    } else if (key === 'p') {
+      actions.onTogglePerf();
     } else if (key === 'h') {
       toggleCleanHud();
     } else if (key === 'r') {

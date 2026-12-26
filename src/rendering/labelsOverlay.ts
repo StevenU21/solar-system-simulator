@@ -14,6 +14,9 @@ export interface LabelsOverlay {
   earthText: HTMLSpanElement;
   moon: HTMLDivElement;
   protoMoon: HTMLDivElement;
+  kuiper: HTMLDivElement;
+  oort: HTMLDivElement;
+  proxima: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
@@ -73,6 +76,27 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   );
   container.appendChild(protoMoon.root);
 
+  const kuiper = createLabelElement(
+    'Cinturón de Kuiper',
+    'w-1 h-1 rounded-full bg-sky-300/60',
+    'text-[9px] font-mono-tech text-sky-200/70 tracking-widest uppercase'
+  );
+  container.appendChild(kuiper.root);
+
+  const oort = createLabelElement(
+    'Nube de Oort',
+    'w-1.5 h-1.5 rounded-full border border-sky-200/50',
+    'text-[9px] font-mono-tech text-sky-100/75 tracking-widest uppercase'
+  );
+  container.appendChild(oort.root);
+
+  const proxima = createLabelElement(
+    'Próxima Centauri · 4.24 al',
+    'w-1.5 h-1.5 rounded-full bg-orange-400',
+    'text-[10px] font-mono-tech text-orange-200/90 tracking-wider uppercase'
+  );
+  container.appendChild(proxima.root);
+
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
@@ -92,6 +116,9 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
     earthText: earth.textSpan,
     moon: moon.root,
     protoMoon: protoMoon.root,
+    kuiper: kuiper.root,
+    oort: oort.root,
+    proxima: proxima.root,
     planets
   };
 }
@@ -228,5 +255,26 @@ export function updateLabelsOverlay(
       height,
       planet.config.visualRadius + 2.4
     );
+  }
+
+  const isSolar = state.cameraMode === CameraMode.Solar;
+  const dist = state.cam.distance;
+
+  if (isSolar && dist >= 480 && dist < 1900) {
+    positionLabel(overlay.kuiper, ctx.deepSpace.kuiperLabelPos, ctx.camera, width, height, 0);
+  } else {
+    overlay.kuiper.style.display = 'none';
+  }
+
+  if (isSolar && dist >= 1100) {
+    positionLabel(overlay.oort, ctx.deepSpace.oortLabelPos, ctx.camera, width, height, 0);
+  } else {
+    overlay.oort.style.display = 'none';
+  }
+
+  if (isSolar && dist >= 900) {
+    positionLabel(overlay.proxima, ctx.deepSpace.proximaWorldPos, ctx.camera, width, height, 65);
+  } else {
+    overlay.proxima.style.display = 'none';
   }
 }

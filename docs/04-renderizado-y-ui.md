@@ -45,6 +45,16 @@ No se descargan imágenes externas. Todo se pinta en `Canvas 2D` con semilla det
 
 Un `ShaderMaterial` aditivo (`FrontSide`, `depthWrite: false`) calcula el borde Fresnel modulado por el ángulo hacia el Sol: mantiene un contorno sutil (`0.28`) incluso en el lado nocturno y se intensifica (`1.15`) en el terminador diurno. Los materiales `MeshStandardMaterial` de la Tierra y la Luna añaden un `emissive` tenue (`0x0b1729` / `0x111827`) para conservar legibilidad en fases cercanas a `0%`.
 
+### Espacio profundo y vecindario solar (`src/rendering/deepSpace.ts`)
+
+Para evitar un fondo plano al alejar la cámara en `Sistema`, el módulo `deepSpace.ts` añade cinco capas visuales concéntricas (sin carga física por partícula y todas refrescadas en `webglcontextrestored`):
+
+- **Cinturón Principal de Asteroides (`1.95 – 2.45 UA`):** `320` rocas 3D irregulares iluminadas por el Sol (`InstancedMesh`) más `750` motas finas rotando entre Marte y Júpiter.
+- **Cinturón de Kuiper (`4.85 – 6.85 UA`):** `260` cuerpos helados 3D (`InstancedMesh`) más `900` motas finas más allá de Saturno (etiqueta visible en `Sistema` entre `480` y `1,900` de distancia).
+- **Nube de Oort (`1,500 – 2,600 u`):** cascarón esférico hueco de `1,100` motas oculto en `Tierra`/`Interior` que emerge con suavidad al alejar el zoom en `Sistema` (`>= 750`, etiqueta desde `1,100`).
+- **Próxima Centauri · Alfa Centauri A/B:** punto enana roja y par binario vecino fuera de la Nube de Oort (etiqueta `Próxima Centauri · 4.24 al` desde `900`).
+- **Vía Láctea y estrellas profundas:** esfera celeste (`9,800 u`) inclinada `~60°` con shader GLSL 3D procedural fBm sin costuras UV ni bandas borrosas, y `3,400` estrellas con shader de magnitud por ley de potencias (`1.15–4.25 px`).
+
 ### Etiquetas 2D proyectadas (`src/rendering/labelsOverlay.ts`)
 
 Proyecta las posiciones 3D del Sol, los planetas exteriores/interiores, la Tierra (con retículo azul) y la Luna a coordenadas de pantalla mediante `Vector3.project(camera)`. En vista `Tierra` muestra `Tierra` y `Luna`; en `Interior` y `Sistema` oculta la Luna para evitar solapamientos y muestra `Sol` y los planetas del catálogo.
@@ -99,7 +109,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 
 ### Barra superior, dock inferior y atajos de teclado
 
-- **Barra superior:** estado real de la simulación (`EN VIVO` / `PAUSA` / `COLISIÓN`), contador temporal y botones para colapsar el panel izquierdo, derecho, etiquetas (`L`) o activar el modo observación limpia (`H`).
+- **Barra superior:** estado real de la simulación (`EN VIVO` / `PAUSA` / `COLISIÓN`), contador temporal, monitor de rendimiento (`src/ui/perfMonitor.ts` con `FPS`, `RAM` de JS Heap, `CPU` como tiempo JS por frame y `%` del presupuesto de `16.7 ms`, y `GPU` vía `EXT_disjoint_timer_query_webgl2` o draw calls/triángulos reales) y botones para colapsar paneles, monitor (`P`), etiquetas (`L`) u modo observación limpia (`H`).
 - **Dock inferior unificado:** selector de cámara (`Tierra`, `Interior`, `Sistema`) junto con controles de reproducción, escala temporal, velocidad, `+10a` y `Restaurar`.
 - **Atajos de teclado** (desactivados cuando el foco está en un `input`, `select` o `textarea`):
 
@@ -108,6 +118,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 | `Espacio` | Pausar o reanudar la simulación |
 | `1` / `2` / `3` | Cambiar cámara (`Tierra`, `Interior`, `Sistema`) |
 | `F` | Fijar o liberar la cámara mirando al Sol desde la Tierra |
+| `P` | Mostrar u ocultar el monitor de rendimiento (`FPS / RAM / CPU / GPU`) |
 | `L` | Mostrar u ocultar etiquetas celestes proyectadas en 2D |
 | `H` | Mostrar u ocultar ambos paneles laterales (modo observación) |
 | `R` | Restaurar simulación completa a condiciones iniciales |

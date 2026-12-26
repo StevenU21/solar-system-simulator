@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SOLAR_PLANETS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
-import { CameraMode, OrbitStatus } from '../config/enums';
+import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { computeClimateVisualFactors } from '../physics/climateEngine';
 import {
   computeTidalMultiplier,
@@ -25,6 +25,7 @@ export interface SolarPlanetEntity {
   config: SolarPlanetConfig;
   mesh: THREE.Mesh;
   trail?: TrailBuffer;
+  saturnRingsMesh?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 }
 
 export interface TrailBuffer {
@@ -36,8 +37,13 @@ export interface SceneContext {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
-  sunMesh: THREE.Mesh;
+  sunLight: THREE.PointLight;
+  sunMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  sunInnerHalo: THREE.Sprite;
   sunCoronaSprite: THREE.Sprite;
+  sunOuterAura: THREE.Sprite;
+  nebulaInnerMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  nebulaOuterMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   earthSystemGroup: THREE.Group;
   earthMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   earthAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -163,7 +169,7 @@ export function createSolarScene(
     48,
     window.innerWidth / window.innerHeight,
     0.1,
-    4000
+    6500
   );
 
   const renderer = new THREE.WebGLRenderer({
@@ -186,28 +192,30 @@ export function createSolarScene(
 
   const sunMesh = new THREE.Mesh(
     new THREE.SphereGeometry(VISUAL_SCALES.SUN_VISUAL_RADIUS, 36, 36),
-    new THREE.MeshBasicMaterial({ map: createPlanetTexture('sun') })
+    new THREE.MeshBasicMaterial({ map: createPlanetTexture('sun'), color: 0xffd27d })
   );
   scene.add(sunMesh);
 
-  const innerHalo = new THREE.Sprite(
+  const sunInnerHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: createGlowSpriteTexture('rgba(255, 251, 214, 0.95)', 'rgba(251, 146, 60, 0.42)'),
+      map: createGlowSpriteTexture('rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.42)'),
+      color: 0xffd27d,
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false
     })
   );
-  innerHalo.scale.set(
+  sunInnerHalo.scale.set(
     VISUAL_SCALES.SUN_VISUAL_RADIUS * 2.9,
     VISUAL_SCALES.SUN_VISUAL_RADIUS * 2.9,
     1
   );
-  scene.add(innerHalo);
+  scene.add(sunInnerHalo);
 
   const sunCoronaSprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: createSolarCoronaTexture(),
+      color: 0xffd27d,
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false,
@@ -221,20 +229,49 @@ export function createSolarScene(
   );
   scene.add(sunCoronaSprite);
 
-  const outerAura = new THREE.Sprite(
+  const sunOuterAura = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: createGlowSpriteTexture('rgba(249, 138, 42, 0.24)', 'rgba(180, 83, 9, 0.07)'),
+      map: createGlowSpriteTexture('rgba(255, 255, 255, 0.24)', 'rgba(255, 255, 255, 0.07)'),
+      color: 0xffb36b,
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false
     })
   );
-  outerAura.scale.set(
+  sunOuterAura.scale.set(
     VISUAL_SCALES.SUN_VISUAL_RADIUS * 9.8,
     VISUAL_SCALES.SUN_VISUAL_RADIUS * 9.8,
     1
   );
-  scene.add(outerAura);
+  scene.add(sunOuterAura);
+
+  const nebulaInnerMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 32, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    })
+  );
+  nebulaInnerMesh.visible = false;
+  scene.add(nebulaInnerMesh);
+
+  const nebulaOuterMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 32, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    })
+  );
+  nebulaOuterMesh.visible = false;
+  scene.add(nebulaOuterMesh);
 
   const planets: SolarPlanetEntity[] = SOLAR_PLANETS.map((config) => {
     scene.add(createOrbitRing(config.au * VISUAL_SCALES.AU_TO_UNITS, config.colorHex, 0.22));
@@ -246,8 +283,9 @@ export function createSolarScene(
         metalness: 0.05
       })
     );
+    let saturnRingsMesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
     if (config.hasRings) {
-      const saturnRings = new THREE.Mesh(
+      saturnRingsMesh = new THREE.Mesh(
         new THREE.RingGeometry(config.visualRadius * 1.35, config.visualRadius * 2.2, 48),
         new THREE.MeshBasicMaterial({
           color: 0xd6c79c,
@@ -256,15 +294,13 @@ export function createSolarScene(
           opacity: 0.55
         })
       );
-      saturnRings.rotation.x = Math.PI / 2.4;
-      mesh.add(saturnRings);
+      saturnRingsMesh.rotation.x = Math.PI / 2.4;
+      mesh.add(saturnRingsMesh);
     }
     scene.add(mesh);
-    const trail = config.isInnerNBody ? createTrail(config.colorHex, 0.45) : undefined;
-    if (trail) {
-      scene.add(trail.line);
-    }
-    return { config, mesh, trail };
+    const trail = createTrail(config.colorHex, config.isInnerNBody ? 0.45 : 0.32);
+    scene.add(trail.line);
+    return { config, mesh, trail, saturnRingsMesh };
   });
 
   scene.add(createOrbitRing(VISUAL_SCALES.AU_TO_UNITS, 0x38bdf8, 0.14));
@@ -348,8 +384,13 @@ export function createSolarScene(
     scene,
     camera,
     renderer,
+    sunLight,
     sunMesh,
+    sunInnerHalo,
     sunCoronaSprite,
+    sunOuterAura,
+    nebulaInnerMesh,
+    nebulaOuterMesh,
     earthSystemGroup,
     earthMesh,
     earthAtmoMesh,
@@ -391,6 +432,56 @@ export function clearInnerPlanetTrails(ctx: SceneContext): void {
 export function syncEarthScale(ctx: SceneContext, state: SimulationState): void {
   ctx.earthMesh.scale.setScalar(state.earthRadius);
   ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
+}
+
+export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
+  const sun = state.sun;
+  const sunUnits = Math.max(2.0, sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+  ctx.sunMesh.scale.setScalar(sunUnits / VISUAL_SCALES.SUN_VISUAL_RADIUS);
+  ctx.sunMesh.material.color.setHex(sun.colorHex);
+
+  const isExpanded = sun.visualRadiusAU > 0.35;
+  const isDwarf = sun.phase === SolarPhase.WhiteDwarf;
+  const innerMult = isExpanded ? 2.15 : isDwarf ? 4.4 : 2.9;
+  const coronaMult = isExpanded ? 3.2 : isDwarf ? 8.2 : 5.6;
+  const outerMult = isExpanded ? 4.4 : isDwarf ? 12.0 : 9.8;
+
+  ctx.sunInnerHalo.scale.set(sunUnits * innerMult, sunUnits * innerMult, 1);
+  ctx.sunInnerHalo.material.color.setHex(sun.colorHex);
+  ctx.sunCoronaSprite.scale.set(sunUnits * coronaMult, sunUnits * coronaMult, 1);
+  ctx.sunCoronaSprite.material.color.setHex(sun.colorHex);
+  ctx.sunOuterAura.scale.set(sunUnits * outerMult, sunUnits * outerMult, 1);
+  ctx.sunOuterAura.material.color.setHex(sun.colorHex);
+
+  if (sun.phase === SolarPhase.RedGiant) {
+    ctx.sunLight.color.setHex(0xffb088);
+  } else if (sun.phase === SolarPhase.WhiteDwarf) {
+    ctx.sunLight.color.setHex(0xdbeafe);
+  } else {
+    ctx.sunLight.color.setHex(0xfffbeb);
+  }
+  ctx.sunLight.intensity = sun.lightIntensity;
+
+  const showNebula = sun.nebulaProgress > 0.005;
+  ctx.nebulaInnerMesh.visible = showNebula;
+  ctx.nebulaOuterMesh.visible = showNebula;
+  if (showNebula) {
+    const t = Math.max(0, Math.min(1, (sun.elapsedYears - 330) / 170));
+    const innerR = 18 + 260 * t;
+    const outerR = 28 + 410 * t;
+    ctx.nebulaInnerMesh.scale.set(innerR, innerR * 0.86, innerR);
+    ctx.nebulaOuterMesh.scale.set(outerR, outerR * 0.92, outerR);
+    ctx.nebulaInnerMesh.material.opacity = 0.18 * sun.nebulaProgress;
+    ctx.nebulaOuterMesh.material.opacity = 0.14 * sun.nebulaProgress;
+    ctx.nebulaInnerMesh.rotation.y += 0.0014;
+    ctx.nebulaOuterMesh.rotation.y -= 0.0009;
+  }
+
+  for (const planet of ctx.planets) {
+    if (planet.saturnRingsMesh) {
+      planet.saturnRingsMesh.material.opacity = 0.55 * sun.saturnRingIntegrity;
+    }
+  }
 }
 
 export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationState): void {
@@ -445,8 +536,13 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     return;
   }
 
-  ctx.earthMesh.material.emissive.setHex(0x0b1729);
-  ctx.earthMesh.material.emissiveIntensity = 0.34;
+  if (magmaFactor > 0.005) {
+    ctx.earthMesh.material.emissive.setHex(0xd9380a);
+    ctx.earthMesh.material.emissiveIntensity = magmaFactor * 1.15;
+  } else {
+    ctx.earthMesh.material.emissive.setHex(0x0b1729);
+    ctx.earthMesh.material.emissiveIntensity = 0.34;
+  }
 
   if (
     Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
@@ -458,7 +554,13 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     c.lastTextureHeat = heatFactor;
   }
 
-  if (heatFactor > 0.35) {
+  if (magmaFactor > 0.05) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0xf97316,
+      Math.min(0.9, 0.32 + magmaFactor * 0.52)
+    );
+  } else if (heatFactor > 0.35) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0xf97316,
@@ -478,18 +580,29 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
 }
 
 export function updateSceneTransforms(ctx: SceneContext, state: SimulationState): void {
+  syncSolarVisuals(ctx, state);
   ctx.sunMesh.rotation.y += 0.002;
   ctx.sunCoronaSprite.material.rotation += 0.0008;
 
   const ex = state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS;
   const ez = state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS;
+  ctx.earthSystemGroup.visible = !state.solar.engulfed;
   ctx.earthSystemGroup.position.set(ex, 0, ez);
 
-  appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
+  if (!state.solar.engulfed) {
+    appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
+  }
 
   for (let i = 0; i < ctx.planets.length; i++) {
     const planet = ctx.planets[i];
     const body = state.solarPlanets[i];
+    planet.mesh.visible = !body.engulfed;
+    if (planet.trail) {
+      planet.trail.line.visible = !body.engulfed;
+    }
+    if (body.engulfed) {
+      continue;
+    }
     planet.mesh.position.set(
       body.xAU * VISUAL_SCALES.AU_TO_UNITS,
       0,
@@ -497,7 +610,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     );
     planet.mesh.rotation.y += 0.008;
     if (planet.trail) {
-      appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 180);
+      appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 220);
     }
   }
 

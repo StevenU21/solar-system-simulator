@@ -59,10 +59,13 @@ export function stepAsteroids(
   }
 
   const step = Math.min(dtDays, 4.0);
-  const muSun = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const baseSunMu = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const muSun = baseSunMu * state.sun.massSolar;
   const totalSystemMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const earthActive = !state.solar.engulfed;
   const ex = state.solar.xAU;
   const ez = state.solar.zAU;
+  const minR = Math.max(0.25, state.sun.engulfRadiusAU * 1.06);
   let deflections = 0;
 
   for (const asteroid of asteroids) {
@@ -74,19 +77,21 @@ export function stepAsteroids(
     let ax = (-muSun * asteroid.xAU) / (rSun * rSun * rSun);
     let az = (-muSun * asteroid.zAU) / (rSun * rSun * rSun);
 
-    const dx = asteroid.xAU - ex;
-    const dz = asteroid.zAU - ez;
-    const distEarth = Math.hypot(dx, dz);
-    if (distEarth < 0.25) {
-      const effectiveDist = Math.max(0.035, distEarth);
-      const muEarthAU =
-        muSun * (totalSystemMass / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES) * 120;
-      ax -= (muEarthAU * dx) / (effectiveDist * effectiveDist * effectiveDist);
-      az -= (muEarthAU * dz) / (effectiveDist * effectiveDist * effectiveDist);
+    if (earthActive) {
+      const dx = asteroid.xAU - ex;
+      const dz = asteroid.zAU - ez;
+      const distEarth = Math.hypot(dx, dz);
+      if (distEarth < 0.25) {
+        const effectiveDist = Math.max(0.035, distEarth);
+        const muEarthAU =
+          baseSunMu * (totalSystemMass / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES) * 120;
+        ax -= (muEarthAU * dx) / (effectiveDist * effectiveDist * effectiveDist);
+        az -= (muEarthAU * dz) / (effectiveDist * effectiveDist * effectiveDist);
 
-      if (distEarth < 0.08 && asteroid.cooldownDays <= 0) {
-        deflections++;
-        asteroid.cooldownDays = 45;
+        if (distEarth < 0.08 && asteroid.cooldownDays <= 0) {
+          deflections++;
+          asteroid.cooldownDays = 45;
+        }
       }
     }
 
@@ -96,9 +101,11 @@ export function stepAsteroids(
     asteroid.zAU += asteroid.vzAU * step;
 
     const newRadius = Math.hypot(asteroid.xAU, asteroid.zAU);
-    if (newRadius > 4.5 || newRadius < 0.25) {
+    if (newRadius > 9.5 || newRadius < minR) {
       const angle = Math.random() * Math.PI * 2;
-      const au = 0.88 + Math.random() * 0.28;
+      const lo = Math.max(0.88, minR + 0.35);
+      const hi = Math.max(1.16, minR + 0.85);
+      const au = lo + Math.random() * (hi - lo);
       const vCirc = Math.sqrt(muSun / au);
       asteroid.xAU = Math.cos(angle) * au;
       asteroid.zAU = -Math.sin(angle) * au;

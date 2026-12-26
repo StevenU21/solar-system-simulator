@@ -5,6 +5,7 @@ import {
   OrbitStatus,
   TimeScale
 } from '../config/enums';
+import { createInitialSolarEvolutionState } from '../physics/solarEvolution';
 import { createInitialSolarPlanetsState } from '../physics/solarPlanetsPhysics';
 import { ClimateState, SimulationState } from '../types/simulation';
 
@@ -36,13 +37,15 @@ export function createInitialSimulationState(): SimulationState {
     earthRadius: 1.0,
     gravityMultiplier: 1.0,
     sunInitialDistanceAU: 1.0,
+    sun: createInitialSolarEvolutionState(),
     solar: {
       xAU: 1.0,
       zAU: 0.0,
       vxAU: 0.0,
       vzAU: -Math.sqrt(PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2),
       rAU: 1.0,
-      escaped: false
+      escaped: false,
+      engulfed: false
     },
     earthHelioAngle: 0.0,
     rel: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },

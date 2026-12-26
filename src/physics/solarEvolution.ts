@@ -1,0 +1,154 @@
+import { PHYSICS_CONSTANTS } from '../config/constants';
+import { SolarPhase } from '../config/enums';
+import {
+  SimulationState,
+  SolarEvolutionState,
+  SolarEvolutionStepResult
+} from '../types/simulation';
+
+export const SOLAR_DEATH_DURATION_YEARS = 500;
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function smoothstep(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+function lerpHexColor(a: number, b: number, t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  const ar = (a >> 16) & 255;
+  const ag = (a >> 8) & 255;
+  const ab = a & 255;
+  const br = (b >> 16) & 255;
+  const bg = (b >> 8) & 255;
+  const bb = b & 255;
+  const rr = Math.round(lerp(ar, br, c));
+  const rg = Math.round(lerp(ag, bg, c));
+  const rb = Math.round(lerp(ab, bb, c));
+  return (rr << 16) | (rg << 8) | rb;
+}
+
+export function createInitialSolarEvolutionState(): SolarEvolutionState {
+  return {
+    active: false,
+    elapsedYears: 0,
+    phase: SolarPhase.MainSequence,
+    massSolar: 1.0,
+    luminositySolar: 1.0,
+    visualRadiusAU: 0.1,
+    engulfRadiusAU: 0,
+    nebulaProgress: 0,
+    colorHex: 0xffd27d,
+    lightIntensity: 3.2,
+    saturnRingIntegrity: 1.0
+  };
+}
+
+export function getSolarPhaseLabel(phase: SolarPhase): string {
+  switch (phase) {
+    case SolarPhase.Subgiant:
+      return 'Subgigante';
+    case SolarPhase.RedGiant:
+      return 'Gigante Roja';
+    case SolarPhase.PlanetaryNebula:
+      return 'Nebulosa Planetaria';
+    case SolarPhase.WhiteDwarf:
+      return 'Enana Blanca';
+    default:
+      return 'Secuencia Principal';
+  }
+}
+
+export function estimatePlanetSurfaceTempC(
+  rAU: number,
+  luminositySolar: number,
+  albedo: number,
+  greenhouseK: number,
+  auScaleRatio = 1.0
+): number {
+  const effectiveAU = Math.max(0.18, rAU * auScaleRatio);
+  const flux = Math.max(0, luminositySolar) / (effectiveAU * effectiveAU);
+  const bareK =
+    PHYSICS_CONSTANTS.BASELINE_BARE_TEMP_K *
+    Math.pow(
+      (flux * (1 - albedo)) / PHYSICS_CONSTANTS.BASELINE_SOLAR_ABSORBED_FRACTION,
+      0.25
+    );
+  return Math.max(-255, Math.min(2600, bareK + greenhouseK - 273.15));
+}
+
+export function stepSolarEvolution(
+  state: SimulationState,
+  dtDays: number
+): SolarEvolutionStepResult {
+  const sun = state.sun;
+  if (!sun.active || dtDays <= 0) {
+    return { phaseChangedTo: null };
+  }
+
+  const dtYears = dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
+  sun.elapsedYears += dtYears;
+  const age = sun.elapsedYears;
+  const prevPhase = sun.phase;
+
+  if (age < 120) {
+    const s = smoothstep(age / 120);
+    sun.phase = SolarPhase.Subgiant;
+    sun.massSolar = lerp(1.0, 0.98, s);
+    sun.luminositySolar = Math.pow(8.0, s);
+    sun.visualRadiusAU = lerp(0.1, 0.25, s);
+    sun.engulfRadiusAU = sun.visualRadiusAU;
+    sun.nebulaProgress = 0;
+    sun.colorHex = lerpHexColor(0xffd88a, 0xffa64d, s);
+    sun.lightIntensity = lerp(3.2, 4.1, s);
+  } else if (age < 330) {
+    const u = (age - 120) / 210;
+    const s = smoothstep(u);
+    sun.phase = SolarPhase.RedGiant;
+    sun.massSolar = lerp(0.98, 0.75, Math.pow(u, 1.25));
+    sun.luminositySolar = 8.0 * Math.pow(350 / 8.0, s);
+    sun.visualRadiusAU = lerp(0.25, 0.98, s);
+    sun.engulfRadiusAU = sun.visualRadiusAU;
+    sun.nebulaProgress = 0;
+    sun.colorHex = lerpHexColor(0xffa64d, 0xef4423, s);
+    sun.lightIntensity = lerp(4.1, 5.2, s);
+  } else if (age < 430) {
+    const u = (age - 330) / 100;
+    const s = smoothstep(u);
+    sun.phase = SolarPhase.PlanetaryNebula;
+    sun.massSolar = lerp(0.75, 0.55, s);
+    sun.luminositySolar = 350.0 * Math.pow(0.08 / 350.0, s);
+    sun.visualRadiusAU = lerp(0.98, 0.032, Math.pow(u, 0.65));
+    sun.engulfRadiusAU = 0;
+    sun.nebulaProgress = u;
+    sun.colorHex = lerpHexColor(0xef4423, 0xbfe4ff, s);
+    sun.lightIntensity = lerp(5.2, 1.35, s);
+  } else {
+    const u = Math.min(1, (age - 430) / 70);
+    const s = smoothstep(u);
+    sun.phase = SolarPhase.WhiteDwarf;
+    sun.massSolar = 0.55;
+    sun.luminositySolar = lerp(0.08, 0.004, s);
+    sun.visualRadiusAU = lerp(0.032, 0.028, s);
+    sun.engulfRadiusAU = 0;
+    sun.nebulaProgress = Math.max(0, 1 - u);
+    sun.colorHex = 0xdbeafe;
+    sun.lightIntensity = lerp(1.35, 0.62, s);
+  }
+
+  const saturn = state.solarPlanets.find((body) => body.name === 'Saturno');
+  const satR = saturn ? Math.hypot(saturn.xAU, saturn.zAU) : 4.15;
+  const realSatR = satR * (9.5 / 4.15);
+  const satFlux = sun.luminositySolar / Math.max(1, realSatR * realSatR);
+  if (satFlux > 0.35) {
+    sun.saturnRingIntegrity +=
+      (0.12 - sun.saturnRingIntegrity) * (1 - Math.exp(-dtYears / 38));
+  }
+
+  return {
+    phaseChangedTo: sun.phase !== prevPhase ? sun.phase : null
+  };
+}

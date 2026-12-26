@@ -78,14 +78,31 @@ Al impactar:
 - **Densidad media:** `ρ = 5.51 × M / R³` en `g/cm³`.
 - **Desplazamiento del baricentro respecto a la Tierra:** `d × M2 / (M1 + M2)`.
 
-## 5. Física N-cuerpos de planetas interiores (`src/physics/solarPlanetsPhysics.ts`)
+## 5. Física N-cuerpos de todo el Sistema Solar (`src/physics/solarPlanetsPhysics.ts`)
 
-En lugar de mover todos los planetas sobre círculos rígidos, los planetas rocosos (`Mercurio`, `Venus` y `Marte`) se integran mediante **Runge-Kutta 4** bajo la gravedad simultánea del **Sol**, el sistema **Tierra-Luna** y **Júpiter**:
+Los **5 planetas** se integran mediante **Runge-Kutta 4** usando la masa solar dinámica `M_sun(t)`:
 
-- En condiciones normales el Sistema Solar permanece estable (el Sol domina con `99.86%` de la masa).
-- Si acercas la Tierra a `0.72 UA` o `1.52 UA`, aumentas su masa o la expulsas cruzando otras órbitas, los encuentros cercanos (`< 0.085 UA`) **alteran realmente la excentricidad** (`e = (r_max - r_min) / (r_max + r_min)`) e incluso pueden expulsar planetas interiores.
-- Júpiter y Saturno mantienen sus órbitas keplerianas por su gran masa relativa.
+- **Planetas interiores (`Mercurio`, `Venus`, `Marte`):** sienten simultáneamente al **Sol**, el sistema **Tierra-Luna** (mientras la Tierra no sea engullida) y **Júpiter**. Los encuentros cercanos (`< 0.085 UA`) alteran su órbita e incluso pueden expulsarlos.
+- **Gigantes exteriores (`Júpiter`, `Saturno`):** se integran primero en RK4 heliocéntrico con `muSun = baseSunMu × massSolar`, para que también **expandan sus órbitas suavemente (`~1.8×`)** cuando el Sol pierde masa, actualizando la posición de Júpiter antes de calcular el tirón sobre los planetas interiores.
+- **Excentricidad instantánea:** se calcula a partir de la energía específica `ε` y el momento angular específico `h`: `e = sqrt(max(0, 1 + 2 ε h² / muSun²))`, evitando falsos picos por expansión adiabática.
+- **Corrección física clave:** `muEarth` y `muJupiter` se calculan con `baseSunMu` (sin multiplicar por `massSolar`), porque las masas planetarias no disminuyen cuando el Sol pierde su envoltura.
+- **Engullimiento:** cuando `engulfRadiusAU > 0` y un planeta (incluida la Tierra) entra en `0.98 × engulfRadiusAU`, se marca como `engulfed = true`.
 
-## 6. Asteroides cercanos (`src/rendering/asteroids.ts`)
+## 6. Evolución solar en 500 años (`src/physics/solarEvolution.ts`)
 
-Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar y un tirón del sistema Tierra cuando la distancia es menor a `0.25 UA` (amplificado ×120 para que los desvíos sean apreciables en pantalla). Cada cruce por debajo de `0.08 UA` incrementa el contador con un enfriamiento de `45` días. Si un asteroide escapa fuera de `4.5 UA` o cae por debajo de `0.25 UA`, se reinserta cerca de la órbita terrestre.
+Modelo comprimido en 4 fases (sin supernova) que afecta gravedad, luminosidad, radio visual, color y erosión atmosférica en todo el sistema:
+
+| Ventana | Fase | Masa solar | Luminosidad | Radio visual |
+| --- | --- | --- | --- | --- |
+| `0 – 120 a` | `Subgigante` | `1.00 → 0.98 M☉` | `1× → 8× L☉` | `0.10 → 0.25 UA` |
+| `120 – 330 a` | `Gigante Roja` | `0.98 → 0.75 M☉` | `8× → 350× L☉` | `0.25 → 0.98 UA` |
+| `330 – 430 a` | `Nebulosa Planetaria` | `0.75 → 0.55 M☉` | `350× → 0.08× L☉` | Contracción del núcleo |
+| `430 – 500 a+` | `Enana Blanca` | `0.55 M☉` | `0.08× → 0.004× L☉` | `0.028 UA` |
+
+- **Sublimación de los anillos de Saturno:** al subir el flujo real en Saturno por encima de `0.35`, `saturnRingIntegrity` decae irreversiblemente (hasta pulsar **Restaurar**) hacia `0.12`.
+- **Esfera de Hill ampliada:** `R_Hill` usa `SUN_MASS × massSolar`, por lo que al perder masa solar y expandirse la órbita terrestre, la Luna permanece aún más ligada.
+- **Temperaturas planetarias estimadas:** `estimatePlanetSurfaceTempC` actualiza la temperatura aproximada de Mercurio, Venus, Marte, Júpiter y Saturno considerando su distancia real escalada (`auScaleRatio`).
+
+## 7. Asteroides cercanos (`src/rendering/asteroids.ts`)
+
+Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar dinámica (`baseSunMu × massSolar`) y un tirón del sistema Tierra (`baseSunMu`) cuando la Tierra no está engullida y la distancia es menor a `0.25 UA`. Si un asteroide escapa fuera de `9.5 UA` o cae dentro de `max(0.25, 1.06 × engulfRadiusAU)`, se reinserta fuera de la zona de absorción solar.

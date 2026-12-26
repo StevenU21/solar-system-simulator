@@ -18,7 +18,9 @@ import { PHYSICS_CONSTANTS, VISUAL_SCALES } from './config/constants';
 import {
   CameraMode,
   OrbitStatus,
+  SolarPhase,
   TelemetryTab,
+  TimeScale,
   ToastVariant
 } from './config/enums';
 import {
@@ -36,6 +38,7 @@ import {
   getBinaryMuKm3PerDay2,
   getCollisionLimitKm
 } from './physics/orbitalMath';
+import { stepSolarEvolution } from './physics/solarEvolution';
 import {
   applySolarEscapeImpulse,
   resetSolarOrbit,
@@ -65,6 +68,7 @@ import {
   createSolarScene,
   syncEarthClimateVisuals,
   syncEarthScale,
+  syncSolarVisuals,
   updateSceneTransforms
 } from './rendering/sceneSetup';
 import { renderSkyPreview } from './rendering/skyCanvas';
@@ -82,6 +86,7 @@ import {
   syncMoonDistanceUI,
   syncPhysicsSliders,
   syncPlayPauseButton,
+  syncSolarDeathButton,
   syncSunDistanceUI,
   syncTimeControls
 } from './ui/controlsBinder';
@@ -111,11 +116,28 @@ function bootstrap(): void {
     }
   };
 
+  const announceSolarPhase = (phase: SolarPhase): void => {
+    if (phase === SolarPhase.Subgiant) {
+      showToast('El Sol entra en fase Subgigante: su brillo empieza a aumentar.', ToastVariant.Warn);
+    } else if (phase === SolarPhase.RedGiant) {
+      showToast('Gigante Roja: el Sol se expande, pierde masa y altera las órbitas.', ToastVariant.Danger);
+    } else if (phase === SolarPhase.PlanetaryNebula) {
+      showToast('Nebulosa Planetaria: el Sol expulsa sus capas exteriores.', ToastVariant.Info);
+    } else if (phase === SolarPhase.WhiteDwarf) {
+      showToast('Enana Blanca: el núcleo solar se apaga y el sistema restante se congela.', ToastVariant.Info);
+    }
+  };
+
   const announcePlanetEvents = (
     events: ReturnType<typeof stepSolarPlanetsPhysics>
   ): void => {
     for (const event of events) {
-      if (event.type === 'ejected') {
+      if (event.type === 'engulfed') {
+        showToast(
+          `El Sol en fase de Gigante Roja engulló a ${event.planetName}.`,
+          ToastVariant.Danger
+        );
+      } else if (event.type === 'ejected') {
         showToast(
           `La gravedad alteró tanto la órbita que ${event.planetName} salió expulsado del Sistema Solar.`,
           ToastVariant.Danger
@@ -127,6 +149,44 @@ function bootstrap(): void {
         );
       }
     }
+  };
+
+  const handleEarthEngulfed = (): void => {
+    if (state.cameraMode === CameraMode.Earth) {
+      selectCameraMode(CameraMode.Inner);
+    }
+    refreshTelemetry();
+    showToast(
+      'La Gigante Roja engulló a la Tierra y a la Luna.',
+      ToastVariant.Danger
+    );
+  };
+
+  const handleStartSolarDeath = (): void => {
+    clearExperimentHighlight();
+    if (state.sun.active) {
+      showToast('La evolución solar ya está en marcha.', ToastVariant.Info);
+      return;
+    }
+    state.sun.active = true;
+    state.paused = false;
+    if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
+      state.timeScale = TimeScale.Decades;
+    }
+    if (state.speedMultiplier < 1.5) {
+      state.speedMultiplier = 1.5;
+    }
+    if (state.cameraMode === CameraMode.Earth) {
+      selectCameraMode(CameraMode.Inner);
+    }
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncSolarDeathButton(true);
+    refreshTelemetry();
+    showToast(
+      'Iniciando muerte del Sol (500 años): observa las consecuencias en todo el sistema.',
+      ToastVariant.Warn
+    );
   };
 
   const handleCollision = (impactVelocityKmPerDay: number): void => {
@@ -176,22 +236,37 @@ function bootstrap(): void {
 
     state.daysElapsed += totalJumpDays;
 
-    const encountered = new Map<string, 'encounter' | 'ejected'>();
+    const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
+    let lastPhaseChange: SolarPhase | null = null;
+    let earthEngulfedNow = false;
     for (let i = 0; i < steps; i++) {
-      stepSolarOrbitRK4(state, stepDays);
+      const sunRes = stepSolarEvolution(state, stepDays);
+      if (sunRes.phaseChangedTo) {
+        lastPhaseChange = sunRes.phaseChangedTo;
+      }
+      const solRes = stepSolarOrbitRK4(state, stepDays);
+      if (solRes.engulfedNow) {
+        earthEngulfedNow = true;
+      }
       const events = stepSolarPlanetsPhysics(state, stepDays);
       for (const ev of events) {
-        if (ev.type === 'ejected' || !encountered.has(ev.planetName)) {
+        if (ev.type === 'engulfed' || ev.type === 'ejected' || !encountered.has(ev.planetName)) {
           encountered.set(ev.planetName, ev.type);
         }
       }
       stepClimateAndLife(state, stepDays, true);
     }
+    if (lastPhaseChange) {
+      announceSolarPhase(lastPhaseChange);
+    }
+    if (earthEngulfedNow) {
+      handleEarthEngulfed();
+    }
     announcePlanetEvents(
       Array.from(encountered, ([planetName, type]) => ({ planetName, type }))
     );
 
-    if (state.status !== OrbitStatus.Collided) {
+    if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
       const muVal = getBinaryMuKm3PerDay2(state);
       const rRef = Math.max(
         PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.25,
@@ -229,11 +304,14 @@ function bootstrap(): void {
     syncMoonDistanceUI(state.initialDistanceDL);
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
+    syncSolarDeathButton(false);
     syncEarthScale(sceneCtx, state);
     rebuildSolarOrbit(1.0);
     rebuildBinaryOrbit();
     selectCameraMode(CameraMode.Earth);
+    syncSolarVisuals(sceneCtx, state);
     syncEarthClimateVisuals(sceneCtx, state);
+    sceneCtx.earthSystemGroup.visible = true;
     refreshTelemetry();
     showToast('Todo restaurado a condiciones iniciales.', ToastVariant.Info);
   };
@@ -281,6 +359,9 @@ function bootstrap(): void {
     if (config.ejectSolar) {
       applySolarEscapeImpulse(state);
     }
+    if (config.startSolarDeath) {
+      state.sun.active = true;
+    }
 
     syncTimeControls(state);
     syncPlayPauseButton(false);
@@ -289,8 +370,10 @@ function bootstrap(): void {
     syncMoonDistanceUI(state.initialDistanceDL);
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
+    syncSolarDeathButton(Boolean(config.startSolarDeath));
     syncEarthScale(sceneCtx, state);
     selectCameraMode(config.cameraMode);
+    syncSolarVisuals(sceneCtx, state);
     syncEarthClimateVisuals(sceneCtx, state);
     refreshTelemetry();
 
@@ -384,6 +467,8 @@ function bootstrap(): void {
       );
     },
 
+    onStartSolarDeath: handleStartSolarDeath,
+
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();
       state.climate.event = scenario;
@@ -440,8 +525,15 @@ function bootstrap(): void {
       const dtDays = scaleConfig.baseDaysPerSecond * state.speedMultiplier * dtSec;
       state.daysElapsed += dtDays;
 
+      const sunResult = stepSolarEvolution(state, dtDays);
+      if (sunResult.phaseChangedTo) {
+        announceSolarPhase(sunResult.phaseChangedTo);
+      }
+
       const solarResult = stepSolarOrbitRK4(state, dtDays);
-      if (solarResult.escapedNow) {
+      if (solarResult.engulfedNow) {
+        handleEarthEngulfed();
+      } else if (solarResult.escapedNow) {
         showToast(
           'La Tierra salió de la órbita solar y se aleja al espacio interestelar.',
           ToastVariant.Danger
@@ -451,7 +543,7 @@ function bootstrap(): void {
       stepClimateAndLife(state, dtDays, scaleConfig.isFastForward);
       announcePlanetEvents(stepSolarPlanetsPhysics(state, dtDays));
 
-      if (state.status !== OrbitStatus.Collided) {
+      if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
         const hillDt = scaleConfig.isFastForward ? Math.min(dtDays, 8.0) : dtDays;
         const hillResult = stepBinaryHillRK4(state, hillDt);
         if (hillResult.collided) {

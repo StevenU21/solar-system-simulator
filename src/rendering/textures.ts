@@ -295,11 +295,11 @@ export function createPlanetTexture(kind: 'moon' | 'sun'): THREE.CanvasTexture {
     }
   } else {
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#f59e0b');
-    grad.addColorStop(0.28, '#fbbf24');
-    grad.addColorStop(0.5, '#fef3c7');
-    grad.addColorStop(0.72, '#fbbf24');
-    grad.addColorStop(1, '#d97706');
+    grad.addColorStop(0, '#d8d8de');
+    grad.addColorStop(0.28, '#ededf2');
+    grad.addColorStop(0.5, '#ffffff');
+    grad.addColorStop(0.72, '#ededf2');
+    grad.addColorStop(1, '#cfcfd6');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
 
@@ -307,9 +307,9 @@ export function createPlanetTexture(kind: 'moon' | 'sun'): THREE.CanvasTexture {
       const bandY = 30 + rand() * 196;
       const bandH = 12 + rand() * 26;
       const bandGrad = ctx.createLinearGradient(0, bandY - bandH, 0, bandY + bandH);
-      bandGrad.addColorStop(0, 'rgba(255, 247, 204, 0)');
-      bandGrad.addColorStop(0.5, 'rgba(255, 247, 204, 0.22)');
-      bandGrad.addColorStop(1, 'rgba(255, 247, 204, 0)');
+      bandGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      bandGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.24)');
+      bandGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = bandGrad;
       ctx.fillRect(0, bandY - bandH, 512, bandH * 2);
     }
@@ -321,13 +321,13 @@ export function createPlanetTexture(kind: 'moon' | 'sun'): THREE.CanvasTexture {
       const isHot = rand() > 0.42;
       const cellGrad = ctx.createRadialGradient(x, y, 0, x, y, r);
       if (isHot) {
-        cellGrad.addColorStop(0, `rgba(255, 251, 224, ${(0.12 + rand() * 0.16).toFixed(3)})`);
-        cellGrad.addColorStop(0.55, `rgba(253, 210, 90, ${(0.06 + rand() * 0.08).toFixed(3)})`);
-        cellGrad.addColorStop(1, 'rgba(253, 210, 90, 0)');
+        cellGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.16 + rand() * 0.16).toFixed(3)})`);
+        cellGrad.addColorStop(0.55, `rgba(235, 235, 240, ${(0.08 + rand() * 0.08).toFixed(3)})`);
+        cellGrad.addColorStop(1, 'rgba(235, 235, 240, 0)');
       } else {
-        cellGrad.addColorStop(0, `rgba(217, 95, 12, ${(0.1 + rand() * 0.12).toFixed(3)})`);
-        cellGrad.addColorStop(0.6, `rgba(194, 65, 12, ${(0.05 + rand() * 0.05).toFixed(3)})`);
-        cellGrad.addColorStop(1, 'rgba(194, 65, 12, 0)');
+        cellGrad.addColorStop(0, `rgba(148, 148, 158, ${(0.14 + rand() * 0.12).toFixed(3)})`);
+        cellGrad.addColorStop(0.6, `rgba(120, 120, 130, ${(0.07 + rand() * 0.06).toFixed(3)})`);
+        cellGrad.addColorStop(1, 'rgba(120, 120, 130, 0)');
       }
       ctx.fillStyle = cellGrad;
       ctx.beginPath();

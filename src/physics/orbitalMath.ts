@@ -51,7 +51,10 @@ export function getBinaryMuKm3PerDay2(state: SimulationState): number {
 
 export function getSolarAngularVelocityRadPerDay(state: SimulationState): number {
   const rAU = Math.max(0.22, state.solar.rAU);
-  const muSun = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const muSun =
+    state.gravityMultiplier *
+    state.sun.massSolar *
+    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   return Math.sqrt(muSun / (rAU * rAU * rAU));
 }
 
@@ -61,10 +64,11 @@ export function getHillRadiusKm(state: SimulationState): number {
     ? getProtoMoonMassEarthUnits(state)
     : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const totalMass = state.earthMass + satelliteMass;
+  const sunMass = PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.sun.massSolar;
   return (
     rAU *
     PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM *
-    Math.cbrt(totalMass / (3 * PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES))
+    Math.cbrt(totalMass / (3 * sunMass))
   );
 }
 
@@ -228,18 +232,22 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     : PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 * (moonMass / Math.pow(moonRadiusEarth, 3));
 
   const jupiterMassPct = (totalMass / PHYSICS_CONSTANTS.JUPITER_MASS_IN_EARTH_MASSES) * 100;
-  const sunMassPct = (totalMass / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES) * 100;
+  const sunMassPct =
+    (totalMass / (PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.sun.massSolar)) * 100;
   const planetaryPullFactor = totalMass * state.gravityMultiplier;
-  const solarFlux = 1 / Math.max(0.04, state.solar.rAU * state.solar.rAU);
+  const solarFlux = state.solar.engulfed
+    ? 0
+    : state.sun.luminositySolar / Math.max(0.04, state.solar.rAU * state.solar.rAU);
 
   const phase = computeMoonPhase(state);
   const angularSizeMultiplier = collidedNoMoon
     ? 0
     : (moonRadiusKm / PHYSICS_CONSTANTS.MOON_RADIUS_KM) / Math.max(0.08, currentDistanceDL);
   const angularSizeDegrees = angularSizeMultiplier * 0.52;
+  const lumScale = Math.min(80, Math.max(0.004, state.sun.luminositySolar));
   const fullBrightnessMultiplier = collidedNoMoon
     ? 0
-    : (angularSizeMultiplier * angularSizeMultiplier) /
+    : (angularSizeMultiplier * angularSizeMultiplier * lumScale) /
       Math.max(0.15, state.solar.rAU * state.solar.rAU);
   const liveBrightnessMultiplier = fullBrightnessMultiplier * Math.pow(phase.illum, 1.35);
 

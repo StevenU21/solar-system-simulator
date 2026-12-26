@@ -1,20 +1,49 @@
 import { CLIMATE_SCENARIOS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { ClimateScenario, OrbitStatus } from '../config/enums';
+import { ClimateScenario, OrbitStatus, SolarPhase } from '../config/enums';
+import { getSolarPhaseLabel } from '../physics/solarEvolution';
 import { renderClimateChart } from '../rendering/climateChart';
 import { renderSkyPreview } from '../rendering/skyCanvas';
-import { SimulationState, TelemetrySnapshot } from '../types/simulation';
+import {
+  SimulationState,
+  SolarPlanetBodyState,
+  TelemetrySnapshot
+} from '../types/simulation';
 import { requireElement } from './dom';
 
 function formatSignedCelsius(tempC: number): string {
   return `${tempC >= 0 ? '+' : ''}${tempC.toFixed(1)} °C`;
 }
 
+function formatRoundedCelsius(tempC: number): string {
+  return `${tempC >= 0 ? '+' : ''}${Math.round(tempC)} °C`;
+}
+
 export function syncSimulationStatusBadge(state: SimulationState): void {
   const dot = requireElement('hdr-status-dot');
   const label = requireElement('hdr-sim-state');
 
-  if (state.status === OrbitStatus.Collided) {
+  if (state.solar.engulfed) {
+    dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+    label.textContent = 'ENGULLIDA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
+  } else if (state.sun.phase === SolarPhase.RedGiant) {
+    dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+    label.textContent = 'GIGANTE ROJA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
+  } else if (state.sun.phase === SolarPhase.PlanetaryNebula) {
+    dot.className = 'w-2 h-2 rounded-full bg-cyan-300 shrink-0';
+    label.textContent = 'NEBULOSA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-cyan-200 leading-none';
+  } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
+    dot.className = 'w-2 h-2 rounded-full bg-[#5eb8ff] shrink-0';
+    label.textContent = 'ENANA BLANCA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-[#5eb8ff] leading-none';
+  } else if (state.sun.phase === SolarPhase.Subgiant) {
+    dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
+    label.textContent = 'SUBGIGANTE';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-[#f4b860] leading-none';
+  } else if (state.status === OrbitStatus.Collided) {
     if (state.climate.tempC > 525) {
       dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
       label.textContent = 'COLISIÓN';
@@ -51,7 +80,27 @@ function renderLiveStoryAndHints(
   let text = 'Clima templado, océanos líquidos y órbita lunar estable.';
   let borderClass = 'border-l-emerald-400';
 
-  if (state.status === OrbitStatus.Collided) {
+  if (state.solar.engulfed) {
+    title = 'Tierra y Luna engullidas';
+    text = 'El radio de la Gigante Roja absorbió la órbita terrestre; observa el destino de Marte, Júpiter y Saturno.';
+    borderClass = 'border-l-red-400';
+  } else if (state.sun.phase === SolarPhase.PlanetaryNebula) {
+    title = 'Nebulosa Planetaria';
+    text = 'El Sol expulsa sus capas exteriores; todos los planetas sobrevivientes migran hacia afuera al caer la masa solar.';
+    borderClass = 'border-l-cyan-300';
+  } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
+    title = 'Enana Blanca fría';
+    text = 'Queda un núcleo compacto de 0.55 M☉; el sistema solar sobreviviente queda congelado y en penumbra eterna.';
+    borderClass = 'border-l-[#5eb8ff]';
+  } else if (state.sun.phase === SolarPhase.RedGiant) {
+    title = 'El Sol es una Gigante Roja';
+    text = `Luminosidad ${Math.round(state.sun.luminositySolar)}× L☉ y masa ${state.sun.massSolar.toFixed(2)} M☉: las órbitas se expanden mientras los planetas interiores arden o son engullidos.`;
+    borderClass = 'border-l-red-400';
+  } else if (state.sun.phase === SolarPhase.Subgiant) {
+    title = 'El Sol entra en Subgigante';
+    text = 'El brillo solar sube con fuerza; los océanos terrestres empiezan a hervir y el viento estelar erosiona la atmósfera.';
+    borderClass = 'border-l-[#f4b860]';
+  } else if (state.status === OrbitStatus.Collided) {
     const temp = state.climate.tempC;
     const proto = state.collision.protoMoonProgress;
     if (temp > 525) {
@@ -114,7 +163,9 @@ function renderLiveStoryAndHints(
   textEl.textContent = text;
 
   const moonHint = requireElement('lab-moon-hint');
-  if (state.status === OrbitStatus.Collided) {
+  if (state.solar.engulfed) {
+    moonHint.textContent = 'La Tierra y la Luna fueron absorbidas por la envoltura solar.';
+  } else if (state.status === OrbitStatus.Collided) {
     const proto = state.collision.protoMoonProgress;
     if (state.collision.postCollisionYears < 25) {
       moonHint.textContent = 'Anillo lunar caliente enfriándose rápido hacia roca gris.';
@@ -125,6 +176,8 @@ function renderLiveStoryAndHints(
     }
   } else if (state.status === OrbitStatus.Ruptured) {
     moonHint.textContent = 'La Luna superó la Esfera de Hill y se aleja de la Tierra.';
+  } else if (state.sun.active && state.sun.massSolar < 0.95) {
+    moonHint.textContent = 'Al bajar la masa solar, la Esfera de Hill crece y retiene mejor a la Luna.';
   } else if (telemetry.currentDistanceDL < 0.65) {
     moonHint.textContent = 'Muy cerca: mareas gigantes y riesgo alto de colisión.';
   } else if (telemetry.hillOccupancyPct > 55) {
@@ -144,7 +197,11 @@ function renderLiveStoryAndHints(
   }
 
   const sunHint = requireElement('lab-sun-hint');
-  if (state.solar.escaped) {
+  if (state.solar.engulfed) {
+    sunHint.textContent = 'La Tierra fue absorbida por la Gigante Roja. Pulsa Restaurar para reiniciar.';
+  } else if (state.sun.active) {
+    sunHint.textContent = `${getSolarPhaseLabel(state.sun.phase)} (${Math.round(state.sun.elapsedYears)}/500 a) · Masa ${state.sun.massSolar.toFixed(2)} M☉.`;
+  } else if (state.solar.escaped) {
     sunHint.textContent = 'Fuera de órbita solar: sin calor del Sol la superficie se congela.';
   } else if (state.solar.rAU < 0.85) {
     sunHint.textContent = 'Demasiado cerca del Sol: calor extremo y evaporación oceánica.';
@@ -166,7 +223,10 @@ function renderHeaderHud(
 
 function renderSolarStatusPill(state: SimulationState): void {
   const solarPill = requireElement('solar-status-pill');
-  if (state.solar.escaped) {
+  if (state.solar.engulfed) {
+    solarPill.textContent = 'Engullida';
+    solarPill.className = 'text-[9px] font-mono-tech text-red-300';
+  } else if (state.solar.escaped) {
     solarPill.textContent = 'Escape';
     solarPill.className = 'text-[9px] font-mono-tech text-red-300';
   } else {
@@ -182,15 +242,24 @@ function renderClimateTab(
   const c = state.climate;
   const lifeInt = Math.round(c.lifeProb);
 
-  requireElement('clim-temp-val').textContent = formatSignedCelsius(c.tempC);
-  requireElement('clim-eq-temp').textContent = `Eq. ${formatSignedCelsius(c.targetTempC)}`;
+  requireElement('clim-temp-val').textContent = state.solar.engulfed
+    ? '> 3,000 °C'
+    : formatSignedCelsius(c.tempC);
+  requireElement('clim-eq-temp').textContent = state.solar.engulfed
+    ? 'Interior solar'
+    : `Eq. ${formatSignedCelsius(c.targetTempC)}`;
   const markerPct = Math.max(0, Math.min(100, ((c.tempC + 120) / 270) * 100));
   requireElement('clim-temp-marker').style.left = `${markerPct.toFixed(1)}%`;
-  requireElement('clim-flux').textContent = `Flujo solar: ${telemetry.solarFlux.toFixed(2)}×`;
+  requireElement('clim-flux').textContent = state.solar.engulfed
+    ? 'Flujo solar: plasma'
+    : `Flujo solar: ${telemetry.solarFlux >= 10 ? Math.round(telemetry.solarFlux) : telemetry.solarFlux.toFixed(2)}×`;
 
   let climateLabel = 'Templado Habitable';
   let climateClass = 'font-medium text-emerald-300';
-  if (state.status === OrbitStatus.Collided) {
+  if (state.solar.engulfed) {
+    climateLabel = 'Planeta Engullido';
+    climateClass = 'font-medium text-red-300';
+  } else if (state.status === OrbitStatus.Collided) {
     if (c.tempC > 525) {
       climateLabel = 'Océano de Magma';
       climateClass = 'font-medium text-red-300';
@@ -207,6 +276,12 @@ function renderClimateTab(
       climateLabel = 'Basalto Oscuro';
       climateClass = 'font-medium text-slate-300';
     }
+  } else if (c.tempC > 525) {
+    climateLabel = 'Roca Incandescente';
+    climateClass = 'font-medium text-red-300';
+  } else if (state.sun.phase === SolarPhase.WhiteDwarf && c.tempC < -100) {
+    climateLabel = 'Roca Congelada Sin Aire';
+    climateClass = 'font-medium text-[#5eb8ff]';
   } else if (c.tempC < -30) {
     climateLabel = 'Tierra Bola de Nieve';
     climateClass = 'font-medium text-[#5eb8ff]';
@@ -259,7 +334,19 @@ function renderClimateTab(
   requireElement('clim-axial-val').textContent = `${Math.round(c.axialStability * 100)}%`;
 
   let summary = 'Ecosistemas estables con océanos líquidos y clima moderado.';
-  if (state.status === OrbitStatus.Collided) {
+  if (state.solar.engulfed) {
+    summary =
+      'Al estar demasiado cerca del Sol, la Tierra cayó dentro de la fotosfera de la Gigante Roja y se vaporizó junto con la Luna.';
+  } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
+    summary =
+      'Tras perder su atmósfera y océanos durante la Gigante Roja, la Tierra orbita mucho más lejos como un mundo helado y oscuro.';
+  } else if (state.sun.phase === SolarPhase.PlanetaryNebula) {
+    summary =
+      'El superviento solar expulsa la atmósfera residual mientras la luz cae abruptamente y la corteza se enfría.';
+  } else if (state.sun.phase === SolarPhase.RedGiant && c.tempC > 525) {
+    summary =
+      'La radiación extrema de la Gigante Roja funde parte de la corteza y arrasa la atmósfera pese a que la órbita se expande.';
+  } else if (state.status === OrbitStatus.Collided) {
     if (c.tempC > 525) {
       summary =
         'Por encima de 525 °C (punto de Draper) la lava emite luz roja visible. La gravedad retiene una atmósfera densa de vapor y CO2.';
@@ -322,9 +409,13 @@ function renderOrbitTab(
   const collisionCard = requireElement('collision-card');
   const collDesc = requireElement('coll-desc');
   const isCollided = state.status === OrbitStatus.Collided;
-  const hasSatellite = telemetry.hasActiveSatellite;
+  const hasSatellite = telemetry.hasActiveSatellite && !state.solar.engulfed;
 
-  if (isCollided) {
+  if (state.solar.engulfed) {
+    collisionCard.classList.add('hidden');
+    statusBadge.textContent = 'Engullida por el Sol';
+    statusBadge.className = 'text-[11px] font-medium text-red-300';
+  } else if (isCollided) {
     const proto = state.collision.protoMoonProgress;
     const isHot = state.climate.tempC > 525;
     statusBadge.textContent =
@@ -365,25 +456,33 @@ function renderOrbitTab(
     } else if (state.status === OrbitStatus.Perturbed) {
       statusBadge.textContent = 'Perturbada';
       statusBadge.className = 'text-[11px] font-medium text-[#f4b860]';
+    } else if (state.sun.active && state.sun.massSolar < 0.98) {
+      statusBadge.textContent = `Expandiendo (${state.solar.rAU.toFixed(2)} UA)`;
+      statusBadge.className = 'text-[11px] font-medium text-[#f4b860]';
     } else {
       statusBadge.textContent = 'Estable';
       statusBadge.className = 'text-[11px] font-medium text-emerald-300';
     }
   }
 
-  requireElement('orb-dist-now').textContent = hasSatellite
-    ? `${telemetry.currentDistanceDL.toFixed(2)}× DL`
-    : 'Anillo';
-  requireElement('orb-dist-km').textContent = hasSatellite
-    ? `${Math.round(telemetry.currentDistanceKm).toLocaleString('es')} km`
-    : `Anillo ${Math.round(state.collision.ringRemaining * 100)}%`;
+  requireElement('orb-dist-now').textContent = state.solar.engulfed
+    ? '--'
+    : hasSatellite
+      ? `${telemetry.currentDistanceDL.toFixed(2)}× DL`
+      : 'Anillo';
+  requireElement('orb-dist-km').textContent = state.solar.engulfed
+    ? 'Vaporizada'
+    : hasSatellite
+      ? `${Math.round(telemetry.currentDistanceKm).toLocaleString('es')} km`
+      : `Anillo ${Math.round(state.collision.ringRemaining * 100)}%`;
   requireElement('orb-hill-pct').textContent = hasSatellite
     ? `${telemetry.hillOccupancyPct.toFixed(1)}%`
     : '--';
-  requireElement('orb-hill-km').textContent =
-    `R_Hill: ${(telemetry.hillRadiusKm / 1e6).toFixed(2)}M km`;
+  requireElement('orb-hill-km').textContent = state.solar.engulfed
+    ? 'Sin esfera activa'
+    : `R_Hill: ${(telemetry.hillRadiusKm / 1e6).toFixed(2)}M km`;
 
-  const tide = telemetry.tidalMultiplier;
+  const tide = state.solar.engulfed ? 0 : telemetry.tidalMultiplier;
   requireElement('orb-tide').textContent = `${tide >= 100 ? Math.round(tide) : tide.toFixed(1)}× Luna`;
   requireElement('orb-tide-desc').textContent =
     tide > 40
@@ -417,71 +516,150 @@ function renderOrbitTab(
     : '--';
 }
 
-function formatPlanetStatus(
-  eccentricity: number,
-  encounters: number,
-  ejected: boolean
-): string {
-  if (ejected) {
-    return 'Expulsado';
+function formatPlanetStatus(body: SolarPlanetBodyState): { text: string; className: string } {
+  if (body.engulfed) {
+    return { text: 'Engullido', className: 'font-mono-tech text-red-300' };
   }
-  if (encounters > 0 || eccentricity > 0.04) {
-    return `Desviado (e=${eccentricity.toFixed(3)})`;
+  if (body.ejected) {
+    return { text: 'Expulsado', className: 'font-mono-tech text-red-300' };
   }
-  if (eccentricity > 0.008) {
-    return `Perturbado (e=${eccentricity.toFixed(3)})`;
+  const rNow = Math.hypot(body.xAU, body.zAU);
+  if (body.closeEncounters > 0 || body.eccentricity > 0.04) {
+    return {
+      text: `Desviado (e=${body.eccentricity.toFixed(3)})`,
+      className: 'font-mono-tech text-[#f4b860]'
+    };
   }
-  return `Estable (e=${eccentricity.toFixed(3)})`;
+  if (body.eccentricity > 0.015) {
+    return {
+      text: `Perturbado (e=${body.eccentricity.toFixed(3)})`,
+      className: 'font-mono-tech text-[#f4b860]'
+    };
+  }
+  return {
+    text: `${rNow.toFixed(2)} UA · e=${body.eccentricity.toFixed(3)}`,
+    className: 'font-mono-tech text-[#5eb8ff]'
+  };
 }
 
 function renderPlanetsTab(
   state: SimulationState,
   telemetry: TelemetrySnapshot
 ): void {
+  const sun = state.sun;
+  const sunPhaseEl = requireElement('sys-sun-phase');
+  sunPhaseEl.textContent = getSolarPhaseLabel(sun.phase);
+  sunPhaseEl.className =
+    sun.phase === SolarPhase.RedGiant
+      ? 'text-[11px] font-medium text-red-300'
+      : sun.phase === SolarPhase.PlanetaryNebula
+        ? 'text-[11px] font-medium text-cyan-200'
+        : sun.phase === SolarPhase.WhiteDwarf
+          ? 'text-[11px] font-medium text-[#5eb8ff]'
+          : 'text-[11px] font-medium text-[#f4b860]';
+
+  const lumLabel =
+    sun.luminositySolar >= 10
+      ? `${Math.round(sun.luminositySolar)}×`
+      : sun.luminositySolar < 0.05
+        ? `${sun.luminositySolar.toFixed(3)}×`
+        : `${sun.luminositySolar.toFixed(1)}×`;
+  const ageSuffix = sun.active ? ` · ${Math.min(500, Math.round(sun.elapsedYears))}/500 a` : '';
+  requireElement('sys-sun-metrics').textContent =
+    `${sun.massSolar.toFixed(2)} M☉ · ${lumLabel} L☉ · R ${sun.visualRadiusAU.toFixed(2)} UA${ageSuffix}`;
+
+  let sunDesc = 'Estrella estable fusionando hidrógeno en su núcleo.';
+  if (sun.phase === SolarPhase.Subgiant) {
+    sunDesc = 'El hidrógeno central se agota y la fotosfera empieza a expandirse.';
+  } else if (sun.phase === SolarPhase.RedGiant) {
+    sunDesc = 'Envoltura roja gigante perdiendo masa: expande las órbitas y engulle planetas interiores.';
+  } else if (sun.phase === SolarPhase.PlanetaryNebula) {
+    sunDesc = 'Las capas exteriores se desprenden como gas luminoso dejando el núcleo expuesto.';
+  } else if (sun.phase === SolarPhase.WhiteDwarf) {
+    sunDesc = 'Remanente estelar denso y tenue enfriándose lentamente en el centro del sistema.';
+  }
+  requireElement('sys-sun-desc').textContent = sunDesc;
+
   const pull = telemetry.planetaryPullFactor;
   requireElement('sys-total-mass').textContent = `${telemetry.totalMass.toFixed(2)} M⊕`;
   requireElement('sys-jupiter-ratio').textContent =
     `${telemetry.jupiterMassPct.toFixed(2)}% de Júpiter · ${telemetry.sunMassPct.toFixed(4)}% del Sol`;
 
-  const venus = state.solarPlanets.find((body) => body.name === 'Venus');
-  const mars = state.solarPlanets.find((body) => body.name === 'Marte');
-
-  const venusPullEl = requireElement('imp-venus-pull');
-  if (venus) {
-    venusPullEl.textContent = formatPlanetStatus(
-      venus.eccentricity,
-      venus.closeEncounters,
-      venus.ejected
-    );
-    venusPullEl.className = venus.ejected
-      ? 'font-mono-tech text-red-300'
-      : venus.closeEncounters > 0 || venus.eccentricity > 0.04
-        ? 'font-mono-tech text-[#f4b860]'
-        : 'font-mono-tech text-[#5eb8ff]';
-    requireElement('imp-venus-desc').textContent = venus.ejected
-      ? 'Un encuentro cercano lanzó a Venus fuera de su órbita solar.'
-      : venus.closeEncounters > 0
-        ? `${venus.closeEncounters} encuentro(s) cercano(s) con la Tierra alteraron su trayectoria (tirón ${pull.toFixed(1)}×).`
-        : 'Física N-cuerpos activa: sin acercamientos, el Sol mantiene casi intacta su órbita.';
+  const mercury = state.solarPlanets.find((body) => body.name === 'Mercurio');
+  if (mercury) {
+    const status = formatPlanetStatus(mercury);
+    const el = requireElement('imp-mercury-pull');
+    el.textContent = status.text;
+    el.className = status.className;
+    requireElement('imp-mercury-desc').textContent = mercury.engulfed
+      ? 'Vaporizado al quedar dentro de la fotosfera de la Gigante Roja.'
+      : mercury.ejected
+        ? 'Un encuentro cercano expulsó a Mercurio del Sistema Solar.'
+        : `Temp. aprox.: ${formatRoundedCelsius(mercury.estimatedTempC)}. Órbita N-cuerpos activa.`;
   }
 
-  const marsPullEl = requireElement('imp-mars-pull');
+  const venus = state.solarPlanets.find((body) => body.name === 'Venus');
+  if (venus) {
+    const status = formatPlanetStatus(venus);
+    const el = requireElement('imp-venus-pull');
+    el.textContent = status.text;
+    el.className = status.className;
+    requireElement('imp-venus-desc').textContent = venus.engulfed
+      ? 'Pese a expandirse levemente, Venus fue engullido por la Gigante Roja.'
+      : venus.ejected
+        ? 'Un encuentro cercano lanzó a Venus fuera de su órbita solar.'
+        : venus.closeEncounters > 0
+          ? `${venus.closeEncounters} encuentro(s) cercano(s) con la Tierra alteraron su trayectoria (tirón ${pull.toFixed(1)}×).`
+          : `Temp. aprox.: ${formatRoundedCelsius(venus.estimatedTempC)}. Física N-cuerpos activa.`;
+  }
+
+  const mars = state.solarPlanets.find((body) => body.name === 'Marte');
   if (mars) {
-    marsPullEl.textContent = formatPlanetStatus(
-      mars.eccentricity,
-      mars.closeEncounters,
-      mars.ejected
-    );
-    marsPullEl.className = mars.ejected
-      ? 'font-mono-tech text-red-300'
-      : mars.closeEncounters > 0 || mars.eccentricity > 0.04
-        ? 'font-mono-tech text-[#f4b860]'
-        : 'font-mono-tech text-[#5eb8ff]';
-    requireElement('imp-mars-desc').textContent = mars.ejected
-      ? 'Un encuentro cercano lanzó a Marte hacia el espacio exterior.'
-      : mars.closeEncounters > 0
-        ? `${mars.closeEncounters} encuentro(s) cercano(s) modificaron su excentricidad orbital (tirón ${pull.toFixed(1)}×).`
-        : 'Física N-cuerpos activa frente al Sol, la Tierra y Júpiter; acércalo o sube la masa terrestre para desviarlo.';
+    const status = formatPlanetStatus(mars);
+    const el = requireElement('imp-mars-pull');
+    el.textContent = status.text;
+    el.className = status.className;
+    const marsTemp = mars.estimatedTempC;
+    const marsZoneNote =
+      sun.active && marsTemp >= -5 && marsTemp <= 55
+        ? ' · Zona templada temporal: sus casquetes se descongelan.'
+        : sun.phase === SolarPhase.WhiteDwarf
+          ? ' · Congelado bajo la Enana Blanca.'
+          : '';
+    requireElement('imp-mars-desc').textContent = mars.engulfed
+      ? 'Absorbido por el Sol en expansión.'
+      : mars.ejected
+        ? 'Un encuentro cercano lanzó a Marte hacia el espacio exterior.'
+        : mars.closeEncounters > 0
+          ? `${mars.closeEncounters} encuentro(s) cercano(s) modificaron su excentricidad (tirón ${pull.toFixed(1)}×).`
+          : `Temp. aprox.: ${formatRoundedCelsius(marsTemp)}${marsZoneNote}`;
+  }
+
+  const jupiter = state.solarPlanets.find((body) => body.name === 'Júpiter');
+  const saturn = state.solarPlanets.find((body) => body.name === 'Saturno');
+  const jupStatus = requireElement('imp-jup-status');
+  const jupDesc = requireElement('imp-jup-desc');
+  if (jupiter && saturn) {
+    const jR = Math.hypot(jupiter.xAU, jupiter.zAU);
+    const sR = Math.hypot(saturn.xAU, saturn.zAU);
+    const ringPct = Math.round(sun.saturnRingIntegrity * 100);
+    if (sun.active && sun.massSolar < 0.98) {
+      jupStatus.textContent = 'Expandiendo órbitas';
+      jupStatus.className = 'font-mono-tech text-[#f4b860]';
+      const moonThaw =
+        sun.phase === SolarPhase.RedGiant && sun.luminositySolar > 40
+          ? ' Europa y Encélado se descongelan temporalmente.'
+          : sun.phase === SolarPhase.WhiteDwarf
+            ? ' Sus lunas heladas vuelven a congelarse.'
+            : '';
+      jupDesc.textContent =
+        `Júpiter en ${jR.toFixed(2)} UA (${formatRoundedCelsius(jupiter.estimatedTempC)}) · Saturno en ${sR.toFixed(2)} UA (${formatRoundedCelsius(saturn.estimatedTempC)}). Hielo en anillos de Saturno: ${ringPct}%.${moonThaw}`;
+    } else {
+      jupStatus.textContent = 'Estables';
+      jupStatus.className = 'font-mono-tech text-emerald-300';
+      jupDesc.textContent =
+        `Júpiter (${jR.toFixed(2)} UA, 318 M⊕) y Saturno (${sR.toFixed(2)} UA) integran sus órbitas vía RK4. Anillos de Saturno: ${ringPct}%.`;
+    }
   }
 
   requireElement('imp-asteroids').textContent = `${state.asteroidsDeflected} desvíos`;
@@ -493,40 +671,55 @@ function renderSkyTab(
 ): void {
   const phase = telemetry.phase;
   const badge = requireElement('sky-phase-badge');
-  badge.textContent = telemetry.hasActiveSatellite
-    ? `${phase.name} · ${phase.illumPct}%`
-    : phase.name;
 
-  if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
-    requireElement('sky-ang-size').textContent = 'Anillo';
-    requireElement('sky-deg').textContent = 'Arco en el horizonte';
-    requireElement('sky-brightness').textContent =
-      state.collision.postCollisionYears < 25 ? 'Resplandor ígneo' : 'Brillo rocoso';
-    requireElement('sky-bright-max').textContent =
-      `Densidad ${Math.round(state.collision.ringRemaining * 100)}%`;
+  if (state.solar.engulfed) {
+    badge.textContent = 'Sin cielo · Engullida';
+    requireElement('sky-ang-size').textContent = '--';
+    requireElement('sky-deg').textContent = 'En el interior solar';
+    requireElement('sky-brightness').textContent = 'Plasma';
+    requireElement('sky-bright-max').textContent = 'Tierra vaporizada';
     requireElement('sky-desc').textContent =
-      'En lugar de la Luna, un enorme anillo de escombros cruza el cielo, enfriándose de naranja incandescente a polvo gris.';
+      'La Tierra y la Luna dejaron de existir al quedar dentro de la Gigante Roja.';
   } else {
-    const liveBright = telemetry.liveBrightnessMultiplier;
-    const fullBright = telemetry.fullBrightnessMultiplier;
-    requireElement('sky-ang-size').textContent = `${telemetry.angularSizeMultiplier.toFixed(2)}× Luna`;
-    requireElement('sky-deg').textContent = `${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo`;
-    requireElement('sky-brightness').textContent =
-      liveBright < 0.05
-        ? 'Noche oscura'
-        : `${liveBright >= 100 ? Math.round(liveBright) : liveBright.toFixed(1)}× Luna`;
-    requireElement('sky-bright-max').textContent =
-      `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
+    badge.textContent = telemetry.hasActiveSatellite
+      ? `${phase.name} · ${phase.illumPct}%`
+      : phase.name;
 
-    const desc =
-      state.status === OrbitStatus.Collided
-        ? `Anillo residual (${Math.round(state.collision.ringRemaining * 100)}%) y Proto-Luna en fase ${phase.name.toLowerCase()} (${phase.illumPct}%), ocupando ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`
-        : state.status === OrbitStatus.Ruptured
-          ? 'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
-          : phase.isSolarEclipse
-            ? 'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
-            : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
-    requireElement('sky-desc').textContent = desc;
+    if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
+      requireElement('sky-ang-size').textContent = 'Anillo';
+      requireElement('sky-deg').textContent = 'Arco en el horizonte';
+      requireElement('sky-brightness').textContent =
+        state.collision.postCollisionYears < 25 ? 'Resplandor ígneo' : 'Brillo rocoso';
+      requireElement('sky-bright-max').textContent =
+        `Densidad ${Math.round(state.collision.ringRemaining * 100)}%`;
+      requireElement('sky-desc').textContent =
+        'En lugar de la Luna, un enorme anillo de escombros cruza el cielo, enfriándose de naranja incandescente a polvo gris.';
+    } else {
+      const liveBright = telemetry.liveBrightnessMultiplier;
+      const fullBright = telemetry.fullBrightnessMultiplier;
+      requireElement('sky-ang-size').textContent = `${telemetry.angularSizeMultiplier.toFixed(2)}× Luna`;
+      requireElement('sky-deg').textContent = `${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo`;
+      requireElement('sky-brightness').textContent =
+        liveBright < 0.05
+          ? 'Noche oscura'
+          : `${liveBright >= 100 ? Math.round(liveBright) : liveBright.toFixed(1)}× Luna`;
+      requireElement('sky-bright-max').textContent =
+        `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
+
+      const desc =
+        state.sun.phase === SolarPhase.RedGiant
+          ? 'La Gigante Roja tiñe el cielo de carmesí y multiplica el brillo reflejado sobre la Luna.'
+          : state.sun.phase === SolarPhase.WhiteDwarf
+            ? 'Bajo la tenue Enana Blanca, incluso la Luna llena se vuelve casi invisible en una noche perpetua.'
+            : state.status === OrbitStatus.Collided
+              ? `Anillo residual (${Math.round(state.collision.ringRemaining * 100)}%) y Proto-Luna en fase ${phase.name.toLowerCase()} (${phase.illumPct}%), ocupando ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`
+              : state.status === OrbitStatus.Ruptured
+                ? 'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
+                : phase.isSolarEclipse
+                  ? 'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
+                  : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
+      requireElement('sky-desc').textContent = desc;
+    }
   }
 
   if (!requireElement('tab-sky').classList.contains('hidden')) {

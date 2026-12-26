@@ -1,6 +1,6 @@
 import { CLIMATE_SCENARIOS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { OrbitStatus } from '../config/enums';
+import { OrbitStatus, SolarPhase } from '../config/enums';
 import {
   ClimateFactors,
   ClimateState,
@@ -170,11 +170,32 @@ export function stepClimateAndLife(
   const dtYears = Math.max(0, dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
   c.eventAgeYears += dtYears;
 
+  if (state.solar.engulfed) {
+    c.tempC = 3200;
+    c.targetTempC = 3200;
+    c.seasonalWaveC = 0;
+    c.iceCover = 0;
+    c.liquidWater = 0;
+    c.atmosphere = 0;
+    c.lifeProb = 0;
+    c.factors = { temp: 0, grav: 0, tides: 0, axial: 0 };
+    recordClimateHistoryPoint(state, false);
+    return;
+  }
+
   const m1 = state.earthMass;
   const r1 = state.earthRadius;
   const earthGravityRel = state.gravityMultiplier * (m1 / (r1 * r1));
   const rAU = Math.max(0.22, state.solar.rAU);
-  const solarFlux = 1 / (rAU * rAU);
+  const solarFlux = state.sun.luminositySolar / (rAU * rAU);
+  const solarWindFactor =
+    state.sun.phase === SolarPhase.WhiteDwarf
+      ? 0.04
+      : state.sun.phase === SolarPhase.PlanetaryNebula
+        ? 0.05
+        : state.sun.luminositySolar > 30
+          ? Math.max(0.06, 30 / state.sun.luminositySolar)
+          : 1.0;
 
   if (state.status === OrbitStatus.Collided) {
     state.collision.postCollisionYears += dtYears;
@@ -199,7 +220,8 @@ export function stepClimateAndLife(
     }
 
     const retention = computePostCollisionAtmosphericRetention(state);
-    const targetAtmo = Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention);
+    const targetAtmo =
+      Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention) * solarWindFactor;
     c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 18.0));
 
     const tideMult = computeTidalMultiplier(state, 1.0);
@@ -297,7 +319,7 @@ export function stepClimateAndLife(
   if (rAU < 0.55) {
     targetAtmo *= Math.max(0.25, rAU / 0.55);
   }
-  targetAtmo = Math.min(2.2, targetAtmo * scenario.atmosphereMultiplier);
+  targetAtmo = Math.min(2.2, targetAtmo * scenario.atmosphereMultiplier) * solarWindFactor;
   c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 16.0));
 
   let targetAxial = 0.96;
@@ -335,7 +357,7 @@ export function stepClimateAndLife(
 
   const equilibriumTempC = Math.max(
     -245,
-    Math.min(580, bareTempK + greenhouseK + tidalHeatK + eventForcingK - 273.15)
+    Math.min(1650, bareTempK + greenhouseK + tidalHeatK + eventForcingK - 273.15)
   );
   c.targetTempC = equilibriumTempC;
 
@@ -343,14 +365,20 @@ export function stepClimateAndLife(
   c.tempC += (equilibriumTempC - c.tempC) * (1 - Math.exp(-dtYears / thermalTauYears));
   const effectiveTempC = c.tempC + c.seasonalWaveC * 0.35;
 
-  let targetIce = 0.12;
+  const waterRetention =
+    state.sun.active && state.sun.elapsedYears > 180
+      ? Math.min(1, c.atmosphere / 0.35)
+      : 1.0;
+
+  let rawTargetIce = 0.12;
   if (effectiveTempC <= -28) {
-    targetIce = 1.0;
+    rawTargetIce = 1.0;
   } else if (effectiveTempC >= 32) {
-    targetIce = 0.0;
+    rawTargetIce = 0.0;
   } else {
-    targetIce = 1 / (1 + Math.exp((effectiveTempC - 1.5) / 6.8));
+    rawTargetIce = 1 / (1 + Math.exp((effectiveTempC - 1.5) / 6.8));
   }
+  const targetIce = rawTargetIce * waterRetention;
   c.iceCover += (targetIce - c.iceCover) * (1 - Math.exp(-dtYears / 7.5));
 
   const boilStartC = 68 + Math.min(35, c.atmosphere * 22);
@@ -359,7 +387,10 @@ export function stepClimateAndLife(
   if (effectiveTempC > boilStartC) {
     unboiledFraction = Math.max(0, 1 - (effectiveTempC - boilStartC) / (boilFullC - boilStartC));
   }
-  const targetWater = Math.max(0, Math.min(1, (1 - c.iceCover * 0.96) * unboiledFraction));
+  const liquidPotential =
+    effectiveTempC <= -20 ? 0 : Math.max(0, 1 - rawTargetIce * 0.96);
+  const targetWater =
+    Math.max(0, Math.min(1, liquidPotential * unboiledFraction)) * waterRetention;
   c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / 5.5));
 
   const habitability = evaluateHabitability(
@@ -400,10 +431,12 @@ export function computeClimateVisualFactors(
 
   const scenario = CLIMATE_SCENARIOS[c.event];
   const scenarioDecay = computeScenarioDecay(c);
+  const magmaFactor =
+    c.tempC <= DRAPER_POINT_C ? 0 : Math.min(1, (c.tempC - DRAPER_POINT_C) / 1100);
   return {
     iceCover: c.iceCover,
     heatFactor: Math.max(0, Math.min(1, (c.tempC - 35) / 75)),
     dustFactor: scenario.visualDustIntensity * scenarioDecay,
-    magmaFactor: 0
+    magmaFactor
   };
 }

@@ -73,3 +73,10 @@ Tras una colisión lunar, la Tierra **no desaparece**: la energía de la Luna (`
 - **Re-condensación:** cuando `T` cae bajo el punto de ebullición dependiente de la presión atmosférica, el vapor retenido vuelve a formar océanos oscuros estériles o capas de hielo polar si baja de `0 °C`.
 - **Proto-Luna y migración tidal:** entre los años `120` y `540` post-impacto, el material exterior al límite de Roche se agrupa en una nueva Proto-Luna (`~18%` de la masa lunar, `~58%` del radio). Nace en `60,000 km` y se aleja por fricción de marea hasta `175,000 km` entre `550` y `10,000` años, estabilizando el eje (`0.18 → 0.74`).
 - **Habitabilidad viva vs. recuperación biológica:** los 4 factores (`Temp/Agua`, `Grav/Atmós`, `Mareas`, `Eje Axial`) siempre se calculan en tiempo real mediante `evaluateHabitability`. Tras la esterilización, la biosfera (`bioRecovery`) permanece en `0%` y solo comienza a renacer a partir de `1,500` años (escala geológica comprimida) si el planeta mantiene condiciones habitables (`potentialLife >= 25`, `liquidWater >= 0.12`, `T < 85 °C`).
+
+## 6. Efectos térmicos y atmosféricos de la muerte del Sol
+
+- El flujo solar efectivo usa `state.sun.luminositySolar / rAU²` (en `SolarPhase.MainSequence` vale `1 / rAU²`).
+- **Erosión por superviento estelar:** cuando `luminositySolar > 30` o el Sol pasa a `Nebulosa Planetaria` / `Enana Blanca`, `solarWindFactor` reduce drásticamente el objetivo atmosférico (`0.04–0.06`). Pasados `180` años de evolución solar, `waterRetention = min(1, atmosphere / 0.35)` impide que océanos evaporados reaparezcan mágicamente en la fase fría final.
+- **Incandescencia no-colisional:** incluso sin impacto lunar, si la temperatura terrestre supera `525 °C` (punto de Draper) durante la Gigante Roja, `computeClimateVisualFactors` eleva `magmaFactor` para mostrar el brillo incandescente de la corteza hasta `1,650 °C`.
+- **Tierra engullida:** si `state.solar.engulfed` es verdadero (por ejemplo si la Tierra fue acercada a `<= 0.72 UA`), el clima se fija en `3,200 °C`, sin atmósfera, agua ni vida (`0%` en todos los factores).

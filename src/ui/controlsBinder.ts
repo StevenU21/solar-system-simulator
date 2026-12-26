@@ -21,6 +21,7 @@ export interface ControlActions {
   onResetPhysics: () => void;
   onChangeSunDistance: (au: number) => void;
   onEjectSolarOrbit: () => void;
+  onStartSolarDeath: () => void;
   onSelectClimateScenario: (scenario: ClimateScenario) => void;
   onSelectCameraMode: (mode: CameraMode) => void;
   onTogglePlayPause: () => void;
@@ -101,6 +102,24 @@ export function syncLabelsButton(showLabels: boolean): void {
   const icon = btn.querySelector('svg');
   if (icon) {
     icon.classList.toggle('text-[#5eb8ff]', showLabels);
+  }
+}
+
+export function syncSolarDeathButton(active: boolean): void {
+  const btn = requireElement<HTMLButtonElement>('btn-dying-sun');
+  const label = btn.querySelector('span');
+  if (active) {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-[#f4b860]/50 bg-[#f4b860]/15 text-[#f4b860] transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Evolución solar activa';
+    }
+  } else {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Iniciar Muerte del Sol (500 a)';
+    }
   }
 }
 
@@ -357,6 +376,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-eject-solar').addEventListener('click', () =>
     actions.onEjectSolarOrbit()
+  );
+
+  requireElement('btn-dying-sun').addEventListener('click', () =>
+    actions.onStartSolarDeath()
   );
 
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {

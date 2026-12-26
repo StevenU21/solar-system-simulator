@@ -2,8 +2,27 @@ import {
   CameraMode,
   ClimateScenario,
   OrbitStatus,
+  SolarPhase,
   TimeScale
 } from '../config/enums';
+
+export interface SolarEvolutionState {
+  active: boolean;
+  elapsedYears: number;
+  phase: SolarPhase;
+  massSolar: number;
+  luminositySolar: number;
+  visualRadiusAU: number;
+  engulfRadiusAU: number;
+  nebulaProgress: number;
+  colorHex: number;
+  lightIntensity: number;
+  saturnRingIntegrity: number;
+}
+
+export interface SolarEvolutionStepResult {
+  phaseChangedTo: SolarPhase | null;
+}
 
 export interface SolarOrbitState {
   xAU: number;
@@ -12,6 +31,7 @@ export interface SolarOrbitState {
   vzAU: number;
   rAU: number;
   escaped: boolean;
+  engulfed: boolean;
 }
 
 export interface RelativeOrbitState {
@@ -81,6 +101,7 @@ export interface CameraState {
 
 export type ExperimentId =
   | 'moon_impact'
+  | 'dying_sun'
   | 'lose_moon'
   | 'venus_orbit'
   | 'rogue_earth'
@@ -102,6 +123,7 @@ export interface ExperimentConfig {
   readonly climateScenario?: ClimateScenario;
   readonly launchCollision?: boolean;
   readonly ejectSolar?: boolean;
+  readonly startSolarDeath?: boolean;
 }
 
 export interface SolarPlanetBodyState {
@@ -118,11 +140,13 @@ export interface SolarPlanetBodyState {
   closeEncounters: number;
   encounterCooldownDays: number;
   ejected: boolean;
+  engulfed: boolean;
+  estimatedTempC: number;
 }
 
 export interface PlanetEncounterEvent {
   planetName: string;
-  type: 'encounter' | 'ejected';
+  type: 'encounter' | 'ejected' | 'engulfed';
 }
 
 export interface SimulationState {
@@ -131,6 +155,7 @@ export interface SimulationState {
   earthRadius: number;
   gravityMultiplier: number;
   sunInitialDistanceAU: number;
+  sun: SolarEvolutionState;
   solar: SolarOrbitState;
   earthHelioAngle: number;
   rel: RelativeOrbitState;
@@ -225,6 +250,7 @@ export interface TelemetrySnapshot {
 
 export interface SolarStepResult {
   escapedNow: boolean;
+  engulfedNow: boolean;
 }
 
 export interface BinaryStepResult {

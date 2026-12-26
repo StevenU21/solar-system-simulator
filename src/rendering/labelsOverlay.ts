@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SOLAR_PLANETS } from '../config/catalogs';
-import { CameraMode, OrbitStatus } from '../config/enums';
+import { VISUAL_SCALES } from '../config/constants';
+import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { SimulationState } from '../types/simulation';
 import { CollisionEffectsState } from './collisionEffects';
 import { SceneContext } from './sceneSetup';
@@ -8,6 +9,7 @@ import { SceneContext } from './sceneSetup';
 export interface LabelsOverlay {
   container: HTMLElement;
   sun: HTMLDivElement;
+  sunText: HTMLSpanElement;
   earth: HTMLDivElement;
   earthText: HTMLSpanElement;
   moon: HTMLDivElement;
@@ -85,6 +87,7 @@ export function createLabelsOverlay(container: HTMLElement): LabelsOverlay {
   return {
     container,
     sun: sun.root,
+    sunText: sun.textSpan,
     earth: earth.root,
     earthText: earth.textSpan,
     moon: moon.root,
@@ -138,57 +141,81 @@ export function updateLabelsOverlay(
   const showSolarLabels = state.cameraMode !== CameraMode.Earth;
 
   if (showSolarLabels) {
+    if (state.sun.phase === SolarPhase.Subgiant) {
+      overlay.sunText.textContent = 'Sol · Subgigante';
+    } else if (state.sun.phase === SolarPhase.RedGiant) {
+      overlay.sunText.textContent = 'Gigante Roja';
+    } else if (state.sun.phase === SolarPhase.PlanetaryNebula) {
+      overlay.sunText.textContent = 'Nebulosa';
+    } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
+      overlay.sunText.textContent = 'Enana Blanca';
+    } else {
+      overlay.sunText.textContent = 'Sol';
+    }
     worldPosScratch.set(0, 0, 0);
-    positionLabel(overlay.sun, worldPosScratch, ctx.camera, width, height, 11.5);
+    const sunOffset = state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS + 3.5;
+    positionLabel(overlay.sun, worldPosScratch, ctx.camera, width, height, sunOffset);
   } else {
     overlay.sun.style.display = 'none';
   }
 
-  if (state.status === OrbitStatus.Collided) {
-    if (state.climate.tempC > 525) {
-      overlay.earthText.textContent = 'Tierra · Magma';
-    } else if (state.climate.lifeProb >= 15) {
-      overlay.earthText.textContent = 'Tierra · Renacida';
-    } else if (state.climate.iceCover > 0.35) {
-      overlay.earthText.textContent = 'Tierra · Helada';
-    } else if (state.climate.liquidWater > 0.2) {
-      overlay.earthText.textContent = 'Tierra · Primordial';
-    } else {
-      overlay.earthText.textContent = 'Tierra · Basalto';
-    }
-  } else {
-    overlay.earthText.textContent = 'Tierra';
-  }
-  ctx.earthMesh.getWorldPosition(worldPosScratch);
-  const earthOffset = state.cameraMode === CameraMode.Earth ? state.earthRadius * 2.2 : 3.2;
-  positionLabel(overlay.earth, worldPosScratch, ctx.camera, width, height, earthOffset);
-
-  if (state.cameraMode === CameraMode.Earth && state.status !== OrbitStatus.Collided) {
-    ctx.moonMesh.getWorldPosition(worldPosScratch);
-    positionLabel(overlay.moon, worldPosScratch, ctx.camera, width, height, 1.5);
-  } else {
+  if (state.solar.engulfed) {
+    overlay.earth.style.display = 'none';
     overlay.moon.style.display = 'none';
-  }
-
-  if (
-    state.cameraMode === CameraMode.Earth &&
-    state.status === OrbitStatus.Collided &&
-    state.collision.protoMoonProgress >= 0.2 &&
-    effects.protoMoonMesh &&
-    effects.protoMoonMesh.visible
-  ) {
-    effects.protoMoonMesh.getWorldPosition(worldPosScratch);
-    positionLabel(overlay.protoMoon, worldPosScratch, ctx.camera, width, height, 1.15);
-  } else {
     overlay.protoMoon.style.display = 'none';
+  } else {
+    if (state.status === OrbitStatus.Collided) {
+      if (state.climate.tempC > 525) {
+        overlay.earthText.textContent = 'Tierra · Magma';
+      } else if (state.climate.lifeProb >= 15) {
+        overlay.earthText.textContent = 'Tierra · Renacida';
+      } else if (state.climate.iceCover > 0.35) {
+        overlay.earthText.textContent = 'Tierra · Helada';
+      } else if (state.climate.liquidWater > 0.2) {
+        overlay.earthText.textContent = 'Tierra · Primordial';
+      } else {
+        overlay.earthText.textContent = 'Tierra · Basalto';
+      }
+    } else if (state.climate.tempC > 525) {
+      overlay.earthText.textContent = 'Tierra · Incandescente';
+    } else if (state.sun.phase === SolarPhase.WhiteDwarf && state.climate.tempC < -100) {
+      overlay.earthText.textContent = 'Tierra · Congelada';
+    } else {
+      overlay.earthText.textContent = 'Tierra';
+    }
+    ctx.earthMesh.getWorldPosition(worldPosScratch);
+    const earthOffset = state.cameraMode === CameraMode.Earth ? state.earthRadius * 2.2 : 3.2;
+    positionLabel(overlay.earth, worldPosScratch, ctx.camera, width, height, earthOffset);
+
+    if (state.cameraMode === CameraMode.Earth && state.status !== OrbitStatus.Collided) {
+      ctx.moonMesh.getWorldPosition(worldPosScratch);
+      positionLabel(overlay.moon, worldPosScratch, ctx.camera, width, height, 1.5);
+    } else {
+      overlay.moon.style.display = 'none';
+    }
+
+    if (
+      state.cameraMode === CameraMode.Earth &&
+      state.status === OrbitStatus.Collided &&
+      state.collision.protoMoonProgress >= 0.2 &&
+      effects.protoMoonMesh &&
+      effects.protoMoonMesh.visible
+    ) {
+      effects.protoMoonMesh.getWorldPosition(worldPosScratch);
+      positionLabel(overlay.protoMoon, worldPosScratch, ctx.camera, width, height, 1.15);
+    } else {
+      overlay.protoMoon.style.display = 'none';
+    }
   }
 
-  for (const planet of ctx.planets) {
+  for (let i = 0; i < ctx.planets.length; i++) {
+    const planet = ctx.planets[i];
+    const body = state.solarPlanets[i];
     const el = overlay.planets.get(planet.config.name);
     if (!el) {
       continue;
     }
-    if (!showSolarLabels) {
+    if (!showSolarLabels || body.engulfed) {
       el.style.display = 'none';
       continue;
     }

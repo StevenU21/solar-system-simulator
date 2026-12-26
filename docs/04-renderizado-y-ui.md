@@ -60,9 +60,9 @@ Al detectar un impacto lunar, la Tierra **permanece visible** en su órbita sola
 - Destello `PointLight(0xffedd5, 11.0, 55, 0)` con decaimiento exponencial y onda expansiva aditiva.
 - `64` fragmentos dodecaédricos y `960` partículas circulares suaves (`createStarDotTexture()`): ~86% se asientan en órbita ecuatorial y ~14% escapan al espacio.
 - **Enfriamiento físico del anillo (`tau = 9 años`):** fragmentos, partículas (actualizando su `BufferAttribute` de color) y el disco pasan de naranja incandescente a **roca gris lunar** sin emisión roja residual, mientras el anillo se aplana y adelgaza durante siglos.
-- **Superficie terrestre coherente (`renderPostCollisionEarthTexture`):** bajo el punto de Draper (`525 °C`) desaparece por completo la incandescencia roja; según la temperatura y atmósfera retenida se muestran basalto oscuro, océanos primordiales o casquetes helados.
+- **Planetas y Nebulosa Planetaria (`syncSolarVisuals`):** escala y tiñe el Sol (usando una textura de plasma neutra), su halo interno, corona y aura exterior según `SolarPhase`. Entre los años `330` y `500` despliega dos envolturas translúcidas aditivas (`nebulaInnerMesh` cian y `nebulaOuterMesh` ámbar) en expansión. Atenúa los anillos de Saturno con `saturnRingIntegrity` y dibuja estelas de expansión en los 5 planetas.
+- **Superficie terrestre coherente (`renderPostCollisionEarthTexture`):** bajo el punto de Draper (`525 °C`) desaparece por completo la incandescencia roja; según la temperatura y atmósfera retenida se muestran basalto oscuro, océanos primordiales o casquetes helados. Sin colisión, el calor de la Gigante Roja también activa brillo emisivo por encima de `525 °C`.
 - **Proto-Luna exterior (`120–540` años) y disipación del anillo (`1,000–10,000` años):** fuera del límite de Roche crece una Proto-Luna sincronizada con la fase real de la pestaña **Cielo** y con métricas reales en **Órbita**, mientras el anillo interior se disipa progresivamente (`ringRemaining`) y la vida renace devolviendo vegetación verdosa (`Tierra · Renacida`).
-- Los planetas interiores con física N-cuerpos (`Mercurio`, `Venus`, `Marte`) dibujan estelas suaves que permiten comparar su trayectoria real contra los anillos circulares de referencia.
 
 ## 5. Cámara orbital (`src/rendering/cameraController.ts`)
 
@@ -91,7 +91,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 
 ### Divulgación progresiva: Explorar vs. Laboratorio
 
-- **Panel izquierdo — `Explorar` (por defecto):** 6 tarjetas de experimentos *"¿Qué pasaría si...?"* generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
+- **Panel izquierdo — `Explorar` (por defecto):** 7 tarjetas de experimentos *"¿Qué pasaría si...?"* (incluyendo *"¿Y si el Sol muere?"*) generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
 - **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 4 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`), con presets legibles y pistas dinámicas en lenguaje claro debajo de cada grupo.
 - **Panel derecho — franja narrativa en vivo:** resume arriba en dos líneas qué está pasando ahora mismo en el planeta y por qué, antes de las 4 pestañas de telemetría detallada.
 - **Reinicio completo:** tanto **Restaurar** en el dock (`R`) como el botón del final de `Laboratorio` ejecutan `handleResetSimulation()`, devolviendo estado físico, clima, gráfica histórica, planetas solares, estelas, velocidad temporal, experimento activo y cámara a condiciones iniciales.

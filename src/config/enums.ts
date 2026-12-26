@@ -43,3 +43,11 @@ export enum BodyPresetId {
   Earth = 'earth',
   Super = 'super'
 }
+
+export enum SolarPhase {
+  MainSequence = 'main_sequence',
+  Subgiant = 'subgiant',
+  RedGiant = 'red_giant',
+  PlanetaryNebula = 'planetary_nebula',
+  WhiteDwarf = 'white_dwarf'
+}

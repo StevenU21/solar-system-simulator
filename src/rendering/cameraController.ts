@@ -6,7 +6,7 @@ import { SceneContext } from './sceneSetup';
 export function updateCameraTransform(ctx: SceneContext, state: SimulationState): void {
   state.cam.distance += (state.cam.targetDistance - state.cam.distance) * 0.12;
   const focus = new THREE.Vector3(0, 0, 0);
-  if (state.cameraMode === CameraMode.Earth) {
+  if (state.cameraMode === CameraMode.Earth && !state.solar.engulfed) {
     focus.copy(ctx.earthSystemGroup.position);
   }
 
@@ -65,7 +65,7 @@ export function bindCameraInputs(
     (event) => {
       event.preventDefault();
       const zoomFactor = event.deltaY > 0 ? 1.1 : 0.91;
-      state.cam.targetDistance = Math.max(8, Math.min(950, state.cam.targetDistance * zoomFactor));
+      state.cam.targetDistance = Math.max(8, Math.min(1800, state.cam.targetDistance * zoomFactor));
     },
     { passive: false }
   );
@@ -105,7 +105,7 @@ export function bindCameraInputs(
         );
         if (state.cam.pinchDistance > 0) {
           const scale = state.cam.pinchDistance / distance;
-          state.cam.targetDistance = Math.max(8, Math.min(950, state.cam.targetDistance * scale));
+          state.cam.targetDistance = Math.max(8, Math.min(1800, state.cam.targetDistance * scale));
         }
         state.cam.pinchDistance = distance;
       }

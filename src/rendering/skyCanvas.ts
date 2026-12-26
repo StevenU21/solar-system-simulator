@@ -1,5 +1,5 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { OrbitStatus } from '../config/enums';
+import { OrbitStatus, SolarPhase } from '../config/enums';
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 
@@ -72,12 +72,37 @@ export function renderSkyPreview(
   const h = canvas.height;
   const phase = telemetry.phase;
 
+  if (state.solar.engulfed) {
+    const fireGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.72);
+    fireGrad.addColorStop(0, '#fef08a');
+    fireGrad.addColorStop(0.42, '#ef4423');
+    fireGrad.addColorStop(1, '#7c1a08');
+    ctx.fillStyle = fireGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#fff7ed';
+    ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Planeta absorbido por el Sol', w * 0.5, h * 0.52);
+    return;
+  }
+
   const skyGlowAlpha =
     state.status === OrbitStatus.Collided ? 0.35 : 0.04 + phase.illum * 0.22;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-  skyGrad.addColorStop(0, '#0a1224');
-  skyGrad.addColorStop(0.7, `rgba(17, 26, 46, ${(0.95 - skyGlowAlpha * 0.3).toFixed(2)})`);
-  skyGrad.addColorStop(1, '#1e2f4f');
+  if (state.sun.phase === SolarPhase.RedGiant) {
+    skyGrad.addColorStop(0, '#2a0f14');
+    skyGrad.addColorStop(0.68, '#5c1f16');
+    skyGrad.addColorStop(1, '#8c3119');
+  } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
+    skyGrad.addColorStop(0, '#04070f');
+    skyGrad.addColorStop(0.7, '#09101f');
+    skyGrad.addColorStop(1, '#111c33');
+  } else {
+    skyGrad.addColorStop(0, '#0a1224');
+    skyGrad.addColorStop(0.7, `rgba(17, 26, 46, ${(0.95 - skyGlowAlpha * 0.3).toFixed(2)})`);
+    skyGrad.addColorStop(1, '#1e2f4f');
+  }
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 

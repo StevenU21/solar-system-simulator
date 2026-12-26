@@ -94,6 +94,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     launchCollision: true
   }),
   Object.freeze({
+    id: 'dying_sun',
+    tag: 'Estrella',
+    title: '¿Y si el Sol muere?',
+    description: 'Observa 500 años de Gigante Roja, Nebulosa Planetaria y Enana Blanca en todo el sistema.',
+    cameraMode: CameraMode.Inner,
+    timeScale: TimeScale.Decades,
+    speedMultiplier: 2.0,
+    startSolarDeath: true
+  }),
+  Object.freeze({
     id: 'lose_moon',
     tag: 'Órbita',
     title: '¿Y si perdemos la Luna?',

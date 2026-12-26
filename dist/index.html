@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema Tierra — Simulador Orbital y Climático</title>
-  <script type="module" crossorigin src="./assets/index-DwgCTMhP.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CYdh6IIo.css">
+  <script type="module" crossorigin src="./assets/index-B31AnAzt.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-gJbURkvY.css">
 </head>
 <body class="overflow-hidden">
     <div id="canvas-container"></div>
@@ -291,6 +291,17 @@
                         </svg>
                         <span>Expulsar de Órbita Solar</span>
                     </button>
+
+                    <button id="btn-dying-sun" class="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-red-400/35 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition flex items-center justify-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <line x1="12" y1="2" x2="12" y2="5"></line>
+                            <line x1="12" y1="19" x2="12" y2="22"></line>
+                            <line x1="2" y1="12" x2="5" y2="12"></line>
+                            <line x1="19" y1="12" x2="22" y2="12"></line>
+                        </svg>
+                        <span>Iniciar Muerte del Sol (500 a)</span>
+                    </button>
                 </div>
             </div>
 
@@ -504,10 +515,27 @@
             <div id="tab-planets" class="hidden divide-y divide-blue-200/12">
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex items-baseline justify-between">
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Estado del Sol</span>
+                        <span id="sys-sun-phase" class="text-[11px] font-medium text-[#f4b860]">Secuencia Principal</span>
+                    </div>
+                    <div id="sys-sun-metrics" class="text-[10px] font-mono-tech text-slate-300">1.00 M☉ · 1.0× L☉ · R 0.10 UA</div>
+                    <p id="sys-sun-desc" class="text-[10px] text-slate-300 leading-relaxed">Estrella estable fusionando hidrógeno en su núcleo.</p>
+                </div>
+
+                <div class="px-3.5 py-3 space-y-1">
+                    <div class="flex items-baseline justify-between">
                         <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Masa del Sistema</span>
                         <span id="sys-total-mass" class="text-base font-semibold font-mono-tech text-slate-100">1.01 M⊕</span>
                     </div>
                     <div class="text-[10px] font-mono-tech text-slate-400" id="sys-jupiter-ratio">0.32% de Júpiter · 0.0003% del Sol</div>
+                </div>
+
+                <div class="px-3.5 py-3 space-y-1">
+                    <div class="flex justify-between items-baseline text-[11px]">
+                        <span class="font-medium text-slate-100">Mercurio (0.39 UA)</span>
+                        <span id="imp-mercury-pull" class="font-mono-tech text-[#5eb8ff]">Estable (e=0.000)</span>
+                    </div>
+                    <p id="imp-mercury-desc" class="text-[10px] text-slate-300 leading-relaxed">Física N-cuerpos activa; será el primer planeta engullido si el Sol muere.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">
@@ -529,9 +557,9 @@
                 <div class="px-3.5 py-3 space-y-1">
                     <div class="flex justify-between items-baseline text-[11px]">
                         <span class="font-medium text-slate-100">Júpiter y Saturno</span>
-                        <span id="imp-jup-status" class="font-mono-tech text-emerald-300">Imperturbables</span>
+                        <span id="imp-jup-status" class="font-mono-tech text-emerald-300">Estables</span>
                     </div>
-                    <p class="text-[10px] text-slate-300 leading-relaxed">Júpiter posee 318 M⊕ y domina la arquitectura gravitatoria exterior del Sistema Solar.</p>
+                    <p id="imp-jup-desc" class="text-[10px] text-slate-300 leading-relaxed">Júpiter posee 318 M⊕ y domina la arquitectura gravitatoria exterior del Sistema Solar.</p>
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1">

@@ -102,7 +102,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 
 ### Divulgación progresiva: Explorar vs. Laboratorio
 
-- **Panel izquierdo — `Explorar` (por defecto):** 8 tarjetas de experimentos *"¿Qué pasaría si...?"* (incluyendo *"¿Y si el Sol muere?"* y *"¿Y si pasa una estrella intrusa?"*) generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
+- **Panel izquierdo — `Explorar` (por defecto):** 9 tarjetas de experimentos *"¿Qué pasaría si...?"* (incluyendo *"¿Y si el Sol muere?"*, *"¿Y si pasa una estrella intrusa?"* y *"¿Y si el Sol fuera un Agujero Negro?"*) generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
 - **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 4 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`), con presets legibles y pistas dinámicas en lenguaje claro debajo de cada grupo.
 - **Panel derecho — franja narrativa en vivo:** resume arriba en dos líneas qué está pasando ahora mismo en el planeta y por qué, antes de las 4 pestañas de telemetría detallada.
 - **Reinicio completo:** tanto **Restaurar** en el dock (`R`) como el botón del final de `Laboratorio` ejecutan `handleResetSimulation()`, devolviendo estado físico, clima, gráfica histórica, planetas solares, estelas, velocidad temporal, experimento activo y cámara a condiciones iniciales.

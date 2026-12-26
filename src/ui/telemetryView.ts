@@ -39,6 +39,10 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
     dot.className = 'w-2 h-2 rounded-full bg-[#5eb8ff] shrink-0';
     label.textContent = 'ENANA BLANCA';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-[#5eb8ff] leading-none';
+  } else if (state.sun.phase === SolarPhase.BlackHole) {
+    dot.className = 'w-2 h-2 rounded-full bg-violet-400 shrink-0';
+    label.textContent = 'AGUJERO NEGRO';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-violet-300 leading-none';
   } else if (state.sun.phase === SolarPhase.Subgiant) {
     dot.className = 'w-2 h-2 rounded-full bg-[#f4b860] shrink-0';
     label.textContent = 'SUBGIGANTE';
@@ -117,6 +121,10 @@ function renderLiveStoryAndHints(
     title = 'El Sol es una Gigante Roja';
     text = `Luminosidad ${Math.round(state.sun.luminositySolar)}× L☉ y masa ${state.sun.massSolar.toFixed(2)} M☉: las órbitas se expanden mientras los planetas interiores arden o son engullidos.`;
     borderClass = 'border-l-red-400';
+  } else if (state.sun.phase === SolarPhase.BlackHole) {
+    title = 'Sol colapsado en Agujero Negro';
+    text = 'La masa sigue en 1.00 M☉: todas las órbitas continúan intactas, pero sin luz la superficie se congela hacia -240 °C.';
+    borderClass = 'border-l-violet-400';
   } else if (state.sun.phase === SolarPhase.Subgiant) {
     title = 'El Sol entra en Subgigante';
     text = 'El brillo solar sube con fuerza; los océanos terrestres empiezan a hervir y el viento estelar erosiona la atmósfera.';
@@ -231,6 +239,8 @@ function renderLiveStoryAndHints(
   const sunHint = requireElement('lab-sun-hint');
   if (state.solar.engulfed) {
     sunHint.textContent = 'La Tierra fue absorbida por la Gigante Roja. Pulsa Restaurar para reiniciar.';
+  } else if (state.sun.phase === SolarPhase.BlackHole) {
+    sunHint.textContent = 'Agujero Negro (1.00 M☉, R_s ~3 km): la gravedad no cambia, solo se apaga la luz.';
   } else if (state.sun.active) {
     const cappedYears = Math.min(500, Math.round(state.sun.elapsedYears));
     sunHint.textContent = `${getSolarPhaseLabel(state.sun.phase)} (${cappedYears}/500 a) · Masa ${state.sun.massSolar.toFixed(2)} M☉.`;
@@ -293,7 +303,9 @@ function renderClimateTab(
   requireElement('clim-temp-marker').style.left = `${markerPct.toFixed(1)}%`;
   requireElement('clim-flux').textContent = state.solar.engulfed
     ? 'Flujo solar: plasma'
-    : `Flujo solar: ${telemetry.solarFlux >= 10 ? Math.round(telemetry.solarFlux) : telemetry.solarFlux.toFixed(2)}×`;
+    : state.sun.phase === SolarPhase.BlackHole
+      ? 'Flujo solar: 0.00× (sin luz)'
+      : `Flujo solar: ${telemetry.solarFlux >= 10 ? Math.round(telemetry.solarFlux) : telemetry.solarFlux.toFixed(2)}×`;
 
   let climateLabel = 'Templado Habitable';
   let climateClass = 'font-medium text-emerald-300';
@@ -320,6 +332,9 @@ function renderClimateTab(
   } else if (c.tempC > 525) {
     climateLabel = 'Roca Incandescente';
     climateClass = 'font-medium text-red-300';
+  } else if (state.sun.phase === SolarPhase.BlackHole && c.tempC < -100) {
+    climateLabel = 'Noche Eterna Congelada';
+    climateClass = 'font-medium text-violet-300';
   } else if (state.sun.phase === SolarPhase.WhiteDwarf && c.tempC < -100) {
     climateLabel = c.atmosphere >= 0.5 ? 'Bola de Nieve Rescatada' : 'Roca Congelada Sin Aire';
     climateClass = 'font-medium text-[#5eb8ff]';
@@ -378,6 +393,9 @@ function renderClimateTab(
   if (state.solar.engulfed) {
     summary =
       'Al estar demasiado cerca del Sol, la Tierra cayó dentro de la fotosfera de la Gigante Roja y se vaporizó junto con la Luna.';
+  } else if (state.sun.phase === SolarPhase.BlackHole) {
+    summary =
+      'Sin radiación solar (0× L☉), la Tierra se congela hacia -240 °C conservando su órbita de 1.00 UA y 1.00 atm; solo la vida geotérmica profunda podría persistir.';
   } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
     if (c.lifeProb >= 20) {
       summary =
@@ -610,7 +628,9 @@ function renderPlanetsTab(
         ? 'text-[11px] font-medium text-cyan-200'
         : sun.phase === SolarPhase.WhiteDwarf
           ? 'text-[11px] font-medium text-[#5eb8ff]'
-          : 'text-[11px] font-medium text-[#f4b860]';
+          : sun.phase === SolarPhase.BlackHole
+            ? 'text-[11px] font-medium text-violet-300'
+            : 'text-[11px] font-medium text-[#f4b860]';
 
   const lumLabel =
     sun.luminositySolar >= 10
@@ -620,10 +640,14 @@ function renderPlanetsTab(
         : `${sun.luminositySolar.toFixed(1)}×`;
   const ageSuffix = sun.active ? ` · ${Math.min(500, Math.round(sun.elapsedYears))}/500 a` : '';
   requireElement('sys-sun-metrics').textContent =
-    `${sun.massSolar.toFixed(2)} M☉ · ${lumLabel} L☉ · R ${sun.visualRadiusAU.toFixed(2)} UA${ageSuffix}`;
+    sun.phase === SolarPhase.BlackHole
+      ? '1.00 M☉ · 0× L☉ · R_s 3 km'
+      : `${sun.massSolar.toFixed(2)} M☉ · ${lumLabel} L☉ · R ${sun.visualRadiusAU.toFixed(2)} UA${ageSuffix}`;
 
   let sunDesc = 'Estrella estable fusionando hidrógeno en su núcleo.';
-  if (sun.phase === SolarPhase.Subgiant) {
+  if (sun.phase === SolarPhase.BlackHole) {
+    sunDesc = 'Horizonte de eventos de ~3 km con 1.00 M☉: ningún planeta es succionado; todas las órbitas siguen iguales en oscuridad total.';
+  } else if (sun.phase === SolarPhase.Subgiant) {
     sunDesc = 'El hidrógeno central se agota y la fotosfera empieza a expandirse.';
   } else if (sun.phase === SolarPhase.RedGiant) {
     sunDesc = 'Envoltura roja gigante perdiendo masa: expande las órbitas y engulle planetas interiores.';
@@ -685,7 +709,9 @@ function renderPlanetsTab(
         ? ' · Zona templada temporal: sus casquetes se descongelan.'
         : sun.phase === SolarPhase.WhiteDwarf
           ? ' · Congelado bajo la Enana Blanca.'
-          : '';
+          : sun.phase === SolarPhase.BlackHole
+            ? ' · Congelado en oscuridad total.'
+            : '';
     requireElement('imp-mars-desc').textContent = mars.engulfed
       ? 'Absorbido por el Sol en expansión.'
       : mars.ejected
@@ -767,7 +793,9 @@ function renderSkyTab(
         `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
 
       const desc =
-        state.sun.phase === SolarPhase.RedGiant
+        state.sun.phase === SolarPhase.BlackHole
+          ? 'Sin luz solar que reflejar, la Luna y el cielo terrestre quedan en oscuridad total.'
+          : state.sun.phase === SolarPhase.RedGiant
           ? 'La Gigante Roja tiñe el cielo de carmesí y multiplica el brillo reflejado sobre la Luna.'
           : state.sun.phase === SolarPhase.WhiteDwarf
             ? 'Bajo la tenue Enana Blanca, incluso la Luna llena se vuelve casi invisible en una noche perpetua.'

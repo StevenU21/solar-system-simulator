@@ -177,7 +177,9 @@ export function updateLabelsOverlay(
   const showSolarLabels = state.cameraMode !== CameraMode.Earth;
 
   if (showSolarLabels || state.cam.lockToSun) {
-    if (state.sun.phase === SolarPhase.Subgiant) {
+    if (state.sun.phase === SolarPhase.BlackHole) {
+      overlay.sunText.textContent = 'Agujero Negro · 1.00 M☉';
+    } else if (state.sun.phase === SolarPhase.Subgiant) {
       overlay.sunText.textContent = 'Sol · Subgigante';
     } else if (state.sun.phase === SolarPhase.RedGiant) {
       overlay.sunText.textContent = 'Gigante Roja';
@@ -189,7 +191,10 @@ export function updateLabelsOverlay(
       overlay.sunText.textContent = 'Sol';
     }
     worldPosScratch.set(0, 0, 0);
-    const sunOffset = state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS + 3.5;
+    const sunOffset =
+      state.sun.phase === SolarPhase.BlackHole
+        ? 8.2
+        : state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS + 3.5;
     positionLabel(overlay.sun, worldPosScratch, ctx.camera, width, height, sunOffset);
   } else {
     overlay.sun.style.display = 'none';
@@ -214,7 +219,11 @@ export function updateLabelsOverlay(
       }
     } else if (state.climate.tempC > 525) {
       overlay.earthText.textContent = 'Tierra · Incandescente';
-    } else if (state.sun.phase === SolarPhase.WhiteDwarf && state.climate.tempC < -100) {
+    } else if (
+      (state.sun.phase === SolarPhase.WhiteDwarf ||
+        state.sun.phase === SolarPhase.BlackHole) &&
+      state.climate.tempC < -100
+    ) {
       overlay.earthText.textContent = 'Tierra · Congelada';
     } else {
       overlay.earthText.textContent = 'Tierra';

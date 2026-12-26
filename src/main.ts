@@ -43,6 +43,7 @@ import {
   stepIntruderStarRK4
 } from './physics/intruderStar';
 import {
+  activateBlackHoleSun,
   SOLAR_DEATH_EPOCH_YEARS,
   stepSolarEvolution
 } from './physics/solarEvolution';
@@ -88,6 +89,7 @@ import { ExperimentId } from './types/simulation';
 import {
   bindControls,
   syncActiveExperiment,
+  syncBlackHoleButton,
   syncCameraButtons,
   syncClimateButtons,
   syncIntruderButton,
@@ -201,6 +203,7 @@ function bootstrap(): () => void {
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncSolarDeathButton(true);
+    syncBlackHoleButton(false);
     refreshTelemetry();
     showToast(
       'Salto a +5,400 millones de años: el Sol agota su hidrógeno e inicia su fase final (500 a comprimidos).',
@@ -229,6 +232,37 @@ function bootstrap(): () => void {
     showToast(
       'Estrella intrusa (0.75 M☉) detectada entrando al Sistema Solar en trayectoria hiperbólica.',
       ToastVariant.Warn
+    );
+  };
+
+  const handleCollapseBlackHole = (): void => {
+    clearExperimentHighlight();
+    if (state.sun.phase === SolarPhase.BlackHole) {
+      showToast('El Sol ya es un Agujero Negro de 1.00 M☉.', ToastVariant.Info);
+      return;
+    }
+    activateBlackHoleSun(state);
+    state.paused = false;
+    if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
+      state.timeScale = TimeScale.Years;
+    }
+    if (state.speedMultiplier < 1.5) {
+      state.speedMultiplier = 1.5;
+    }
+    if (state.cameraMode === CameraMode.Earth) {
+      selectCameraMode(CameraMode.Inner);
+    }
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncSolarDeathButton(false);
+    syncBlackHoleButton(true);
+    syncSolarDistanceBounds(false);
+    syncSolarVisuals(sceneCtx, state);
+    syncEarthClimateVisuals(sceneCtx, state);
+    refreshTelemetry();
+    showToast(
+      'Sol colapsado en Agujero Negro de 1.00 M☉: todas las órbitas siguen iguales, pero la luz se apaga.',
+      ToastVariant.Info
     );
   };
 
@@ -397,6 +431,7 @@ function bootstrap(): () => void {
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
+    syncBlackHoleButton(false);
     syncIntruderButton(false);
     syncSolarDistanceBounds(false);
     state.cam.lockToSun = false;
@@ -463,6 +498,9 @@ function bootstrap(): () => void {
     if (config.launchIntruderStar) {
       launchIntruderStar(state);
     }
+    if (config.collapseToBlackHole) {
+      activateBlackHoleSun(state);
+    }
 
     syncTimeControls(state);
     syncPlayPauseButton(false);
@@ -472,6 +510,7 @@ function bootstrap(): () => void {
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
     syncSolarDeathButton(Boolean(config.startSolarDeath));
+    syncBlackHoleButton(Boolean(config.collapseToBlackHole));
     syncIntruderButton(Boolean(config.launchIntruderStar));
     syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);
@@ -572,6 +611,7 @@ function bootstrap(): () => void {
 
     onStartSolarDeath: handleStartSolarDeath,
     onLaunchIntruderStar: handleLaunchIntruderStar,
+    onCollapseBlackHole: handleCollapseBlackHole,
 
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();
@@ -709,6 +749,7 @@ function bootstrap(): () => void {
   state.cam.lockToSun = false;
   syncSunLockButton(false);
   syncSolarDistanceBounds(false);
+  syncBlackHoleButton(false);
   syncIntruderButton(false);
   syncLabelsButton(state.showLabels);
   syncPerfButton(showPerf);

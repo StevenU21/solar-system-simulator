@@ -470,3 +470,87 @@ export function createDebrisRingTexture(): THREE.CanvasTexture {
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
+
+export function createPhotonRingTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not acquire 2D canvas context for photon ring texture');
+  }
+
+  const c = size / 2;
+  ctx.clearRect(0, 0, size, size);
+  const grad = ctx.createRadialGradient(c, c, c * 0.3, c, c, c);
+  grad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(0.18, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(0.28, 'rgba(255, 244, 204, 0.92)');
+  grad.addColorStop(0.34, 'rgba(255, 210, 125, 0.95)');
+  grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.42)');
+  grad.addColorStop(0.7, 'rgba(194, 65, 12, 0.12)');
+  grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function createAccretionDiskTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not acquire 2D canvas context for accretion disk texture');
+  }
+
+  const c = size / 2;
+  const rand = createSeededRandom(907);
+  ctx.clearRect(0, 0, size, size);
+
+  const baseGrad = ctx.createRadialGradient(c, c, c * 0.34, c, c, c * 0.99);
+  baseGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+  baseGrad.addColorStop(0.08, 'rgba(255, 237, 194, 0.92)');
+  baseGrad.addColorStop(0.24, 'rgba(251, 146, 60, 0.72)');
+  baseGrad.addColorStop(0.55, 'rgba(217, 70, 15, 0.38)');
+  baseGrad.addColorStop(0.84, 'rgba(124, 45, 18, 0.14)');
+  baseGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.99, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 46; i++) {
+    const t = i / 46;
+    const r = c * (0.37 + t * 0.56);
+    const arcStart = rand() * Math.PI * 2;
+    const arcLen = Math.PI * (0.45 + rand() * 1.15);
+    const g = Math.round(215 - t * 115 + (rand() - 0.5) * 30);
+    const b = Math.round(145 - t * 120);
+    const alpha = (0.14 + rand() * 0.28) * (1 - t * 0.65);
+    ctx.strokeStyle = `rgba(255, ${Math.max(55, g)}, ${Math.max(15, b)}, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 1.4 + rand() * 2.8;
+    ctx.beginPath();
+    ctx.arc(c, c, r, arcStart, arcStart + arcLen);
+    ctx.stroke();
+  }
+
+  ctx.globalCompositeOperation = 'destination-out';
+  const innerCut = ctx.createRadialGradient(c, c, c * 0.31, c, c, c * 0.37);
+  innerCut.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  innerCut.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = innerCut;
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}

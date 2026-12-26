@@ -112,6 +112,14 @@ Simula el paso cercano (*flyby*) de una enana naranja (`0.75 M☉`, `0.30 L☉`)
 - **Esfera de Hill dual:** mientras la intrusa está activa, `R_Hill = min(R_Hill_Sol, R_Hill_intrusa)` para poder arrancar la Luna en un acercamiento extremo.
 - **Pulso térmico:** `computeIntruderFluxAt` suma `0.30 / d²` al flujo recibido por la Tierra.
 
-## 8. Asteroides cercanos (`src/rendering/asteroids.ts`)
+## 8. Agujero Negro Solar de 1 M☉ (`SolarPhase.BlackHole`)
+
+Al activar `activateBlackHoleSun(state)` en `src/physics/solarEvolution.ts`, el Sol colapsa manteniendo exactamente `massSolar = 1.00 M☉` y bajando `luminositySolar = 0`:
+
+- **Órbitas intactas:** al no cambiar la masa central ni el parámetro gravitacional `μ`, todos los planetas y la Luna mantienen exactamente su misma trayectoria (rompe el mito del agujero negro "aspiradora").
+- **Congelación global:** `estimatePlanetSurfaceTempC` escala el efecto invernadero por `min(1, flux × 20)`, de modo que Venus, Mercurio, Marte y los gigantes se congelan por debajo de `-240 °C`. La Tierra conserva `1.00 atm` y cae hacia `-240 °C` con un piso geotérmico de vida extremófila del `3.5%`.
+- **Oscuridad lunar:** `computeTelemetrySnapshot` fuerza `lumScale = 0` para que el brillo reflejado por la Luna caiga a `0`.
+
+## 9. Asteroides cercanos (`src/rendering/asteroids.ts`)
 
 Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar dinámica (`baseSunMu × massSolar`) y un tirón del sistema Tierra (`baseSunMu`) cuando la Tierra no está engullida y la distancia es menor a `0.25 UA`. Si un asteroide escapa fuera de `9.5 UA` o cae dentro de `max(0.25, 1.06 × engulfRadiusAU)`, se reinserta fuera de la zona de absorción solar.

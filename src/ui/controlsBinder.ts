@@ -23,6 +23,7 @@ export interface ControlActions {
   onEjectSolarOrbit: () => void;
   onStartSolarDeath: () => void;
   onLaunchIntruderStar: () => void;
+  onCollapseBlackHole: () => void;
   onSelectClimateScenario: (scenario: ClimateScenario) => void;
   onSelectCameraMode: (mode: CameraMode) => void;
   onToggleSunLock: () => void;
@@ -165,6 +166,24 @@ export function syncIntruderButton(active: boolean): void {
       'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-orange-400/35 bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 transition flex items-center justify-center gap-1.5';
     if (label) {
       label.textContent = 'Lanzar Estrella Intrusa (0.75 M☉)';
+    }
+  }
+}
+
+export function syncBlackHoleButton(active: boolean): void {
+  const btn = requireElement<HTMLButtonElement>('btn-black-hole');
+  const label = btn.querySelector('span');
+  if (active) {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-violet-400/55 bg-violet-500/20 text-violet-200 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Agujero Negro activo (1 M☉)';
+    }
+  } else {
+    btn.className =
+      'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-violet-400/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 transition flex items-center justify-center gap-1.5';
+    if (label) {
+      label.textContent = 'Colapsar Sol en Agujero Negro (1 M☉)';
     }
   }
 }
@@ -442,6 +461,10 @@ export function bindControls(actions: ControlActions): void {
 
   requireElement('btn-intruder-star').addEventListener('click', () =>
     actions.onLaunchIntruderStar()
+  );
+
+  requireElement('btn-black-hole').addEventListener('click', () =>
+    actions.onCollapseBlackHole()
   );
 
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {

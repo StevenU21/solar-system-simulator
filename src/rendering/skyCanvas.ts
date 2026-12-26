@@ -90,7 +90,11 @@ export function renderSkyPreview(
   const skyGlowAlpha =
     state.status === OrbitStatus.Collided ? 0.35 : 0.04 + phase.illum * 0.22;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-  if (state.sun.phase === SolarPhase.RedGiant) {
+  if (state.sun.phase === SolarPhase.BlackHole) {
+    skyGrad.addColorStop(0, '#02040a');
+    skyGrad.addColorStop(0.7, '#040812');
+    skyGrad.addColorStop(1, '#060b16');
+  } else if (state.sun.phase === SolarPhase.RedGiant) {
     skyGrad.addColorStop(0, '#2a0f14');
     skyGrad.addColorStop(0.68, '#5c1f16');
     skyGrad.addColorStop(1, '#8c3119');

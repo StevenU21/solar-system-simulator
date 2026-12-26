@@ -1,5 +1,5 @@
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
-import { OrbitStatus } from '../config/enums';
+import { OrbitStatus, SolarPhase } from '../config/enums';
 import {
   MoonPhaseInfo,
   SimulationState,
@@ -271,7 +271,10 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     ? 0
     : (moonRadiusKm / PHYSICS_CONSTANTS.MOON_RADIUS_KM) / Math.max(0.08, currentDistanceDL);
   const angularSizeDegrees = angularSizeMultiplier * 0.52;
-  const lumScale = Math.min(80, Math.max(0.004, state.sun.luminositySolar));
+  const lumScale =
+    state.sun.phase === SolarPhase.BlackHole
+      ? 0
+      : Math.min(80, Math.max(0.004, state.sun.luminositySolar));
   const fullBrightnessMultiplier = collidedNoMoon
     ? 0
     : (angularSizeMultiplier * angularSizeMultiplier * lumScale) /

@@ -16,8 +16,10 @@ import {
   updateDeepSpace
 } from './deepSpace';
 import {
+  createAccretionDiskTexture,
   createDynamicEarthSurface,
   createGlowSpriteTexture,
+  createPhotonRingTexture,
   createPlanetTexture,
   createSolarCoronaTexture,
   createStarDotTexture,
@@ -49,6 +51,8 @@ export interface SceneContext {
   sunOuterAura: THREE.Sprite;
   nebulaInnerMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   nebulaOuterMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  blackHoleGroup: THREE.Group;
+  blackHoleDisk: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   intruderMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   intruderHalo: THREE.Sprite;
   intruderLight: THREE.PointLight;
@@ -237,6 +241,44 @@ export function createSolarScene(
   nebulaOuterMesh.visible = false;
   scene.add(nebulaOuterMesh);
 
+  const blackHoleGroup = new THREE.Group();
+  blackHoleGroup.visible = false;
+
+  const eventHorizonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(2.6, 40, 40),
+    new THREE.MeshBasicMaterial({ color: 0x000000 })
+  );
+  blackHoleGroup.add(eventHorizonMesh);
+
+  let photonRingTexture = createPhotonRingTexture();
+  const photonRingSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: photonRingTexture,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false
+    })
+  );
+  photonRingSprite.scale.set(7.8, 7.8, 1);
+  blackHoleGroup.add(photonRingSprite);
+
+  let accretionDiskTexture = createAccretionDiskTexture();
+  const blackHoleDisk = new THREE.Mesh(
+    new THREE.RingGeometry(3.1, 9.2, 72),
+    new THREE.MeshBasicMaterial({
+      map: accretionDiskTexture,
+      side: THREE.DoubleSide,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.92
+    })
+  );
+  blackHoleDisk.rotation.x = Math.PI / 2 - 0.24;
+  blackHoleGroup.add(blackHoleDisk);
+
+  scene.add(blackHoleGroup);
+
   const intruderMesh = new THREE.Mesh(
     new THREE.SphereGeometry(5.6, 28, 28),
     new THREE.MeshBasicMaterial({ map: sunTexture, color: 0xff7b42 })
@@ -382,6 +424,8 @@ export function createSolarScene(
     sunOuterAura,
     nebulaInnerMesh,
     nebulaOuterMesh,
+    blackHoleGroup,
+    blackHoleDisk,
     intruderMesh,
     intruderHalo,
     intruderLight,
@@ -415,6 +459,8 @@ export function createSolarScene(
       innerHaloTexture,
       coronaTexture,
       outerAuraTexture,
+      photonRingTexture,
+      accretionDiskTexture,
       moonTexture
     ];
 
@@ -446,6 +492,14 @@ export function createSolarScene(
     );
     sunOuterAura.material.map = outerAuraTexture;
     sunOuterAura.material.needsUpdate = true;
+
+    photonRingTexture = createPhotonRingTexture();
+    photonRingSprite.material.map = photonRingTexture;
+    photonRingSprite.material.needsUpdate = true;
+
+    accretionDiskTexture = createAccretionDiskTexture();
+    blackHoleDisk.material.map = accretionDiskTexture;
+    blackHoleDisk.material.needsUpdate = true;
 
     moonTexture = createPlanetTexture('moon');
     moonMesh.material.map = moonTexture;
@@ -504,6 +558,27 @@ export function getMaxSafeLocalOrbitUnits(state: SimulationState): number {
 
 export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
   const sun = state.sun;
+  const isBlackHole = sun.phase === SolarPhase.BlackHole;
+  ctx.sunMesh.visible = !isBlackHole;
+  ctx.sunInnerHalo.visible = !isBlackHole;
+  ctx.sunCoronaSprite.visible = !isBlackHole;
+  ctx.sunOuterAura.visible = !isBlackHole;
+  ctx.blackHoleGroup.visible = isBlackHole;
+
+  if (isBlackHole) {
+    ctx.sunLight.color.setHex(0xfdba74);
+    ctx.sunLight.intensity = 0.28;
+    ctx.blackHoleDisk.rotation.z += 0.012;
+    ctx.nebulaInnerMesh.visible = false;
+    ctx.nebulaOuterMesh.visible = false;
+    for (const planet of ctx.planets) {
+      if (planet.saturnRingsMesh) {
+        planet.saturnRingsMesh.material.opacity = 0.55 * sun.saturnRingIntegrity;
+      }
+    }
+    return;
+  }
+
   const sunUnits = Math.max(1.25, sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
   ctx.sunMesh.scale.setScalar(sunUnits / VISUAL_SCALES.SUN_VISUAL_RADIUS);
   ctx.sunMesh.material.color.setHex(sun.colorHex);

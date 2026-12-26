@@ -59,9 +59,28 @@ export function getSolarPhaseLabel(phase: SolarPhase): string {
       return 'Nebulosa Planetaria';
     case SolarPhase.WhiteDwarf:
       return 'Enana Blanca';
+    case SolarPhase.BlackHole:
+      return 'Agujero Negro';
     default:
       return 'Secuencia Principal';
   }
+}
+
+export function activateBlackHoleSun(state: SimulationState): void {
+  state.sun = {
+    active: false,
+    elapsedYears: 0,
+    epochYearOffset: 0,
+    phase: SolarPhase.BlackHole,
+    massSolar: 1.0,
+    luminositySolar: 0,
+    visualRadiusAU: 0.028,
+    engulfRadiusAU: 0.028,
+    nebulaProgress: 0,
+    colorHex: 0x000000,
+    lightIntensity: 0.28,
+    saturnRingIntegrity: state.sun.saturnRingIntegrity
+  };
 }
 
 export function estimatePlanetSurfaceTempC(
@@ -79,7 +98,8 @@ export function estimatePlanetSurfaceTempC(
       (flux * (1 - albedo)) / PHYSICS_CONSTANTS.BASELINE_SOLAR_ABSORBED_FRACTION,
       0.25
     );
-  return Math.max(-255, Math.min(2600, bareK + greenhouseK - 273.15));
+  const scaledGreenhouseK = greenhouseK * Math.min(1, flux * 20);
+  return Math.max(-255, Math.min(2600, bareK + scaledGreenhouseK - 273.15));
 }
 
 export function stepSolarEvolution(

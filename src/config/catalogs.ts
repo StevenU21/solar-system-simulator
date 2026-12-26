@@ -114,6 +114,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     launchIntruderStar: true
   }),
   Object.freeze({
+    id: 'black_hole_sun',
+    tag: 'Gravedad',
+    title: '¿Y si el Sol fuera un Agujero Negro?',
+    description: 'Colapsa el Sol a 1 M☉: ninguna órbita cambia, pero la luz se apaga y todo se congela.',
+    cameraMode: CameraMode.Inner,
+    timeScale: TimeScale.Years,
+    speedMultiplier: 1.5,
+    collapseToBlackHole: true
+  }),
+  Object.freeze({
     id: 'lose_moon',
     tag: 'Órbita',
     title: '¿Y si perdemos la Luna?',

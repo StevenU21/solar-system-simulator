@@ -126,6 +126,7 @@ export type ExperimentId =
   | 'moon_impact'
   | 'dying_sun'
   | 'intruder_star'
+  | 'black_hole_sun'
   | 'lose_moon'
   | 'venus_orbit'
   | 'rogue_earth'
@@ -149,6 +150,7 @@ export interface ExperimentConfig {
   readonly ejectSolar?: boolean;
   readonly startSolarDeath?: boolean;
   readonly launchIntruderStar?: boolean;
+  readonly collapseToBlackHole?: boolean;
 }
 
 export interface SolarPlanetBodyState {

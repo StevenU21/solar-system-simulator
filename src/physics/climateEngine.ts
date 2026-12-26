@@ -411,7 +411,11 @@ export function stepClimateAndLife(
   c.factors = habitability.factors;
 
   let targetLife = habitability.potentialLife;
-  if (state.solar.escaped && effectiveTempC < -80 && m1 >= 0.4) {
+  if (
+    (state.solar.escaped || state.sun.phase === SolarPhase.BlackHole) &&
+    effectiveTempC < -80 &&
+    m1 >= 0.4
+  ) {
     targetLife = Math.max(targetLife, 3.5);
   }
 

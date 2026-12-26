@@ -14,11 +14,13 @@ Object.freeze({
   visualRadius: 2.2,
   colorHex: 0x67e8f9,
   initialAngle: 0.4,
+  massEarthUnits: 14.5,
+  isInnerNBody: false,
   hasRings: true
 })
 ```
 
-`createSolarScene`, `stepSolarPlanets` y `updateSceneTransforms` lo dibujarán y moverán automáticamente.
+`createSolarScene`, `stepSolarPlanetsPhysics` y `updateSceneTransforms` (`src/rendering/sceneSync.ts`) lo dibujarán y moverán automáticamente.
 
 ## 2. Añadir un nuevo escenario climático
 
@@ -50,7 +52,7 @@ Object.freeze({
 ## 4. Añadir un nuevo modo de cámara
 
 1. Agrega el modo en `CameraMode` ([enums.ts](file:///c:/laragon/www/the%20earth/src/config/enums.ts)).
-2. Define `hintLabel` y `computeTargetDistance` en `CAMERA_PRESETS` ([catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts)).
+2. Define `computeTargetDistance` en `CAMERA_PRESETS` ([catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts)).
 3. Agrega el botón con `data-cam="<nuevo_modo>"` en `index.html`.
 
 ## 5. Añadir un nuevo experimento a la pestaña Explorar
@@ -58,7 +60,7 @@ Object.freeze({
 1. Agrega el nuevo identificador al tipo `ExperimentId` en [simulation.ts](file:///c:/laragon/www/the%20earth/src/types/simulation.ts).
 2. Agrega la configuración congelada en `EXPERIMENTS` dentro de [catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts) indicando `tag`, `title`, `description`, `cameraMode`, `timeScale`, `speedMultiplier` y las variables a modificar.
 
-`renderExperimentCards` y `handleRunExperiment` mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos.
+`renderExperimentCards` y `handleRunExperiment` ([simulationCoordinator.ts](file:///c:/laragon/www/the%20earth/src/app/simulationCoordinator.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento añade narrativa o telemetría propia, actualízala en el módulo específico dentro de `src/ui/telemetry/`.
 
 ## Checklist antes de fusionar cambios
 

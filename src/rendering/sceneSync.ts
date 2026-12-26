@@ -1,0 +1,340 @@
+import * as THREE from 'three';
+import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
+import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
+import { computeClimateVisualFactors } from '../physics/climateEngine';
+import {
+  computeTidalMultiplier,
+  getHillRadiusKm
+} from '../physics/orbitalMath';
+import { SimulationState } from '../types/simulation';
+import { updateAtmosphereMaterial } from './atmosphere';
+import { updateDeepSpace } from './deepSpace';
+import {
+  appendTrailPoint,
+  getMaxSafeLocalOrbitUnits,
+  SceneContext
+} from './sceneSetup';
+import {
+  renderDynamicEarthTexture,
+  renderPostCollisionEarthTexture
+} from './textures';
+
+export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
+  const sun = state.sun;
+  const isBlackHole = sun.phase === SolarPhase.BlackHole;
+  ctx.sunMesh.visible = !isBlackHole;
+  ctx.sunInnerHalo.visible = !isBlackHole;
+  ctx.sunCoronaSprite.visible = !isBlackHole;
+  ctx.sunOuterAura.visible = !isBlackHole;
+  ctx.blackHoleGroup.visible = isBlackHole;
+
+  if (isBlackHole) {
+    ctx.sunLight.color.setHex(0xfdba74);
+    ctx.sunLight.intensity = 0.28;
+    ctx.blackHoleDisk.rotation.z += 0.012;
+    ctx.nebulaInnerMesh.visible = false;
+    ctx.nebulaOuterMesh.visible = false;
+    for (const planet of ctx.planets) {
+      if (planet.saturnRingsMesh) {
+        planet.saturnRingsMesh.material.opacity = 0.55 * sun.saturnRingIntegrity;
+      }
+    }
+    return;
+  }
+
+  const sunUnits = Math.max(1.25, sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+  ctx.sunMesh.scale.setScalar(sunUnits / VISUAL_SCALES.SUN_VISUAL_RADIUS);
+  ctx.sunMesh.material.color.setHex(sun.colorHex);
+
+  const isExpanded = sun.visualRadiusAU > 0.35;
+  const isDwarf = sun.phase === SolarPhase.WhiteDwarf;
+  const innerMult = isExpanded ? 2.15 : isDwarf ? 3.2 : 2.9;
+  const coronaMult = isExpanded ? 3.2 : isDwarf ? 5.0 : 5.6;
+  const outerMult = isExpanded ? 4.4 : isDwarf ? 7.2 : 9.8;
+
+  ctx.sunInnerHalo.scale.set(sunUnits * innerMult, sunUnits * innerMult, 1);
+  ctx.sunInnerHalo.material.color.setHex(sun.colorHex);
+  ctx.sunCoronaSprite.scale.set(sunUnits * coronaMult, sunUnits * coronaMult, 1);
+  ctx.sunCoronaSprite.material.color.setHex(sun.colorHex);
+  ctx.sunOuterAura.scale.set(sunUnits * outerMult, sunUnits * outerMult, 1);
+  ctx.sunOuterAura.material.color.setHex(sun.colorHex);
+
+  if (sun.phase === SolarPhase.RedGiant) {
+    ctx.sunLight.color.setHex(0xffb088);
+  } else if (sun.phase === SolarPhase.WhiteDwarf) {
+    ctx.sunLight.color.setHex(0xdbeafe);
+  } else {
+    ctx.sunLight.color.setHex(0xfffbeb);
+  }
+  ctx.sunLight.intensity = sun.lightIntensity;
+
+  const showNebula = sun.nebulaProgress > 0.005;
+  ctx.nebulaInnerMesh.visible = showNebula;
+  ctx.nebulaOuterMesh.visible = showNebula;
+  if (showNebula) {
+    const t = Math.max(0, Math.min(1, (sun.elapsedYears - 330) / 170));
+    const innerR = 18 + 260 * t;
+    const outerR = 28 + 410 * t;
+    ctx.nebulaInnerMesh.scale.set(innerR, innerR * 0.86, innerR);
+    ctx.nebulaOuterMesh.scale.set(outerR, outerR * 0.92, outerR);
+    ctx.nebulaInnerMesh.material.opacity = 0.18 * sun.nebulaProgress;
+    ctx.nebulaOuterMesh.material.opacity = 0.14 * sun.nebulaProgress;
+    ctx.nebulaInnerMesh.rotation.y += 0.0014;
+    ctx.nebulaOuterMesh.rotation.y -= 0.0009;
+  }
+
+  for (const planet of ctx.planets) {
+    if (planet.saturnRingsMesh) {
+      planet.saturnRingsMesh.material.opacity = 0.55 * sun.saturnRingIntegrity;
+    }
+  }
+}
+
+export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationState): void {
+  const c = state.climate;
+  const isCollided = state.status === OrbitStatus.Collided;
+  const { iceCover, heatFactor, dustFactor, magmaFactor } = computeClimateVisualFactors(state);
+
+  if (isCollided) {
+    if (
+      Math.abs(magmaFactor - c.lastTextureHeat) > 0.02 ||
+      Math.abs(iceCover - c.lastTextureIce) > 0.02 ||
+      Math.abs(c.liquidWater - c.lastTextureWater) > 0.02 ||
+      Math.abs(c.lifeProb - c.lastTextureLife) > 2.5 ||
+      c.lastTextureWater < 0
+    ) {
+      renderPostCollisionEarthTexture(
+        ctx.earthSurface,
+        magmaFactor,
+        iceCover,
+        c.liquidWater,
+        c.lifeProb
+      );
+      c.lastTextureHeat = magmaFactor;
+      c.lastTextureIce = iceCover;
+      c.lastTextureWater = c.liquidWater;
+      c.lastTextureLife = c.lifeProb;
+    }
+
+    if (magmaFactor > 0.005) {
+      ctx.earthMesh.material.emissive.setHex(0xd9380a);
+      ctx.earthMesh.material.emissiveIntensity = magmaFactor * 1.1;
+    } else {
+      ctx.earthMesh.material.emissive.setHex(0x0b1729);
+      ctx.earthMesh.material.emissiveIntensity = 0.28;
+    }
+
+    if (magmaFactor > 0.08) {
+      updateAtmosphereMaterial(
+        ctx.earthAtmoMesh.material,
+        0xf97316,
+        0.35 + magmaFactor * 0.55
+      );
+    } else if (iceCover > 0.5) {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.72);
+    } else if (c.liquidWater > 0.2) {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x5eb8ff, 0.62);
+    } else if (c.atmosphere > 0.35) {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.48);
+    } else {
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x64748b, 0.18);
+    }
+    return;
+  }
+
+  if (magmaFactor > 0.005) {
+    ctx.earthMesh.material.emissive.setHex(0xd9380a);
+    ctx.earthMesh.material.emissiveIntensity = magmaFactor * 1.15;
+  } else {
+    ctx.earthMesh.material.emissive.setHex(0x0b1729);
+    ctx.earthMesh.material.emissiveIntensity = 0.34;
+  }
+
+  const impact = state.asteroidImpact;
+  const impactSoot = impact.impacted
+    ? Math.exp(-impact.yearsSinceImpact / 11.0)
+    : 0;
+  const effectiveDust = Math.max(dustFactor, impactSoot);
+
+  if (
+    Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
+    Math.abs(heatFactor - c.lastTextureHeat) > 0.025 ||
+    (impact.impacted &&
+      (impact.lastVisualAge < 0 ||
+        Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
+    (!impact.impacted && dustFactor > 0.05)
+  ) {
+    renderDynamicEarthTexture(
+      ctx.earthSurface,
+      iceCover,
+      heatFactor,
+      dustFactor,
+      impact.impacted
+        ? {
+            u: impact.craterU,
+            v: impact.craterV,
+            years: impact.yearsSinceImpact,
+            sootIntensity: impactSoot
+          }
+        : undefined
+    );
+    c.lastTextureIce = iceCover;
+    c.lastTextureHeat = heatFactor;
+    if (impact.impacted) {
+      impact.lastVisualAge = impact.yearsSinceImpact;
+    }
+  }
+
+  if (magmaFactor > 0.05) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0xf97316,
+      Math.min(0.9, 0.32 + magmaFactor * 0.52)
+    );
+  } else if (heatFactor > 0.35) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0xf97316,
+      Math.min(0.92, 0.52 + heatFactor * 0.36)
+    );
+  } else if (effectiveDust > 0.14) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0x9c826b,
+      0.55 + Math.min(0.32, effectiveDust * 0.35)
+    );
+  } else if (iceCover > 0.65) {
+    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.78);
+  } else if (effectiveDust > 0.05) {
+    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.7);
+  } else {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0x67b7ff,
+      Math.max(0.24, Math.min(0.88, 0.72 * c.atmosphere))
+    );
+  }
+}
+
+export function updateSceneTransforms(ctx: SceneContext, state: SimulationState): void {
+  syncSolarVisuals(ctx, state);
+  updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar);
+  ctx.sunMesh.rotation.y += 0.002;
+  ctx.sunCoronaSprite.material.rotation += 0.0008;
+
+  const intr = state.intruder;
+  ctx.intruderMesh.visible = intr.active;
+  ctx.intruderHalo.visible = intr.active;
+  ctx.intruderLight.intensity = intr.active ? 1.8 : 0;
+  if (intr.active) {
+    const ix = intr.xAU * VISUAL_SCALES.AU_TO_UNITS;
+    const iz = intr.zAU * VISUAL_SCALES.AU_TO_UNITS;
+    ctx.intruderMesh.position.set(ix, 0, iz);
+    ctx.intruderHalo.position.set(ix, 0, iz);
+    ctx.intruderLight.position.set(ix, 0, iz);
+    ctx.intruderMesh.rotation.y += 0.006;
+    appendTrailPoint(ctx.intruderTrail, ctx.intruderMesh.position, 2.4, 240);
+  }
+
+  const ex = state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS;
+  const ez = state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS;
+  ctx.earthSystemGroup.visible = !state.solar.engulfed;
+  ctx.earthSystemGroup.position.set(ex, 0, ez);
+
+  if (!state.solar.engulfed) {
+    appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
+  }
+
+  for (let i = 0; i < ctx.planets.length; i++) {
+    const planet = ctx.planets[i];
+    const body = state.solarPlanets[i];
+    planet.mesh.visible = !body.engulfed;
+    if (planet.trail) {
+      planet.trail.line.visible = !body.engulfed;
+    }
+    if (body.engulfed) {
+      continue;
+    }
+    planet.mesh.position.set(
+      body.xAU * VISUAL_SCALES.AU_TO_UNITS,
+      0,
+      body.zAU * VISUAL_SCALES.AU_TO_UNITS
+    );
+    planet.mesh.rotation.y += 0.008;
+    if (planet.trail) {
+      appendTrailPoint(planet.trail, planet.mesh.position, 2.2, 220);
+    }
+  }
+
+  const th = state.earthHelioAngle;
+  const uRx = Math.cos(th);
+  const uRz = -Math.sin(th);
+  const uTx = -Math.sin(th);
+  const uTz = -Math.cos(th);
+
+  const maxSafeLocal = getMaxSafeLocalOrbitUnits(state);
+  const localScale = Math.min(1, maxSafeLocal / 7.0);
+  const kmToVis =
+    (VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM) * localScale;
+  const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+  const m1 = state.earthMass;
+  const m2 = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const mTot = m1 + m2;
+
+  const relVisX = (state.rel.x * uRx + state.rel.y * uTx) * kmToVis;
+  const relVisY = state.rel.z * kmToVis;
+  const relVisZ = (state.rel.x * uRz + state.rel.y * uTz) * kmToVis;
+
+  const earthFactor = -m2 / mTot;
+  const moonFactor = m1 / mTot;
+
+  if (state.status !== OrbitStatus.Collided) {
+    ctx.earthMesh.position.set(
+      relVisX * earthFactor,
+      relVisY * earthFactor,
+      relVisZ * earthFactor
+    );
+    ctx.earthAtmoMesh.position.copy(ctx.earthMesh.position);
+    ctx.earthTideBulge.position.copy(ctx.earthMesh.position);
+
+    ctx.moonMesh.position.set(
+      relVisX * moonFactor,
+      relVisY * moonFactor,
+      relVisZ * moonFactor
+    );
+
+    const moonWorldPos = ctx.moonMesh.getWorldPosition(new THREE.Vector3());
+    ctx.moonMesh.visible =
+      !state.solar.engulfed &&
+      moonWorldPos.length() > sunUnits + VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.9;
+
+    const currDistDL = Math.max(
+      0.25,
+      Math.hypot(state.rel.x, state.rel.y, state.rel.z) / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM
+    );
+    const tideMult = computeTidalMultiplier(state, currDistDL);
+    const bulgeStretch = 1.0 + Math.min(0.45, Math.log10(1 + tideMult) * 0.14);
+    ctx.earthTideBulge.scale.set(
+      state.earthRadius,
+      state.earthRadius,
+      state.earthRadius * bulgeStretch
+    );
+    ctx.earthTideBulge.lookAt(moonWorldPos);
+
+    ctx.earthMesh.rotation.y += 0.012;
+    ctx.moonMesh.rotation.y += 0.01;
+
+    appendTrailPoint(ctx.earthTrail, ctx.earthMesh.position, 0.25, 180);
+    appendTrailPoint(ctx.moonTrail, ctx.moonMesh.position, 0.25, 220);
+  } else {
+    ctx.earthMesh.position.set(0, 0, 0);
+    ctx.earthAtmoMesh.position.set(0, 0, 0);
+    ctx.earthMesh.rotation.y += 0.018;
+  }
+
+  const rHillVis = getHillRadiusKm(state) * kmToVis;
+  ctx.hillRingMesh.scale.setScalar(Math.min(180, rHillVis));
+  ctx.hillRingMesh.visible = state.cameraMode === CameraMode.Earth && !state.solar.escaped;
+  ctx.barycenterMarker.rotation.y += 0.025;
+  ctx.barycenterMarker.visible = state.cameraMode === CameraMode.Earth;
+}

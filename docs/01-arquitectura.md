@@ -29,6 +29,8 @@ the earth/
 ├── docs/
 └── src/
     ├── main.ts
+    ├── app/
+    │   └── simulationCoordinator.ts
     ├── styles/
     │   └── main.css
     ├── utils/
@@ -42,63 +44,90 @@ the earth/
     ├── state/
     │   └── simulationState.ts
     ├── physics/
+    │   ├── asteroidImpact.ts
+    │   ├── binaryOrbit.ts
+    │   ├── climateEngine.ts
+    │   ├── collisionPhysics.ts
+    │   ├── intruderStar.ts
     │   ├── orbitalMath.ts
+    │   ├── solarEvolution.ts
     │   ├── solarOrbit.ts
     │   ├── solarPlanetsPhysics.ts
-    │   ├── binaryOrbit.ts
-    │   ├── collisionPhysics.ts
-    │   └── climateEngine.ts
+    │   └── solarStorm.ts
     ├── rendering/
-    │   ├── textures.ts
-    │   ├── atmosphere.ts
-    │   ├── sceneSetup.ts
+    │   ├── asteroidImpactVisuals.ts
     │   ├── asteroids.ts
-    │   ├── collisionEffects.ts
+    │   ├── atmosphere.ts
     │   ├── cameraController.ts
-    │   ├── labelsOverlay.ts
     │   ├── climateChart.ts
-    │   └── skyCanvas.ts
+    │   ├── collisionEffects.ts
+    │   ├── deepSpace.ts
+    │   ├── labelsOverlay.ts
+    │   ├── sceneSetup.ts
+    │   ├── sceneSync.ts
+    │   ├── skyCanvas.ts
+    │   ├── solarStormVisuals.ts
+    │   └── textures.ts
     └── ui/
+        ├── controlsBinder.ts
         ├── dom.ts
-        ├── toast.ts
+        ├── perfMonitor.ts
         ├── telemetryView.ts
-        └── controlsBinder.ts
+        ├── toast.ts
+        └── telemetry/
+            ├── formatters.ts
+            ├── headerAndStory.ts
+            ├── climateTab.ts
+            ├── orbitTab.ts
+            ├── planetsTab.ts
+            └── skyTab.ts
 ```
 
 ## Responsabilidad de cada módulo
 
 | Capa | Archivo | Responsabilidad única |
 | --- | --- | --- |
-| Entrada | `src/main.ts` | Orquesta el arranque, callbacks de UI, colisiones, salto de +10 años, reinicio y el bucle `requestAnimationFrame`. |
+| Entrada | `src/main.ts` | Arranque mínimo, ciclo `requestAnimationFrame`, limpieza HMR/`pagehide`. |
+| Coordinación | `src/app/simulationCoordinator.ts` | Orquesta eventos, experimentos, salto de `+10a`, reinicio total y `ControlActions` para la UI. |
 | Configuración | `src/config/constants.ts` | Constantes físicas (`PHYSICS_CONSTANTS`) y escalas 3D (`VISUAL_SCALES`). |
-| Configuración | `src/config/enums.ts` | Enums explícitos para estados orbitales, modos de cámara, escalas de tiempo, escenarios climáticos, tabs y toasts. |
-| Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets de cuerpos, presets de cámara y escalas de tiempo. |
+| Configuración | `src/config/enums.ts` | Enums explícitos para estados orbitales, fases solares, cámaras, escalas, escenarios climáticos, tabs y toasts. |
+| Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets y los 11 experimentos de *Explorar*. |
 | Tipos | `src/types/simulation.ts` | Interfaces compartidas para el estado, configuración, resultados de física y snapshot de telemetría. |
 | Estado | `src/state/simulationState.ts` | Fábrica única del estado inicial y función de reinicio sin duplicar valores. |
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |
-| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill, límite de colisión, mareas, fase iluminada y `TelemetrySnapshot`. |
-| Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo y escape solar hiperbólico. |
-| Física (pura) | `src/physics/solarPlanetsPhysics.ts` | Gravedad real N-cuerpos (Sol, Tierra y Júpiter) para Mercurio, Venus y Marte, y órbitas keplerianas para gigantes exteriores. |
+| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, fase iluminada y `TelemetrySnapshot`. |
+| Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo con masa solar dinámica, escape hiperbólico y engullimiento. |
+| Física (pura) | `src/physics/solarPlanetsPhysics.ts` | Gravedad N-cuerpos (Sol, Tierra y Júpiter) para Mercurio, Venus y Marte, y RK4 con masa solar dinámica para gigantes exteriores. |
 | Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna) y rumbo de colisión. |
 | Física (pura) | `src/physics/collisionPhysics.ts` | Energía cinética reducida, velocidad mínima de escape mutuo y equivalencia en impactos Chicxulub. |
-| Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, calentamiento por mareas, atmósfera, estabilidad axial y probabilidad de vida. |
-| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (Tierra dinámica, Luna, Sol, corona solar y estrellas radiales) en espacio de color `SRGBColorSpace`. |
+| Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, rebote por CO₂ de Chicxulub, erosión por flujo solar, punto de Draper y habitabilidad. |
+| Física (pura) | `src/physics/solarEvolution.ts` | Evolución solar comprimida en 500 años (`Subgigante → Gigante Roja → Nebulosa → Enana Blanca`) y colapso a `Agujero Negro` de `1.00 M☉`. |
+| Física (pura) | `src/physics/intruderStar.ts` | Trayectoria hiperbólica de enana naranja (`0.75 M☉`), aceleración indirecta heliocéntrica y flujo térmico secundario. |
+| Física (pura) | `src/physics/asteroidImpact.ts` | Aproximación frontal del bólido de 10 km (Chicxulub), disparo de `ClimateScenario.Winter` y métricas mínimas post-impacto. |
+| Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
+| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): Tierra dinámica con cicatriz de Chicxulub, post-colisión, Luna, Sol, corona, anillo de fotones y disco de acreción. |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
-| Renderizado | `src/rendering/sceneSetup.ts` | Escena Three.js, luces PBR modernas, estrellas en dos capas, corona solar tricapa, estelas orbitales y sincronización visual. |
-| Renderizado | `src/rendering/asteroids.ts` | Generación e integración simplificada de 36 asteroides cercanos afectados por el sistema Tierra. |
-| Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva de plasma, anillo ígneo, 54 fragmentos 3D y 900 partículas incandescentes. |
-| Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch y pellizco), sacudida por colisión y resize de ventana. |
+| Renderizado | `src/rendering/deepSpace.ts` | Vía Láctea en `CubeTexture`, campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
+| Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
+| Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |
+| Renderizado | `src/rendering/asteroids.ts` | `InstancedMesh` de 36 asteroides cercanos con sub-pasos anti-túnel, desvío por honda gravitatoria y desintegración atmosférica. |
+| Renderizado | `src/rendering/asteroidImpactVisuals.ts` | Bólido de 10 km entrante, bola de fuego, onda expansiva, hotspot del cráter sincronizado con `rotation.y` y capa global de hollín. |
+| Renderizado | `src/rendering/solarStormVisuals.ts` | Arco de plasma CME con `280` partículas, bow-shock Fresnel cian/dorado, `10` líneas dipolares y cortinas polares de auroras 3D. |
+| Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva, anillo de escombros en enfriamiento, fragmentos 3D, partículas y Proto-Luna. |
+| Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch, pellizco), `Fijar Sol`, decaimiento incondicional de `shake` y resize. |
 | Renderizado | `src/rendering/labelsOverlay.ts` | Proyección 2D de etiquetas celestes y retículo de la Tierra sobre el canvas WebGL (conmutable con `L`). |
 | Renderizado | `src/rendering/climateChart.ts` | Gráfica sparkline en Canvas 2D del historial de temperatura y probabilidad de vida. |
-| Renderizado | `src/rendering/skyCanvas.ts` | Comparador 2D del cielo nocturno con fases astronómicas reales y corona de eclipse solar. |
+| Renderizado | `src/rendering/skyCanvas.ts` | Comparador 2D del cielo nocturno con fases astronómicas, oscuridad total sin Sol, corona de eclipse y auroras boreales animadas. |
 | Interfaz | `src/ui/dom.ts` | Helper `requireElement` con error explícito si falta un ID en el HTML. |
 | Interfaz | `src/ui/toast.ts` | Notificaciones temporales tipo toast sin usar `alert()`. |
-| Interfaz | `src/ui/telemetryView.ts` | Pinta el HUD superior y las 4 pestañas leyendo un `TelemetrySnapshot` ya calculado. |
-| Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs y paneles móviles a callbacks (`ControlActions`) sin acoplarse a Three.js. |
+| Interfaz | `src/ui/perfMonitor.ts` | Monitor HUD `FPS / RAM / CPU / GPU` (`EXT_disjoint_timer_query_webgl2` o draw calls/triángulos, atajo `P`). |
+| Interfaz | `src/ui/telemetryView.ts` | Orquestador delgado que coordina los módulos de `src/ui/telemetry/` y reexporta `syncSimulationStatusBadge`. |
+| Interfaz | `src/ui/telemetry/*.ts` | Renderizado separado por responsabilidad: `formatters.ts`, `headerAndStory.ts`, `climateTab.ts`, `orbitTab.ts`, `planetsTab.ts` y `skyTab.ts`. |
+| Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs (`selectTelemetryTabUI`), acordeones y paneles móviles a `ControlActions`. |
 
 ## Reglas de dependencia (Flujo unidireccional)
 
-1. **`src/physics/` es 100% puro:** no importa `three`, no lee ni modifica el DOM y no llama a `showToast`. Cuando ocurre un evento relevante (escape solar, ruptura de Esfera de Hill o colisión), devuelve un objeto resultado (`SolarStepResult`, `BinaryStepResult`) para que `src/main.ts` coordine efectos visuales y notificaciones.
+1. **`src/physics/` es 100% puro:** no importa `three`, no lee ni modifica el DOM y no llama a `showToast`. Cuando ocurre un evento relevante (escape solar, ruptura de Esfera de Hill, colisión, impacto de asteroide o tormenta solar), devuelve un objeto resultado para que `src/main.ts` y `src/app/simulationCoordinator.ts` coordinen efectos visuales y notificaciones.
 2. **`src/rendering/` nunca muta la UI:** solo transforma el `SimulationState` en mallas, luces y píxeles.
 3. **`src/ui/` nunca ejecuta cálculos físicos:** consume `TelemetrySnapshot` calculado en `src/physics/orbitalMath.ts`.
 4. **Cero comentarios en código:** toda la lógica se explica por nombres explícitos y esta carpeta `docs/`.
@@ -108,20 +137,23 @@ the earth/
 ```mermaid
 flowchart TD
     Frame["requestAnimationFrame (src/main.ts)"] --> Pause{"¿Pausado?"}
-    Pause -- "No" --> Solar["stepSolarOrbitRK4"]
+    Pause -- "No" --> Sun["stepSolarEvolution"]
+    Sun --> Int["stepIntruderStarRK4"]
+    Int --> Solar["stepSolarOrbitRK4"]
     Solar --> Climate["stepClimateAndLife"]
-    Climate --> Planets["stepSolarPlanets"]
+    Climate --> Planets["stepSolarPlanetsPhysics"]
     Planets --> Binary["stepBinaryHillRK4"]
-    Binary -- "Colisión" --> Impact["calculateCollisionMetrics + spawnCollisionDebris"]
-    Binary -- "OK" --> Ast["stepAsteroids"]
-    Ast --> Tex["syncEarthClimateVisuals"]
-    Tex --> Debris["stepCollisionDebris"]
+    Binary -- "Colisión" --> Impact["coordinator.handleCollision"]
+    Binary -- "OK" --> Ast["stepAsteroids + stepAsteroidImpact"]
+    Ast --> Tex["syncEarthClimateVisuals (sceneSync.ts)"]
+    Tex --> Debris["stepCollisionDebris + stepSolarStorm"]
     Impact --> Debris
     Pause -- "Sí" --> Debris
-    Debris --> Transforms["updateSceneTransforms"]
+    Debris --> Transforms["updateSceneTransforms + visuals"]
     Transforms --> Cam["updateCameraTransform"]
     Cam --> Render["renderer.render"]
-    Render --> Throttle{"frame % 5 === 0?"}
+    Render --> Labels["updateLabelsOverlay"]
+    Labels --> Throttle{"frame % 5 === 0?"}
     Throttle -- "Sí" --> Telemetry["computeTelemetrySnapshot + renderTelemetry"]
 ```
 

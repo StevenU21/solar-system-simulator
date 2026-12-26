@@ -90,6 +90,7 @@ export function createInitialSimulationState(): SimulationState {
       pinchDistance: 0
     },
     showLabels: true,
+    orbitLines: { earth: true, moon: true, planets: true, guides: true },
     activeExperimentId: null,
     solarPlanets: createInitialSolarPlanetsState()
   };
@@ -99,9 +100,11 @@ export function resetSimulationState(state: SimulationState): void {
   const preservedCameraMode = state.cameraMode;
   const preservedCam = state.cam;
   const preservedShowLabels = state.showLabels;
+  const preservedOrbitLines = { ...state.orbitLines };
   const fresh = createInitialSimulationState();
   Object.assign(state, fresh);
   state.cameraMode = preservedCameraMode;
   state.cam = preservedCam;
   state.showLabels = preservedShowLabels;
+  state.orbitLines = preservedOrbitLines;
 }

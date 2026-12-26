@@ -417,6 +417,38 @@
                 </div>
             </div>
 
+            <div class="lab-accordion" data-accordion="lines">
+                <button type="button" class="lab-accordion-trigger w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-blue-300/[0.06] transition" data-accordion="lines">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-200">Líneas y Guías</span>
+                        <span id="orbit-lines-pill" class="text-[9px] font-mono-tech text-emerald-300">Todas</span>
+                    </div>
+                    <svg class="accordion-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <div class="lab-accordion-body hidden px-3.5 pb-3.5 pt-1 space-y-2.5" data-accordion-body="lines">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-orbit-line="earth" class="orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition">
+                            Tierra
+                        </button>
+                        <button type="button" data-orbit-line="moon" class="orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition">
+                            Luna
+                        </button>
+                        <button type="button" data-orbit-line="planets" class="orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition">
+                            Planetas
+                        </button>
+                        <button type="button" data-orbit-line="guides" class="orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition">
+                            Esfera de Hill
+                        </button>
+                    </div>
+                    <button id="btn-toggle-orbits" type="button" class="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-blue-300/[0.08] hover:bg-blue-300/[0.16] text-slate-200 border border-blue-200/15 transition flex items-center justify-between gap-2">
+                        <span id="orbit-lines-master-label">Ocultar todas</span>
+                        <kbd class="hidden sm:inline-block px-1 py-0.5 text-[9px] font-mono-tech text-slate-300 bg-blue-300/10 border border-blue-200/15 rounded leading-none">O</kbd>
+                    </button>
+                </div>
+            </div>
+
             <div class="p-3.5">
                 <button id="btn-reset-phys" class="w-full py-2 px-3 rounded-lg text-[11px] font-medium text-slate-200 hover:text-white bg-blue-300/[0.08] hover:bg-blue-300/[0.16] border border-blue-200/15 transition">
                     Restaurar todo a valores iniciales

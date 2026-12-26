@@ -3,15 +3,20 @@ import { VISUAL_SCALES } from '../config/constants';
 import { OrbitStatus } from '../config/enums';
 import { computeClimateVisualFactors } from '../physics/climateEngine';
 import { SimulationState } from '../types/simulation';
-import { SceneContext } from './sceneSetup';
+import {
+  appendTrailPoint,
+  clearTrailBuffer,
+  createTrail,
+  SceneContext,
+  TrailBuffer
+} from './sceneSetup';
 import { createGlowSpriteTexture } from './textures';
 
 export interface AsteroidImpactVisuals {
   rootGroup: THREE.Group;
   asteroidMesh: THREE.Mesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
   entryGlowSprite: THREE.Sprite;
-  entryTrailLine: THREE.Line;
-  entryTrailPoints: THREE.Vector3[];
+  entryTrail: TrailBuffer;
   impactLight: THREE.PointLight;
   fireballMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   shockwaveRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
@@ -60,16 +65,9 @@ export function createAsteroidImpactVisuals(ctx: SceneContext): AsteroidImpactVi
   entryGlowSprite.visible = false;
   rootGroup.add(entryGlowSprite);
 
-  const entryTrailLine = new THREE.Line(
-    new THREE.BufferGeometry(),
-    new THREE.LineBasicMaterial({
-      color: 0xfb923c,
-      transparent: true,
-      opacity: 0.85
-    })
-  );
-  entryTrailLine.visible = false;
-  rootGroup.add(entryTrailLine);
+  const entryTrail = createTrail(0xfb923c, 0.85, 32);
+  entryTrail.line.visible = false;
+  rootGroup.add(entryTrail.line);
 
   const impactLight = new THREE.PointLight(0xffedd5, 0, 24, 0);
   rootGroup.add(impactLight);
@@ -145,8 +143,7 @@ export function createAsteroidImpactVisuals(ctx: SceneContext): AsteroidImpactVi
     rootGroup,
     asteroidMesh,
     entryGlowSprite,
-    entryTrailLine,
-    entryTrailPoints: [],
+    entryTrail,
     impactLight,
     fireballMesh,
     shockwaveRing,
@@ -158,9 +155,8 @@ export function createAsteroidImpactVisuals(ctx: SceneContext): AsteroidImpactVi
 export function clearAsteroidImpactVisuals(visuals: AsteroidImpactVisuals): void {
   visuals.asteroidMesh.visible = false;
   visuals.entryGlowSprite.visible = false;
-  visuals.entryTrailLine.visible = false;
-  visuals.entryTrailPoints = [];
-  visuals.entryTrailLine.geometry.setFromPoints([]);
+  visuals.entryTrail.line.visible = false;
+  clearTrailBuffer(visuals.entryTrail);
   visuals.impactLight.intensity = 0;
   visuals.fireballMesh.visible = false;
   visuals.shockwaveRing.visible = false;
@@ -196,7 +192,7 @@ export function updateAsteroidImpactVisuals(
   if (!impact.active || state.solar.engulfed) {
     visuals.asteroidMesh.visible = false;
     visuals.entryGlowSprite.visible = false;
-    visuals.entryTrailLine.visible = false;
+    visuals.entryTrail.line.visible = false;
     visuals.impactLight.intensity = 0;
     visuals.fireballMesh.visible = false;
     visuals.shockwaveRing.visible = false;
@@ -226,7 +222,7 @@ export function updateAsteroidImpactVisuals(
     const dist = (1 - Math.max(0, Math.min(1, impact.progress))) * 10.5;
     visuals.asteroidMesh.visible = true;
     visuals.entryGlowSprite.visible = true;
-    visuals.entryTrailLine.visible = true;
+    visuals.entryTrail.line.visible = true;
     visuals.impactLight.intensity = 0;
     visuals.fireballMesh.visible = false;
     visuals.shockwaveRing.visible = false;
@@ -241,20 +237,13 @@ export function updateAsteroidImpactVisuals(
     visuals.entryGlowSprite.scale.set(glowScale, glowScale, 1);
     visuals.entryGlowSprite.material.opacity = 0.45 + impact.progress * 0.55;
 
-    const lastPt = visuals.entryTrailPoints[visuals.entryTrailPoints.length - 1];
-    if (!lastPt || lastPt.distanceTo(visuals.asteroidMesh.position) > 0.25) {
-      visuals.entryTrailPoints.push(visuals.asteroidMesh.position.clone());
-      if (visuals.entryTrailPoints.length > 28) {
-        visuals.entryTrailPoints.shift();
-      }
-      visuals.entryTrailLine.geometry.setFromPoints(visuals.entryTrailPoints);
-    }
+    appendTrailPoint(visuals.entryTrail, visuals.asteroidMesh.position, 0.25, 28);
     return;
   }
 
   visuals.asteroidMesh.visible = false;
   visuals.entryGlowSprite.visible = false;
-  visuals.entryTrailLine.visible = false;
+  visuals.entryTrail.line.visible = false;
 
   const t = impact.flashTimer;
   if (t < 6.0) {

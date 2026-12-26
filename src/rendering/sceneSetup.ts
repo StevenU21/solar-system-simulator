@@ -29,7 +29,12 @@ export interface SolarPlanetEntity {
 
 export interface TrailBuffer {
   line: THREE.Line;
-  points: THREE.Vector3[];
+  positions: Float32Array;
+  capacity: number;
+  count: number;
+  lastX: number;
+  lastY: number;
+  lastZ: number;
 }
 
 export interface SceneContext {
@@ -56,6 +61,8 @@ export interface SceneContext {
   moonMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   barycenterMarker: THREE.Mesh;
   hillRingMesh: THREE.Line;
+  earthOrbitRing: THREE.Line;
+  planetOrbitRings: THREE.Line[];
   earthTrail: TrailBuffer;
   moonTrail: TrailBuffer;
   earthHelioTrail: TrailBuffer;
@@ -77,14 +84,36 @@ function createOrbitRing(radiusUnits: number, colorHex: number, opacity: number)
   );
 }
 
-function createTrail(colorHex: number, opacity: number): TrailBuffer {
+export function createTrail(
+  colorHex: number,
+  opacity: number,
+  capacity = 260
+): TrailBuffer {
+  const positions = new Float32Array(capacity * 3);
+  const geometry = new THREE.BufferGeometry();
+  const positionAttr = new THREE.BufferAttribute(positions, 3);
+  positionAttr.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', positionAttr);
+  geometry.setDrawRange(0, 0);
+  const line = new THREE.Line(
+    geometry,
+    new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity })
+  );
+  line.frustumCulled = false;
   return {
-    line: new THREE.Line(
-      new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity })
-    ),
-    points: []
+    line,
+    positions,
+    capacity,
+    count: 0,
+    lastX: 0,
+    lastY: 0,
+    lastZ: 0
   };
+}
+
+export function clearTrailBuffer(trail: TrailBuffer): void {
+  trail.count = 0;
+  trail.line.geometry.setDrawRange(0, 0);
 }
 
 export function appendTrailPoint(
@@ -93,16 +122,30 @@ export function appendTrailPoint(
   minDistance: number,
   maxPoints: number
 ): void {
-  if (
-    trail.points.length === 0 ||
-    trail.points[trail.points.length - 1].distanceTo(position) > minDistance
-  ) {
-    trail.points.push(position.clone());
-    if (trail.points.length > maxPoints) {
-      trail.points.shift();
+  if (trail.count > 0) {
+    const dx = position.x - trail.lastX;
+    const dy = position.y - trail.lastY;
+    const dz = position.z - trail.lastZ;
+    if (dx * dx + dy * dy + dz * dz <= minDistance * minDistance) {
+      return;
     }
-    trail.line.geometry.setFromPoints(trail.points);
   }
+  const limit = Math.min(maxPoints, trail.capacity);
+  if (trail.count >= limit) {
+    trail.positions.copyWithin(0, 3, limit * 3);
+    trail.count = limit - 1;
+  }
+  const offset = trail.count * 3;
+  trail.positions[offset] = position.x;
+  trail.positions[offset + 1] = position.y;
+  trail.positions[offset + 2] = position.z;
+  trail.count++;
+  trail.lastX = position.x;
+  trail.lastY = position.y;
+  trail.lastZ = position.z;
+  const positionAttr = trail.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+  positionAttr.needsUpdate = true;
+  trail.line.geometry.setDrawRange(0, trail.count);
 }
 
 export function createSolarScene(
@@ -295,11 +338,18 @@ export function createSolarScene(
   const intruderLight = new THREE.PointLight(0xff9c6b, 0, 0, 0);
   scene.add(intruderLight);
 
-  const intruderTrail = createTrail(0xff7b42, 0.6);
+  const intruderTrail = createTrail(0xff7b42, 0.6, 240);
   scene.add(intruderTrail.line);
 
+  const planetOrbitRings: THREE.Line[] = [];
   const planets: SolarPlanetEntity[] = SOLAR_PLANETS.map((config) => {
-    scene.add(createOrbitRing(config.au * VISUAL_SCALES.AU_TO_UNITS, config.colorHex, 0.22));
+    const orbitRing = createOrbitRing(
+      config.au * VISUAL_SCALES.AU_TO_UNITS,
+      config.colorHex,
+      0.22
+    );
+    planetOrbitRings.push(orbitRing);
+    scene.add(orbitRing);
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(config.visualRadius, 24, 24),
       new THREE.MeshStandardMaterial({
@@ -323,14 +373,15 @@ export function createSolarScene(
       mesh.add(saturnRingsMesh);
     }
     scene.add(mesh);
-    const trail = createTrail(config.colorHex, config.isInnerNBody ? 0.45 : 0.32);
+    const trail = createTrail(config.colorHex, config.isInnerNBody ? 0.45 : 0.32, 220);
     scene.add(trail.line);
     return { config, mesh, trail, saturnRingsMesh };
   });
 
-  scene.add(createOrbitRing(VISUAL_SCALES.AU_TO_UNITS, 0x38bdf8, 0.14));
+  const earthOrbitRing = createOrbitRing(VISUAL_SCALES.AU_TO_UNITS, 0x38bdf8, 0.14);
+  scene.add(earthOrbitRing);
 
-  const earthHelioTrail = createTrail(0x38bdf8, 0.65);
+  const earthHelioTrail = createTrail(0x38bdf8, 0.65, 260);
   scene.add(earthHelioTrail.line);
 
   const earthSystemGroup = new THREE.Group();
@@ -399,10 +450,10 @@ export function createSolarScene(
   );
   earthSystemGroup.add(hillRingMesh);
 
-  const earthTrail = createTrail(0x34d399, 0.55);
+  const earthTrail = createTrail(0x34d399, 0.55, 180);
   earthSystemGroup.add(earthTrail.line);
 
-  const moonTrail = createTrail(0x38bdf8, 0.72);
+  const moonTrail = createTrail(0x38bdf8, 0.72, 220);
   earthSystemGroup.add(moonTrail.line);
 
   const context: SceneContext = {
@@ -429,6 +480,8 @@ export function createSolarScene(
     moonMesh,
     barycenterMarker,
     hillRingMesh,
+    earthOrbitRing,
+    planetOrbitRings,
     earthTrail,
     moonTrail,
     earthHelioTrail,
@@ -508,20 +561,16 @@ export function createSolarScene(
 }
 
 export function clearHelioTrail(ctx: SceneContext): void {
-  ctx.earthHelioTrail.points = [];
-  ctx.earthHelioTrail.line.geometry.setFromPoints([]);
+  clearTrailBuffer(ctx.earthHelioTrail);
 }
 
 export function clearIntruderTrail(ctx: SceneContext): void {
-  ctx.intruderTrail.points = [];
-  ctx.intruderTrail.line.geometry.setFromPoints([]);
+  clearTrailBuffer(ctx.intruderTrail);
 }
 
 export function clearBinaryTrails(ctx: SceneContext): void {
-  ctx.earthTrail.points = [];
-  ctx.moonTrail.points = [];
-  ctx.earthTrail.line.geometry.setFromPoints([]);
-  ctx.moonTrail.line.geometry.setFromPoints([]);
+  clearTrailBuffer(ctx.earthTrail);
+  clearTrailBuffer(ctx.moonTrail);
 }
 
 export function clearInnerPlanetTrails(ctx: SceneContext): void {
@@ -529,8 +578,7 @@ export function clearInnerPlanetTrails(ctx: SceneContext): void {
     if (!planet.trail) {
       continue;
     }
-    planet.trail.points = [];
-    planet.trail.line.geometry.setFromPoints([]);
+    clearTrailBuffer(planet.trail);
   }
 }
 

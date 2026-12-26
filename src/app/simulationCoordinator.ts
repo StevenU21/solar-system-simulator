@@ -1,113 +1,64 @@
 import {
   BODY_PRESETS,
   CAMERA_PRESETS,
-  CLIMATE_SCENARIOS,
-  EXPERIMENTS
+  CLIMATE_SCENARIOS
 } from '../config/catalogs';
-import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
+import { VISUAL_SCALES } from '../config/constants';
 import {
   CameraMode,
-  ClimateScenario,
   OrbitStatus,
   SolarPhase,
   TelemetryTab,
-  TimeScale,
   ToastVariant
 } from '../config/enums';
 import {
-  launchChicxulubAsteroid,
-  stepAsteroidImpact,
-  triggerAsteroidImpactNow
-} from '../physics/asteroidImpact';
-import {
   resetBinaryOrbit,
-  setCollisionCourseVelocity,
-  stepBinaryHillRK4
+  setCollisionCourseVelocity
 } from '../physics/binaryOrbit';
 import {
-  initializePostCollisionClimate,
-  stepClimateAndLife
-} from '../physics/climateEngine';
-import { calculateCollisionMetrics } from '../physics/collisionPhysics';
-import { launchIntruderStar, stepIntruderStarRK4 } from '../physics/intruderStar';
-import {
   computeTelemetrySnapshot,
-  getBinaryMuKm3PerDay2,
   getCollisionLimitKm
 } from '../physics/orbitalMath';
 import {
-  activateBlackHoleSun,
-  SOLAR_DEATH_EPOCH_YEARS,
-  stepSolarEvolution
-} from '../physics/solarEvolution';
-import { resetSolarOrbit, stepSolarOrbitRK4, applySolarEscapeImpulse } from '../physics/solarOrbit';
+  applySolarEscapeImpulse,
+  resetSolarOrbit
+} from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
-import { launchSolarStorm } from '../physics/solarStorm';
-import {
-  AsteroidImpactVisuals,
-  clearAsteroidImpactVisuals
-} from '../rendering/asteroidImpactVisuals';
 import { renderClimateChart } from '../rendering/climateChart';
-import { PostProcessingContext } from '../rendering/postProcessing';
-import {
-  clearCollisionDebris,
-  CollisionEffectsState,
-  spawnCollisionDebris
-} from '../rendering/collisionEffects';
+import { clearCollisionDebris } from '../rendering/collisionEffects';
 import {
   clearBinaryTrails,
   clearHelioTrail,
-  clearInnerPlanetTrails,
-  clearIntruderTrail,
-  SceneContext,
   syncEarthScale
 } from '../rendering/sceneSetup';
-import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
 import { renderSkyPreview } from '../rendering/skyCanvas';
 import {
-  clearSolarStormVisuals,
-  SolarStormVisuals
-} from '../rendering/solarStormVisuals';
-import { resetSimulationState } from '../state/simulationState';
-import { ExperimentId, SimulationState } from '../types/simulation';
-import {
   ControlActions,
-  selectTelemetryTabUI,
   syncActiveExperiment,
-  syncBlackHoleButton,
   syncBloomButton,
   syncCameraButtons,
   syncClimateButtons,
-  syncDinoAsteroidButton,
-  syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
+  syncOrbitLinesUI,
   syncPerfButton,
   syncPhysicsSliders,
   syncPlayPauseButton,
-  syncSolarDeathButton,
-  syncSolarDistanceBounds,
-  syncSolarStormButton,
   syncSunDistanceUI,
-  syncSunLockButton,
-  syncTimeControls
+  syncSunLockButton
 } from '../ui/controlsBinder';
 import { requireElement } from '../ui/dom';
-import { PerfMonitor } from '../ui/perfMonitor';
 import { renderTelemetry, syncSimulationStatusBadge } from '../ui/telemetryView';
 import { showToast } from '../ui/toast';
+import {
+  CoordinatorCore,
+  CoordinatorDeps,
+  createScenarioHandlers,
+  ScenarioHandlers
+} from './scenarioHandlers';
+import { createTimeJumpAndReset } from './timeJumpAndReset';
 
-export interface CoordinatorDeps {
-  state: SimulationState;
-  sceneCtx: SceneContext;
-  asteroidVisuals: AsteroidImpactVisuals;
-  solarStormVisuals: SolarStormVisuals;
-  collisionEffects: CollisionEffectsState;
-  perfMonitor: PerfMonitor;
-  postProcessing: PostProcessingContext;
-  getShowPerf: () => boolean;
-  setShowPerf: (visible: boolean) => void;
-}
+export type { CoordinatorDeps } from './scenarioHandlers';
 
 export interface SimulationCoordinator {
   refreshTelemetry: () => void;
@@ -128,14 +79,14 @@ export function createSimulationCoordinator(
   const {
     state,
     sceneCtx,
-    asteroidVisuals,
-    solarStormVisuals,
     collisionEffects,
     perfMonitor,
     postProcessing,
     getShowPerf,
     setShowPerf
   } = deps;
+
+  let scenarios: ScenarioHandlers | null = null;
 
   const refreshTelemetry = (): void => {
     renderTelemetry(state, computeTelemetrySnapshot(state));
@@ -161,75 +112,12 @@ export function createSimulationCoordinator(
     syncCameraButtons(mode);
   };
 
-  const announceSolarPhase = (phase: SolarPhase): void => {
-    if (phase === SolarPhase.Subgiant) {
-      showToast('El Sol entra en fase Subgigante: su brillo empieza a aumentar.', ToastVariant.Warn);
-    } else if (phase === SolarPhase.RedGiant) {
-      showToast('Gigante Roja: el Sol se expande, pierde masa y altera las órbitas.', ToastVariant.Danger);
-    } else if (phase === SolarPhase.PlanetaryNebula) {
-      showToast('Nebulosa Planetaria: el Sol expulsa sus capas exteriores.', ToastVariant.Info);
-    } else if (phase === SolarPhase.WhiteDwarf) {
-      syncSolarDistanceBounds(true);
-      showToast('Enana Blanca: ahora puedes acercar la Tierra hasta 0.05 UA para probar su zona habitable.', ToastVariant.Info);
-    }
-  };
-
-  const announcePlanetEvents = (
-    events: ReturnType<typeof stepSolarPlanetsPhysics>
-  ): void => {
-    for (const event of events) {
-      if (event.type === 'engulfed') {
-        showToast(
-          `El Sol en fase de Gigante Roja engulló a ${event.planetName}.`,
-          ToastVariant.Danger
-        );
-      } else if (event.type === 'ejected') {
-        showToast(
-          `La gravedad alteró tanto la órbita que ${event.planetName} salió expulsado del Sistema Solar.`,
-          ToastVariant.Danger
-        );
-      } else {
-        showToast(
-          `Encuentro cercano: la Tierra perturbó la órbita de ${event.planetName}.`,
-          ToastVariant.Warn
-        );
-      }
-    }
-  };
-
-  const handleEarthEngulfed = (): void => {
-    if (state.cameraMode === CameraMode.Earth) {
-      selectCameraMode(CameraMode.Inner);
-    }
-    refreshTelemetry();
-    showToast(
-      'La Gigante Roja engulló a la Tierra y a la Luna.',
-      ToastVariant.Danger
-    );
-  };
-
-  const handleCollision = (impactVelocityKmPerDay: number): void => {
-    if (state.status === OrbitStatus.Collided) {
-      return;
-    }
-    state.status = OrbitStatus.Collided;
-    state.collision = calculateCollisionMetrics(state, impactVelocityKmPerDay);
-    initializePostCollisionClimate(state);
-    spawnCollisionDebris(sceneCtx, collisionEffects, state.earthRadius);
-    syncEarthClimateVisuals(sceneCtx, state);
-    refreshTelemetry();
-    showToast(
-      'Impacto lunar: nace una Tierra de magma rodeada por un anillo de escombros.',
-      ToastVariant.Danger
-    );
-  };
-
   const rebuildBinaryOrbit = (): void => {
     clearCollisionDebris(sceneCtx, collisionEffects, state);
     clearBinaryTrails(sceneCtx);
     const result = resetBinaryOrbit(state);
     if (result.collided) {
-      handleCollision(result.impactVelocityKmPerDay);
+      scenarios?.handleCollision(result.impactVelocityKmPerDay);
     }
   };
 
@@ -255,151 +143,19 @@ export function createSimulationCoordinator(
     state.climate.lastTextureIce = -1;
   };
 
-  const applySolarStormView = (): void => {
-    state.paused = false;
-    state.timeScale = TimeScale.Days;
-    state.speedMultiplier = 0.6;
-    selectCameraMode(CameraMode.Earth);
-    state.cam.lockToSun = true;
-    state.cam.yaw = 0.34;
-    state.cam.pitch = 0.16;
-    state.cam.targetDistance = 20;
-    syncSunLockButton(true);
-    syncPlayPauseButton(false);
-    syncTimeControls(state);
-    syncSolarStormButton(true);
-    selectTelemetryTabUI(TelemetryTab.Sky);
+  const core: CoordinatorCore = {
+    deps,
+    refreshTelemetry,
+    clearExperimentHighlight,
+    selectCameraMode,
+    rebuildBinaryOrbit,
+    rebuildSolarOrbit,
+    syncCraterSurfaceCoords
   };
 
-  const handleStartSolarDeath = (): void => {
-    clearExperimentHighlight();
-    if (state.sun.active) {
-      showToast('La evolución solar ya está en marcha.', ToastVariant.Info);
-      return;
-    }
-    state.sun.active = true;
-    state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
-    state.paused = false;
-    if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
-      state.timeScale = TimeScale.Decades;
-    }
-    if (state.speedMultiplier < 1.5) {
-      state.speedMultiplier = 1.5;
-    }
-    if (state.cameraMode === CameraMode.Earth) {
-      selectCameraMode(CameraMode.Inner);
-    }
-    syncPlayPauseButton(false);
-    syncTimeControls(state);
-    syncSolarDeathButton(true);
-    syncBlackHoleButton(false);
-    refreshTelemetry();
-    showToast(
-      'Salto a +5,400 millones de años: el Sol agota su hidrógeno e inicia su fase final (500 a comprimidos).',
-      ToastVariant.Warn
-    );
-  };
-
-  const handleLaunchIntruderStar = (): void => {
-    clearExperimentHighlight();
-    clearIntruderTrail(sceneCtx);
-    launchIntruderStar(state);
-    state.paused = false;
-    if (state.timeScale === TimeScale.Days) {
-      state.timeScale = TimeScale.Months;
-    }
-    if (state.speedMultiplier < 1.2) {
-      state.speedMultiplier = 1.5;
-    }
-    if (state.cameraMode === CameraMode.Earth) {
-      selectCameraMode(CameraMode.Solar);
-    }
-    syncPlayPauseButton(false);
-    syncTimeControls(state);
-    syncIntruderButton(true);
-    refreshTelemetry();
-    showToast(
-      'Estrella intrusa (0.75 M☉) detectada entrando al Sistema Solar en trayectoria hiperbólica.',
-      ToastVariant.Warn
-    );
-  };
-
-  const handleCollapseBlackHole = (): void => {
-    clearExperimentHighlight();
-    if (state.sun.phase === SolarPhase.BlackHole) {
-      showToast('El Sol ya es un Agujero Negro de 1.00 M☉.', ToastVariant.Info);
-      return;
-    }
-    activateBlackHoleSun(state);
-    state.paused = false;
-    if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
-      state.timeScale = TimeScale.Years;
-    }
-    if (state.speedMultiplier < 1.5) {
-      state.speedMultiplier = 1.5;
-    }
-    if (state.cameraMode === CameraMode.Earth) {
-      selectCameraMode(CameraMode.Inner);
-    }
-    syncPlayPauseButton(false);
-    syncTimeControls(state);
-    syncSolarDeathButton(false);
-    syncBlackHoleButton(true);
-    syncSolarDistanceBounds(false);
-    syncSolarVisuals(sceneCtx, state);
-    syncEarthClimateVisuals(sceneCtx, state);
-    refreshTelemetry();
-    showToast(
-      'Sol colapsado en Agujero Negro de 1.00 M☉: todas las órbitas siguen iguales, pero la luz se apaga.',
-      ToastVariant.Info
-    );
-  };
-
-  const handleLaunchDinoAsteroid = (): void => {
-    if (state.solar.engulfed) {
-      showToast('La Tierra fue engullida por el Sol; pulsa Restaurar primero.', ToastVariant.Warn);
-      return;
-    }
-    if (state.status === OrbitStatus.Collided) {
-      showToast('La Tierra ya está en fase post-colisión lunar; pulsa Restaurar primero.', ToastVariant.Warn);
-      return;
-    }
-    clearExperimentHighlight();
-    clearAsteroidImpactVisuals(asteroidVisuals);
-    launchChicxulubAsteroid(state);
-    state.paused = false;
-    state.timeScale = TimeScale.Days;
-    state.speedMultiplier = 1.0;
-    selectCameraMode(CameraMode.Earth);
-    syncPlayPauseButton(false);
-    syncTimeControls(state);
-    syncDinoAsteroidButton(true);
-    refreshTelemetry();
-    showToast(
-      'Asteroide de 10 km (Chicxulub) detectado en rumbo directo a la Tierra.',
-      ToastVariant.Danger
-    );
-  };
-
-  const handleLaunchSolarStorm = (): void => {
-    if (state.sun.phase === SolarPhase.BlackHole) {
-      showToast('Un Agujero Negro sin estrella activa no emite tormentas solares.', ToastVariant.Warn);
-      return;
-    }
-    if (state.solar.engulfed) {
-      showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
-      return;
-    }
-    clearExperimentHighlight();
-    clearSolarStormVisuals(solarStormVisuals);
-    launchSolarStorm(state);
-    applySolarStormView();
-    refreshTelemetry();
-    showToast(
-      'Eyección de masa coronal (CME) lanzada desde el Sol hacia la Tierra.',
-      ToastVariant.Info
-    );
-  };
+  const resolvedScenarios = createScenarioHandlers(core);
+  scenarios = resolvedScenarios;
+  const lifecycle = createTimeJumpAndReset(core, resolvedScenarios);
 
   const handleToggleSunLock = (): void => {
     if (state.solar.engulfed) {
@@ -426,226 +182,8 @@ export function createSimulationCoordinator(
     }
   };
 
-  const handleJumpDecade = (): void => {
-    const jumpYears = 10;
-    const totalJumpDays = jumpYears * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
-    const steps = 120;
-    const stepDays = totalJumpDays / steps;
-
-    state.daysElapsed += totalJumpDays;
-
-    if (state.asteroidImpact.active && !state.asteroidImpact.impacted) {
-      triggerAsteroidImpactNow(state);
-      state.collision.shake = 0.45;
-      syncCraterSurfaceCoords();
-      syncClimateButtons(ClimateScenario.Winter);
-    }
-
-    const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
-    let lastPhaseChange: SolarPhase | null = null;
-    let earthEngulfedNow = false;
-    let intrPerihelion = false;
-    let intrDeparted = false;
-    for (let i = 0; i < steps; i++) {
-      const sunRes = stepSolarEvolution(state, stepDays);
-      if (sunRes.phaseChangedTo) {
-        lastPhaseChange = sunRes.phaseChangedTo;
-      }
-      const intrRes = stepIntruderStarRK4(state, stepDays);
-      if (intrRes.perihelionNow) {
-        intrPerihelion = true;
-      }
-      if (intrRes.departedNow) {
-        intrDeparted = true;
-      }
-      const solRes = stepSolarOrbitRK4(state, stepDays);
-      if (solRes.engulfedNow) {
-        earthEngulfedNow = true;
-      }
-      const events = stepSolarPlanetsPhysics(state, stepDays);
-      for (const ev of events) {
-        if (ev.type === 'engulfed' || ev.type === 'ejected' || !encountered.has(ev.planetName)) {
-          encountered.set(ev.planetName, ev.type);
-        }
-      }
-      stepClimateAndLife(state, stepDays, true);
-      if (state.asteroidImpact.active && state.asteroidImpact.impacted) {
-        stepAsteroidImpact(state, 0.05, stepDays);
-      }
-    }
-    if (lastPhaseChange) {
-      announceSolarPhase(lastPhaseChange);
-    }
-    if (intrPerihelion) {
-      showToast(
-        `La estrella intrusa alcanzó su perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA del Sol.`,
-        ToastVariant.Danger
-      );
-    }
-    if (intrDeparted) {
-      syncIntruderButton(false);
-      showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
-    }
-    if (earthEngulfedNow) {
-      handleEarthEngulfed();
-    }
-    announcePlanetEvents(
-      Array.from(encountered, ([planetName, type]) => ({ planetName, type }))
-    );
-
-    if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
-      const muVal = getBinaryMuKm3PerDay2(state);
-      const rRef = Math.max(
-        PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.25,
-        Math.hypot(state.rel.x, state.rel.y, state.rel.z)
-      );
-      const orbPeriod = 2 * Math.PI * Math.sqrt(Math.pow(rRef, 3) / Math.max(1e6, muVal));
-      const hillAdvanceDays =
-        state.status === OrbitStatus.Ruptured
-          ? 24
-          : Math.min(30, totalJumpDays % Math.max(5, orbPeriod));
-      const hillResult = stepBinaryHillRK4(state, hillAdvanceDays);
-      if (hillResult.collided) {
-        handleCollision(hillResult.impactVelocityKmPerDay);
-      } else if (hillResult.rupturedNow) {
-        showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
-      }
-    }
-
-    clearHelioTrail(sceneCtx);
-    syncEarthClimateVisuals(sceneCtx, state);
-    refreshTelemetry();
-    showToast(
-      `Salto +10 años · Temp: ${state.climate.tempC.toFixed(1)} °C · Vida: ${Math.round(state.climate.lifeProb)}%`,
-      ToastVariant.Info
-    );
-  };
-
-  const handleResetSimulation = (): void => {
-    resetSimulationState(state);
-    clearInnerPlanetTrails(sceneCtx);
-    clearIntruderTrail(sceneCtx);
-    clearAsteroidImpactVisuals(asteroidVisuals);
-    clearSolarStormVisuals(solarStormVisuals);
-    syncPlayPauseButton(state.paused);
-    syncTimeControls(state);
-    syncClimateButtons(state.climate.event);
-    syncSunDistanceUI(state.sunInitialDistanceAU);
-    syncMoonDistanceUI(state.initialDistanceDL);
-    syncPhysicsSliders(state);
-    syncActiveExperiment(null);
-    syncSolarDeathButton(false);
-    syncBlackHoleButton(false);
-    syncDinoAsteroidButton(false);
-    syncSolarStormButton(false);
-    syncIntruderButton(false);
-    syncSolarDistanceBounds(false);
-    state.cam.lockToSun = false;
-    syncSunLockButton(false);
-    syncEarthScale(sceneCtx, state);
-    rebuildSolarOrbit(1.0);
-    rebuildBinaryOrbit();
-    selectCameraMode(CameraMode.Earth);
-    syncSolarVisuals(sceneCtx, state);
-    syncEarthClimateVisuals(sceneCtx, state);
-    sceneCtx.earthSystemGroup.visible = true;
-    refreshTelemetry();
-    showToast('Todo restaurado a condiciones iniciales.', ToastVariant.Info);
-  };
-
-  const handleRunExperiment = (experimentId: ExperimentId): void => {
-    const config = EXPERIMENTS.find((item) => item.id === experimentId);
-    if (!config) {
-      return;
-    }
-
-    resetSimulationState(state);
-    clearInnerPlanetTrails(sceneCtx);
-    clearCollisionDebris(sceneCtx, collisionEffects, state);
-    clearHelioTrail(sceneCtx);
-    clearBinaryTrails(sceneCtx);
-    clearIntruderTrail(sceneCtx);
-    clearAsteroidImpactVisuals(asteroidVisuals);
-    clearSolarStormVisuals(solarStormVisuals);
-
-    state.activeExperimentId = config.id;
-    state.timeScale = config.timeScale;
-    state.speedMultiplier = config.speedMultiplier;
-    state.paused = false;
-
-    if (config.moonDistanceDL !== undefined) {
-      state.initialDistanceDL = config.moonDistanceDL;
-    }
-    if (config.earthMass !== undefined) {
-      state.earthMass = config.earthMass;
-    }
-    if (config.earthRadius !== undefined) {
-      state.earthRadius = config.earthRadius;
-    }
-    if (config.sunDistanceAU !== undefined) {
-      state.sunInitialDistanceAU = config.sunDistanceAU;
-    }
-    if (config.climateScenario !== undefined) {
-      state.climate.event = config.climateScenario;
-      state.climate.eventAgeYears = 0;
-    }
-
-    rebuildSolarOrbit(state.sunInitialDistanceAU);
-    rebuildBinaryOrbit();
-
-    if (config.launchCollision) {
-      setCollisionCourseVelocity(state);
-    }
-    if (config.ejectSolar) {
-      applySolarEscapeImpulse(state);
-    }
-    if (config.startSolarDeath) {
-      state.sun.active = true;
-      state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
-    }
-    if (config.launchIntruderStar) {
-      launchIntruderStar(state);
-    }
-    if (config.collapseToBlackHole) {
-      activateBlackHoleSun(state);
-    }
-    if (config.launchDinoAsteroid) {
-      launchChicxulubAsteroid(state);
-    }
-    if (config.launchSolarStorm) {
-      launchSolarStorm(state);
-    }
-
-    syncTimeControls(state);
-    syncPlayPauseButton(false);
-    syncClimateButtons(state.climate.event);
-    syncSunDistanceUI(state.sunInitialDistanceAU);
-    syncMoonDistanceUI(state.initialDistanceDL);
-    syncPhysicsSliders(state);
-    syncActiveExperiment(config.id);
-    syncSolarDeathButton(Boolean(config.startSolarDeath));
-    syncBlackHoleButton(Boolean(config.collapseToBlackHole));
-    syncDinoAsteroidButton(Boolean(config.launchDinoAsteroid));
-    syncSolarStormButton(Boolean(config.launchSolarStorm));
-    syncIntruderButton(Boolean(config.launchIntruderStar));
-    syncSolarDistanceBounds(false);
-    syncEarthScale(sceneCtx, state);
-    selectCameraMode(config.cameraMode);
-    if (config.launchSolarStorm) {
-      applySolarStormView();
-    }
-    syncSolarVisuals(sceneCtx, state);
-    syncEarthClimateVisuals(sceneCtx, state);
-    refreshTelemetry();
-
-    showToast(
-      `Experimento activo: ${config.title}`,
-      config.launchCollision || config.ejectSolar ? ToastVariant.Warn : ToastVariant.Info
-    );
-  };
-
   const controlActions: ControlActions = {
-    onRunExperiment: handleRunExperiment,
+    onRunExperiment: lifecycle.runExperiment,
 
     onChangeMoonDistance: (distanceDL) => {
       clearExperimentHighlight();
@@ -684,7 +222,7 @@ export function createSimulationCoordinator(
       syncEarthScale(sceneCtx, state);
       const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
       if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
-        handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
+        resolvedScenarios.handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
       }
       refreshTelemetry();
     },
@@ -706,7 +244,7 @@ export function createSimulationCoordinator(
       refreshTelemetry();
     },
 
-    onResetPhysics: handleResetSimulation,
+    onResetPhysics: lifecycle.resetSimulation,
 
     onChangeSunDistance: (au) => {
       clearExperimentHighlight();
@@ -726,11 +264,11 @@ export function createSimulationCoordinator(
       );
     },
 
-    onStartSolarDeath: handleStartSolarDeath,
-    onLaunchIntruderStar: handleLaunchIntruderStar,
-    onCollapseBlackHole: handleCollapseBlackHole,
-    onLaunchDinoAsteroid: handleLaunchDinoAsteroid,
-    onLaunchSolarStorm: handleLaunchSolarStorm,
+    onStartSolarDeath: resolvedScenarios.startSolarDeath,
+    onLaunchIntruderStar: resolvedScenarios.launchIntruderStar,
+    onCollapseBlackHole: resolvedScenarios.collapseBlackHole,
+    onLaunchDinoAsteroid: resolvedScenarios.launchDinoAsteroid,
+    onLaunchSolarStorm: resolvedScenarios.launchSolarStorm,
 
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();
@@ -760,8 +298,8 @@ export function createSimulationCoordinator(
       state.speedMultiplier = speed;
     },
 
-    onJumpDecade: handleJumpDecade,
-    onResetSimulation: handleResetSimulation,
+    onJumpDecade: lifecycle.jumpDecade,
+    onResetSimulation: lifecycle.resetSimulation,
 
     onSelectTelemetryTab: (tab) => {
       if (tab === TelemetryTab.Sky) {
@@ -776,6 +314,29 @@ export function createSimulationCoordinator(
     onToggleLabels: () => {
       state.showLabels = !state.showLabels;
       syncLabelsButton(state.showLabels);
+    },
+
+    onToggleOrbitLines: () => {
+      const anyVisible =
+        state.orbitLines.earth ||
+        state.orbitLines.moon ||
+        state.orbitLines.planets ||
+        state.orbitLines.guides;
+      const next = !anyVisible;
+      state.orbitLines.earth = next;
+      state.orbitLines.moon = next;
+      state.orbitLines.planets = next;
+      state.orbitLines.guides = next;
+      syncOrbitLinesUI(state.orbitLines);
+      showToast(
+        next ? 'Todas las líneas orbitales visibles.' : 'Todas las líneas orbitales ocultas.',
+        ToastVariant.Info
+      );
+    },
+
+    onToggleOrbitLineGroup: (group) => {
+      state.orbitLines[group] = !state.orbitLines[group];
+      syncOrbitLinesUI(state.orbitLines);
     },
 
     onTogglePerf: () => {
@@ -798,10 +359,10 @@ export function createSimulationCoordinator(
 
   return {
     refreshTelemetry,
-    announceSolarPhase,
-    announcePlanetEvents,
-    handleEarthEngulfed,
-    handleCollision,
+    announceSolarPhase: resolvedScenarios.announceSolarPhase,
+    announcePlanetEvents: resolvedScenarios.announcePlanetEvents,
+    handleEarthEngulfed: resolvedScenarios.handleEarthEngulfed,
+    handleCollision: resolvedScenarios.handleCollision,
     syncCraterSurfaceCoords,
     rebuildSolarOrbit,
     rebuildBinaryOrbit,

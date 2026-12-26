@@ -35,7 +35,9 @@ the earth/
 └── src/
     ├── main.ts
     ├── app/
-    │   └── simulationCoordinator.ts
+    │   ├── scenarioHandlers.ts
+    │   ├── simulationCoordinator.ts
+    │   └── timeJumpAndReset.ts
     ├── styles/
     │   └── main.css
     ├── utils/
@@ -94,7 +96,9 @@ the earth/
 | Capa | Archivo | Responsabilidad única |
 | --- | --- | --- |
 | Entrada | `src/main.ts` | Arranque mínimo, ciclo `requestAnimationFrame`, limpieza HMR/`pagehide`. |
-| Coordinación | `src/app/simulationCoordinator.ts` | Orquesta eventos, experimentos, salto de `+10a`, reinicio total y `ControlActions` para la UI. |
+| Coordinación | `src/app/simulationCoordinator.ts` | Orquestador delgado que conecta `core`, handlers de escenarios, ciclo temporal y `ControlActions` para la UI. |
+| Coordinación | `src/app/scenarioHandlers.ts` | Handlers por escenario y tabla declarativa OCP (`EXPERIMENT_TRIGGER_RULES`) para activar eventos y vistas especiales. |
+| Coordinación | `src/app/timeJumpAndReset.ts` | Ejecuta el salto de `+10a`, el reinicio total (`Restaurar`) y el arranque declarativo de experimentos. |
 | Configuración | `src/config/constants.ts` | Constantes físicas (`PHYSICS_CONSTANTS`) y escalas 3D (`VISUAL_SCALES`). |
 | Configuración | `src/config/enums.ts` | Enums explícitos para estados orbitales, fases solares, cámaras, escalas, escenarios climáticos, tabs y toasts. |
 | Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets y los 11 experimentos de *Explorar*. |
@@ -114,7 +118,7 @@ the earth/
 | Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): Tierra dinámica con cicatriz de Chicxulub, post-colisión, Luna, Sol, corona, anillo de fotones y disco de acreción. |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Vía Láctea en `CubeTexture`, campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
-| Renderizado | `src/rendering/postProcessing.ts` | Post-procesado HDR con `EffectComposer`, `UnrealBloomPass` a media resolución (umbral `1.12`) y `OutputPass`, conmutable con `B`. |
+| Renderizado | `src/rendering/postProcessing.ts` | Overlay aditivo HDR selectivo de 3 octavas a un cuarto de resolución (tope `480×270`) con aislamiento de emisivos y MSAA nativo del backbuffer, conmutable con `B`. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
 | Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |
 | Renderizado | `src/rendering/asteroids.ts` | `InstancedMesh` de 36 asteroides cercanos con sub-pasos anti-túnel, desvío por honda gravitatoria y desintegración atmosférica. |

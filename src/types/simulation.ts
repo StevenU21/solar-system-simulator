@@ -219,6 +219,15 @@ export interface PlanetEncounterEvent {
   type: 'encounter' | 'ejected' | 'engulfed';
 }
 
+export type OrbitLineGroup = 'earth' | 'moon' | 'planets' | 'guides';
+
+export interface OrbitLinesVisibility {
+  earth: boolean;
+  moon: boolean;
+  planets: boolean;
+  guides: boolean;
+}
+
 export interface SimulationState {
   initialDistanceDL: number;
   earthMass: number;
@@ -245,6 +254,7 @@ export interface SimulationState {
   cameraMode: CameraMode;
   cam: CameraState;
   showLabels: boolean;
+  orbitLines: OrbitLinesVisibility;
   activeExperimentId: ExperimentId | null;
   solarPlanets: SolarPlanetBodyState[];
 }

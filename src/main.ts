@@ -66,6 +66,7 @@ import {
   syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
+  syncOrbitLinesUI,
   syncPerfButton,
   syncPhysicsSliders,
   syncSolarDistanceBounds,
@@ -251,6 +252,7 @@ function bootstrap(): () => void {
   clearAsteroidImpactVisuals(asteroidVisuals);
   clearSolarStormVisuals(solarStormVisuals);
   syncLabelsButton(state.showLabels);
+  syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);
   syncBloomButton(postProcessing.isEnabled());
   perfMonitor.setVisible(showPerf);

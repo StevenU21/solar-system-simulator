@@ -104,7 +104,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 
 - **Panel izquierdo — `Explorar` (por defecto):** 11 tarjetas de experimentos *"¿Qué pasaría si...?"* (incluyendo *"¿Y si el Sol muere?"*, *"¿Y si pasa una estrella intrusa?"*, *"¿Y si el Sol fuera un Agujero Negro?"*, *"¿Y si cae el asteroide de los dinosaurios?"* y *"¿Y si llega una Tormenta Solar?"*) generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
 - **Tormenta solar y auroras (`src/rendering/solarStormVisuals.ts`):** evento puramente visual que no altera órbitas ni clima. Emite un arco de plasma CME desde el Sol con partículas en abanico (`280` puntos), activa en la Tierra el arco de choque magnético (`bowShockMesh` orientado al Sol), `10` líneas de campo dipolar comprimidas en el lado diurno y estiradas en la cola nocturna, dos cortinas de auroras polares 3D y cortinas animadas de auroras boreales en la pestaña **Cielo** (`drawAuroraBorealis`).
-- **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 4 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`), con presets legibles y pistas dinámicas en lenguaje claro debajo de cada grupo.
+- **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 5 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`, `Líneas y Guías`), con presets legibles, pistas dinámicas y controles independientes para mostrar u ocultar las líneas de `Tierra`, `Luna`, `Planetas`, `Esfera de Hill` o todas a la vez (`O`).
 - **Panel derecho — franja narrativa en vivo:** resume arriba en dos líneas qué está pasando ahora mismo en el planeta y por qué, antes de las 4 pestañas de telemetría detallada.
 - **Reinicio completo:** tanto **Restaurar** en el dock (`R`) como el botón del final de `Laboratorio` ejecutan `handleResetSimulation()`, devolviendo estado físico, clima, gráfica histórica, planetas solares, estelas, velocidad temporal, experimento activo y cámara a condiciones iniciales.
 
@@ -122,6 +122,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 | `P` | Mostrar u ocultar el monitor de rendimiento (`FPS / RAM / CPU / GPU`) |
 | `B` | Activar o desactivar el Bloom cinematográfico (modo ligero) |
 | `L` | Mostrar u ocultar etiquetas celestes proyectadas en 2D |
+| `O` | Mostrar u ocultar líneas orbitales, estelas, Esfera de Hill y baricentro |
 | `H` | Mostrar u ocultar ambos paneles laterales (modo observación) |
 | `R` | Restaurar simulación completa a condiciones iniciales |
 

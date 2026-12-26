@@ -7,7 +7,12 @@ import {
   TelemetryTab,
   TimeScale
 } from '../config/enums';
-import { ExperimentId, SimulationState } from '../types/simulation';
+import {
+  ExperimentId,
+  OrbitLineGroup,
+  OrbitLinesVisibility,
+  SimulationState
+} from '../types/simulation';
 import { requireElement } from './dom';
 
 export interface ControlActions {
@@ -36,6 +41,8 @@ export interface ControlActions {
   onResetSimulation: () => void;
   onSelectTelemetryTab: (tab: TelemetryTab) => void;
   onToggleLabels: () => void;
+  onToggleOrbitLines: () => void;
+  onToggleOrbitLineGroup: (group: OrbitLineGroup) => void;
   onTogglePerf: () => void;
   onToggleBloom: () => void;
 }
@@ -238,6 +245,40 @@ export function syncSolarStormButton(active: boolean): void {
   }
 }
 
+export function syncOrbitLinesUI(lines: OrbitLinesVisibility): void {
+  const pill = requireElement('orbit-lines-pill');
+  const masterLabel = requireElement('orbit-lines-master-label');
+  const activeCount =
+    Number(lines.earth) +
+    Number(lines.moon) +
+    Number(lines.planets) +
+    Number(lines.guides);
+
+  if (activeCount === 4) {
+    pill.textContent = 'Todas';
+    pill.className = 'text-[9px] font-mono-tech text-emerald-300';
+    masterLabel.textContent = 'Ocultar todas';
+  } else if (activeCount === 0) {
+    pill.textContent = 'Ocultas';
+    pill.className = 'text-[9px] font-mono-tech text-slate-400';
+    masterLabel.textContent = 'Mostrar todas';
+  } else {
+    pill.textContent = 'Parcial';
+    pill.className = 'text-[9px] font-mono-tech text-[#f4b860]';
+    masterLabel.textContent = 'Ocultar todas';
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.orbit-line-btn').forEach((btn) => {
+    const group = btn.dataset.orbitLine as OrbitLineGroup | undefined;
+    if (!group) {
+      return;
+    }
+    btn.className = lines[group]
+      ? 'orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-[#5eb8ff]/15 text-slate-100 border border-[#5eb8ff]/45 transition'
+      : 'orbit-line-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-blue-300/[0.06] hover:bg-blue-300/15 text-slate-400 border border-blue-200/15 transition';
+  });
+}
+
 export function selectTelemetryTabUI(tab: TelemetryTab): void {
   Object.values(TelemetryTab).forEach((name) => {
     requireElement(`tab-${name}`).classList.toggle('hidden', name !== tab);
@@ -424,6 +465,19 @@ export function bindControls(actions: ControlActions): void {
     actions.onToggleLabels();
   });
 
+  requireElement('btn-toggle-orbits').addEventListener('click', () => {
+    actions.onToggleOrbitLines();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.orbit-line-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.orbitLine as OrbitLineGroup | undefined;
+      if (group) {
+        actions.onToggleOrbitLineGroup(group);
+      }
+    });
+  });
+
   window.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement | null;
     if (
@@ -450,6 +504,8 @@ export function bindControls(actions: ControlActions): void {
       actions.onToggleSunLock();
     } else if (key === 'l') {
       actions.onToggleLabels();
+    } else if (key === 'o') {
+      actions.onToggleOrbitLines();
     } else if (key === 'p') {
       actions.onTogglePerf();
     } else if (key === 'b') {

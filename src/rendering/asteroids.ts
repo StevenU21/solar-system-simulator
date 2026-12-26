@@ -18,6 +18,7 @@ export interface AsteroidBody {
 export interface AsteroidField {
   mesh: THREE.InstancedMesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
   bodies: AsteroidBody[];
+  rand: () => number;
 }
 
 const dummy = new THREE.Object3D();
@@ -27,12 +28,13 @@ export function respawnAsteroidSafe(
   minR: number,
   muSun: number,
   earthXAU: number,
-  earthZAU: number
+  earthZAU: number,
+  rand: () => number = createSeededRandom(889)
 ): void {
   const lo = Math.max(0.88, minR + 0.35);
   const hi = Math.max(1.18, minR + 0.85);
-  let angle = Math.random() * Math.PI * 2;
-  let au = lo + Math.random() * (hi - lo);
+  let angle = rand() * Math.PI * 2;
+  let au = lo + rand() * (hi - lo);
   let x = Math.cos(angle) * au;
   let z = -Math.sin(angle) * au;
 
@@ -40,8 +42,8 @@ export function respawnAsteroidSafe(
     if (Math.hypot(x - earthXAU, z - earthZAU) >= 0.45) {
       break;
     }
-    angle = Math.random() * Math.PI * 2;
-    au = lo + Math.random() * (hi - lo);
+    angle = rand() * Math.PI * 2;
+    au = lo + rand() * (hi - lo);
     x = Math.cos(angle) * au;
     z = -Math.sin(angle) * au;
   }
@@ -54,8 +56,8 @@ export function respawnAsteroidSafe(
   asteroid.cooldownDays = 30;
 }
 
-export function createAsteroids(scene: THREE.Scene): AsteroidField {
-  const rand = createSeededRandom(888);
+export function createAsteroids(scene: THREE.Scene, seed = 888): AsteroidField {
+  const rand = createSeededRandom(seed);
   const count = 36;
   const geometry = new THREE.DodecahedronGeometry(0.26, 0);
   const material = new THREE.MeshStandardMaterial({
@@ -104,7 +106,7 @@ export function createAsteroids(scene: THREE.Scene): AsteroidField {
   mesh.instanceMatrix.needsUpdate = true;
   mesh.frustumCulled = false;
   scene.add(mesh);
-  return { mesh, bodies };
+  return { mesh, bodies, rand };
 }
 
 export function stepAsteroids(
@@ -201,7 +203,7 @@ export function stepAsteroids(
             if (asteroid.cooldownDays <= 0) {
               deflections++;
             }
-            respawnAsteroidSafe(asteroid, minR, muSun, ex, ez);
+            respawnAsteroidSafe(asteroid, minR, muSun, ex, ez, field.rand);
             break;
           }
 
@@ -252,7 +254,7 @@ export function stepAsteroids(
 
     const newRadius = Math.hypot(asteroid.xAU, asteroid.zAU);
     if (newRadius > 9.5 || newRadius < minR) {
-      respawnAsteroidSafe(asteroid, minR, muSun, ex, ez);
+      respawnAsteroidSafe(asteroid, minR, muSun, ex, ez, field.rand);
     }
 
     asteroid.rotY += 0.02;

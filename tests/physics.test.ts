@@ -33,6 +33,7 @@ import {
   stepAsteroids
 } from '../src/rendering/asteroids';
 import { createInitialSimulationState } from '../src/state/simulationState';
+import { createSeededRandom } from '../src/utils/random';
 
 let passed = 0;
 let failed = 0;
@@ -351,11 +352,13 @@ runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
     4
   );
 
+  const rand = createSeededRandom(2025);
   const field: AsteroidField = {
     mesh,
+    rand,
     bodies: [
-      { xAU: 1.08, zAU: 0.0, vxAU: -0.025, vzAU: state.solar.vzAU, yOffset: 0, rotY: 0, cooldownDays: 0 },
-      { xAU: 1.08, zAU: earthHitAU * 0.9, vxAU: -0.022, vzAU: state.solar.vzAU, yOffset: 0, rotY: 0, cooldownDays: 0 },
+      { xAU: 1.08, zAU: 0.0, vxAU: -0.025, vzAU: 0, yOffset: 0, rotY: 0, cooldownDays: 0 },
+      { xAU: 1.08, zAU: earthHitAU * 1.15, vxAU: -0.022, vzAU: 0, yOffset: 0, rotY: 0, cooldownDays: 0 },
       { xAU: moonPos.x / VISUAL_SCALES.AU_TO_UNITS + 0.03, zAU: moonPos.z / VISUAL_SCALES.AU_TO_UNITS, vxAU: -0.02, vzAU: state.solar.vzAU, yOffset: 0, rotY: 0, cooldownDays: 0 },
       { xAU: 1.25, zAU: 0.1, vxAU: 0.0, vzAU: -0.015, yOffset: 0, rotY: 0, cooldownDays: 0 }
     ]
@@ -396,7 +399,7 @@ runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
   }
 
   const respawned = { xAU: 1.0, zAU: 0, vxAU: 0, vzAU: 0, yOffset: 0, rotY: 0, cooldownDays: 0 };
-  respawnAsteroidSafe(respawned, 0.25, 0.0002959, 1.0, 0);
+  respawnAsteroidSafe(respawned, 0.25, 0.0002959, 1.0, 0, rand);
   const safeDist = Math.hypot(respawned.xAU - 1.0, respawned.zAU);
 
   assert(penetrations === 0, `Penetraciones terrestres esperadas 0, obtenidas ${penetrations}`);

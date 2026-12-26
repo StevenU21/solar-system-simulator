@@ -222,9 +222,16 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   ctx.sunMesh.rotation.y += 0.002;
   ctx.sunCoronaSprite.material.rotation += 0.0008;
 
+  const lines = state.orbitLines;
+  ctx.earthOrbitRing.visible = lines.earth;
+  for (const ring of ctx.planetOrbitRings) {
+    ring.visible = lines.planets;
+  }
+
   const intr = state.intruder;
   ctx.intruderMesh.visible = intr.active;
   ctx.intruderHalo.visible = intr.active;
+  ctx.intruderTrail.line.visible = lines.planets && intr.active;
   ctx.intruderLight.intensity = intr.active ? 1.8 : 0;
   if (intr.active) {
     const ix = intr.xAU * VISUAL_SCALES.AU_TO_UNITS;
@@ -240,6 +247,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   const ez = state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS;
   ctx.earthSystemGroup.visible = !state.solar.engulfed;
   ctx.earthSystemGroup.position.set(ex, 0, ez);
+  ctx.earthHelioTrail.line.visible = lines.earth && !state.solar.engulfed;
 
   if (!state.solar.engulfed) {
     appendTrailPoint(ctx.earthHelioTrail, ctx.earthSystemGroup.position, 1.8, 260);
@@ -250,7 +258,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     const body = state.solarPlanets[i];
     planet.mesh.visible = !body.engulfed;
     if (planet.trail) {
-      planet.trail.line.visible = !body.engulfed;
+      planet.trail.line.visible = lines.planets && !body.engulfed;
     }
     if (body.engulfed) {
       continue;
@@ -324,9 +332,13 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     ctx.earthMesh.rotation.y += 0.012;
     ctx.moonMesh.rotation.y += 0.01;
 
+    ctx.earthTrail.line.visible = lines.earth;
+    ctx.moonTrail.line.visible = lines.moon;
     appendTrailPoint(ctx.earthTrail, ctx.earthMesh.position, 0.25, 180);
     appendTrailPoint(ctx.moonTrail, ctx.moonMesh.position, 0.25, 220);
   } else {
+    ctx.earthTrail.line.visible = false;
+    ctx.moonTrail.line.visible = false;
     ctx.earthMesh.position.set(0, 0, 0);
     ctx.earthAtmoMesh.position.set(0, 0, 0);
     ctx.earthMesh.rotation.y += 0.018;
@@ -334,7 +346,8 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
 
   const rHillVis = getHillRadiusKm(state) * kmToVis;
   ctx.hillRingMesh.scale.setScalar(Math.min(180, rHillVis));
-  ctx.hillRingMesh.visible = state.cameraMode === CameraMode.Earth && !state.solar.escaped;
+  ctx.hillRingMesh.visible =
+    lines.guides && state.cameraMode === CameraMode.Earth && !state.solar.escaped;
   ctx.barycenterMarker.rotation.y += 0.025;
-  ctx.barycenterMarker.visible = state.cameraMode === CameraMode.Earth;
+  ctx.barycenterMarker.visible = lines.guides && state.cameraMode === CameraMode.Earth;
 }

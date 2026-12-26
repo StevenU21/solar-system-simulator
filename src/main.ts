@@ -44,6 +44,7 @@ import {
   createLabelsOverlay,
   updateLabelsOverlay
 } from './rendering/labelsOverlay';
+import { createPostProcessing } from './rendering/postProcessing';
 import { createSolarScene, syncEarthScale } from './rendering/sceneSetup';
 import {
   syncEarthClimateVisuals,
@@ -59,6 +60,7 @@ import { createInitialSimulationState } from './state/simulationState';
 import {
   bindControls,
   syncBlackHoleButton,
+  syncBloomButton,
   syncClimateButtons,
   syncDinoAsteroidButton,
   syncIntruderButton,
@@ -85,6 +87,7 @@ function bootstrap(): () => void {
   const solarStormVisuals = createSolarStormVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
+  const postProcessing = createPostProcessing(sceneCtx, true);
   const earthWorldScratch = new THREE.Vector3();
   const moonWorldScratch = new THREE.Vector3();
 
@@ -101,6 +104,7 @@ function bootstrap(): () => void {
     solarStormVisuals,
     collisionEffects,
     perfMonitor,
+    postProcessing,
     getShowPerf: () => showPerf,
     setShowPerf: (visible) => {
       showPerf = visible;
@@ -212,7 +216,7 @@ function bootstrap(): () => void {
     updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
-    sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
+    postProcessing.render();
     perfMonitor.endGpuPass();
     updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, asteroidVisuals, state);
 
@@ -248,6 +252,7 @@ function bootstrap(): () => void {
   clearSolarStormVisuals(solarStormVisuals);
   syncLabelsButton(state.showLabels);
   syncPerfButton(showPerf);
+  syncBloomButton(postProcessing.isEnabled());
   perfMonitor.setVisible(showPerf);
   syncEarthClimateVisuals(sceneCtx, state);
   coordinator.refreshTelemetry();
@@ -261,6 +266,7 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    postProcessing.dispose();
     sceneCtx.renderer.dispose();
     container.innerHTML = '';
   };

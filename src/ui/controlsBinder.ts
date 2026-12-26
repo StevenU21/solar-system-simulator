@@ -37,6 +37,7 @@ export interface ControlActions {
   onSelectTelemetryTab: (tab: TelemetryTab) => void;
   onToggleLabels: () => void;
   onTogglePerf: () => void;
+  onToggleBloom: () => void;
 }
 
 const PLAY_ICON_SVG =
@@ -122,6 +123,17 @@ export function syncPerfButton(visible: boolean): void {
   const icon = btn.querySelector('svg');
   if (icon) {
     icon.classList.toggle('text-[#5eb8ff]', visible);
+  }
+}
+
+export function syncBloomButton(enabled: boolean): void {
+  const btn = requireElement('btn-toggle-bloom');
+  btn.className = enabled
+    ? 'px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition flex items-center gap-1.5'
+    : 'px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-400 hover:text-white hover:bg-blue-300/10 transition flex items-center gap-1.5';
+  const icon = btn.querySelector('svg');
+  if (icon) {
+    icon.classList.toggle('text-[#f4b860]', enabled);
   }
 }
 
@@ -404,6 +416,10 @@ export function bindControls(actions: ControlActions): void {
     actions.onTogglePerf();
   });
 
+  requireElement('btn-toggle-bloom').addEventListener('click', () => {
+    actions.onToggleBloom();
+  });
+
   requireElement('btn-toggle-labels').addEventListener('click', () => {
     actions.onToggleLabels();
   });
@@ -436,6 +452,8 @@ export function bindControls(actions: ControlActions): void {
       actions.onToggleLabels();
     } else if (key === 'p') {
       actions.onTogglePerf();
+    } else if (key === 'b') {
+      actions.onToggleBloom();
     } else if (key === 'h') {
       toggleCleanHud();
     } else if (key === 'r') {

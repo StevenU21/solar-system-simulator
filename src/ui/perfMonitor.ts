@@ -30,6 +30,8 @@ export function createPerfMonitor(renderer: THREE.WebGLRenderer): PerfMonitor {
   const cpuEl = requireElement('perf-cpu');
   const gpuEl = requireElement('perf-gpu');
 
+  renderer.info.autoReset = false;
+
   const gl = renderer.getContext();
   const isWebGL2 = gl instanceof WebGL2RenderingContext;
   const timerExt = isWebGL2
@@ -74,6 +76,7 @@ export function createPerfMonitor(renderer: THREE.WebGLRenderer): PerfMonitor {
     },
 
     beginGpuPass(): void {
+      renderer.info.reset();
       queryStartedThisFrame = false;
       if (!isWebGL2 || !timerExt || pendingQuery || gl.isContextLost()) {
         return;

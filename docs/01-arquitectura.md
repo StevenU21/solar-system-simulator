@@ -68,6 +68,7 @@ the earth/
     │   ├── collisionEffects.ts
     │   ├── deepSpace.ts
     │   ├── labelsOverlay.ts
+    │   ├── postProcessing.ts
     │   ├── sceneSetup.ts
     │   ├── sceneSync.ts
     │   ├── skyCanvas.ts
@@ -113,6 +114,7 @@ the earth/
 | Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): Tierra dinámica con cicatriz de Chicxulub, post-colisión, Luna, Sol, corona, anillo de fotones y disco de acreción. |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Vía Láctea en `CubeTexture`, campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
+| Renderizado | `src/rendering/postProcessing.ts` | Post-procesado HDR con `EffectComposer`, `UnrealBloomPass` a media resolución (umbral `1.12`) y `OutputPass`, conmutable con `B`. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
 | Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |
 | Renderizado | `src/rendering/asteroids.ts` | `InstancedMesh` de 36 asteroides cercanos con sub-pasos anti-túnel, desvío por honda gravitatoria y desintegración atmosférica. |
@@ -156,7 +158,7 @@ flowchart TD
     Pause -- "Sí" --> Debris
     Debris --> Transforms["updateSceneTransforms + visuals"]
     Transforms --> Cam["updateCameraTransform"]
-    Cam --> Render["renderer.render"]
+    Cam --> Render["postProcessing.render (Bloom opcional)"]
     Render --> Labels["updateLabelsOverlay"]
     Labels --> Throttle{"frame % 5 === 0?"}
     Throttle -- "Sí" --> Telemetry["computeTelemetrySnapshot + renderTelemetry"]

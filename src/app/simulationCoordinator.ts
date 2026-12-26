@@ -48,6 +48,7 @@ import {
   clearAsteroidImpactVisuals
 } from '../rendering/asteroidImpactVisuals';
 import { renderClimateChart } from '../rendering/climateChart';
+import { PostProcessingContext } from '../rendering/postProcessing';
 import {
   clearCollisionDebris,
   CollisionEffectsState,
@@ -74,6 +75,7 @@ import {
   selectTelemetryTabUI,
   syncActiveExperiment,
   syncBlackHoleButton,
+  syncBloomButton,
   syncCameraButtons,
   syncClimateButtons,
   syncDinoAsteroidButton,
@@ -102,6 +104,7 @@ export interface CoordinatorDeps {
   solarStormVisuals: SolarStormVisuals;
   collisionEffects: CollisionEffectsState;
   perfMonitor: PerfMonitor;
+  postProcessing: PostProcessingContext;
   getShowPerf: () => boolean;
   setShowPerf: (visible: boolean) => void;
 }
@@ -129,6 +132,7 @@ export function createSimulationCoordinator(
     solarStormVisuals,
     collisionEffects,
     perfMonitor,
+    postProcessing,
     getShowPerf,
     setShowPerf
   } = deps;
@@ -779,6 +783,16 @@ export function createSimulationCoordinator(
       setShowPerf(next);
       perfMonitor.setVisible(next);
       syncPerfButton(next);
+    },
+
+    onToggleBloom: () => {
+      const next = !postProcessing.isEnabled();
+      postProcessing.setEnabled(next);
+      syncBloomButton(next);
+      showToast(
+        next ? 'Bloom cinematográfico activado.' : 'Bloom desactivado (modo ligero).',
+        ToastVariant.Info
+      );
     }
   };
 

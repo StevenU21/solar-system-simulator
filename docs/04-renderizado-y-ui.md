@@ -110,7 +110,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 
 ### Barra superior, dock inferior y atajos de teclado
 
-- **Barra superior:** estado real de la simulación (`EN VIVO` / `PAUSA` / `COLISIÓN`), contador temporal, monitor de rendimiento (`src/ui/perfMonitor.ts` con `FPS`, `RAM` de JS Heap, `CPU` como tiempo JS por frame y `%` del presupuesto de `16.7 ms`, y `GPU` vía `EXT_disjoint_timer_query_webgl2` o draw calls/triángulos reales) y botones para colapsar paneles, monitor (`P`), etiquetas (`L`) u modo observación limpia (`H`).
+- **Barra superior:** estado real de la simulación (`EN VIVO` / `PAUSA` / `COLISIÓN`), contador temporal, monitor de rendimiento (`src/ui/perfMonitor.ts` con `FPS`, `RAM` de JS Heap, `CPU` como tiempo JS por frame y `%` del presupuesto de `16.7 ms`, y `GPU` vía `EXT_disjoint_timer_query_webgl2` o draw calls/triángulos reales) y botones para colapsar paneles, monitor (`P`), Bloom HDR selectivo (`B`, `src/rendering/postProcessing.ts` mediante overlay aditivo de 3 octavas a un cuarto de resolución con tope de tamaño que preserva el MSAA nativo del backbuffer para desactivar en equipos ligeros), etiquetas (`L`) o modo observación limpia (`H`).
 - **Dock inferior unificado:** selector de cámara (`Tierra`, `Interior`, `Sistema`) junto con controles de reproducción, escala temporal, velocidad, `+10a` y `Restaurar`.
 - **Atajos de teclado** (desactivados cuando el foco está en un `input`, `select` o `textarea`):
 
@@ -120,6 +120,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 | `1` / `2` / `3` | Cambiar cámara (`Tierra`, `Interior`, `Sistema`) |
 | `F` | Fijar o liberar la cámara mirando al Sol desde la Tierra |
 | `P` | Mostrar u ocultar el monitor de rendimiento (`FPS / RAM / CPU / GPU`) |
+| `B` | Activar o desactivar el Bloom cinematográfico (modo ligero) |
 | `L` | Mostrar u ocultar etiquetas celestes proyectadas en 2D |
 | `H` | Mostrar u ocultar ambos paneles laterales (modo observación) |
 | `R` | Restaurar simulación completa a condiciones iniciales |

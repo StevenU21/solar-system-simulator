@@ -77,6 +77,11 @@ the earth/
     │   ├── sceneSetup.ts
     │   ├── sceneSync.ts
     │   ├── skyCanvas.ts
+    │   ├── sky/
+    │   │   ├── skyAsteroidLayers.ts
+    │   │   ├── skyImpactLayers.ts
+    │   │   ├── skyPhenomenaLayers.ts
+    │   │   └── skyPrimitives.ts
     │   ├── solarStormVisuals.ts
     │   ├── supernovaVisuals.ts
     │   └── textures.ts
@@ -134,16 +139,17 @@ the earth/
 | Renderizado | `src/rendering/supernovaVisuals.ts` | Destello HDR, onda expansiva Fresnel 3D, `360` eyectas, nebulosa remanente y Púlsar giratorio con haces polares. |
 | Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva, anillo de escombros en enfriamiento, fragmentos 3D, partículas y Proto-Luna. |
 | Renderizado | `src/rendering/cometVisuals.ts` | Núcleo helado, coma aditiva, cola recta iónica cian antisolar, cola dorada curva de polvo con chispas (`ShaderMaterial` + Bloom) y estela preasignada. |
-| Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch, pellizco), `Fijar Sol`, decaimiento incondicional de `shake` y resize. |
+| Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch, pellizco), `Fijar Sol`, decaimiento incondicional de `shake`, PRNG determinista, vectores scratch y limpieza `AbortController`. |
 | Renderizado | `src/rendering/labelsOverlay.ts` | Proyección 2D de etiquetas celestes y retículo de la Tierra sobre el canvas WebGL (conmutable con `L`). |
 | Renderizado | `src/rendering/climateChart.ts` | Gráfica sparkline en Canvas 2D del historial de temperatura y probabilidad de vida. |
-| Renderizado | `src/rendering/skyCanvas.ts` | Comparador 2D del cielo nocturno con fases astronómicas, oscuridad total sin Sol, corona de eclipse y auroras boreales animadas. |
+| Renderizado | `src/rendering/skyCanvas.ts` | Orquestador delgado del comparador 2D del cielo nocturno (`renderSkyPreview`) que compone las capas de `src/rendering/sky/`. |
+| Renderizado | `src/rendering/sky/*.ts` | Capas modulares de Canvas 2D para el cielo: `skyPrimitives.ts` (disco fásico, horizonte, subtítulos, comparación lunar), `skyImpactLayers.ts` (magma, eyecta, onda de choque, arco de anillos), `skyAsteroidLayers.ts` (bólido, columna Chicxulub, hollín y ceniza) y `skyPhenomenaLayers.ts` (auroras, meteoros, cometa y segundo Sol). |
 | Interfaz | `src/ui/dom.ts` | Helper `requireElement` con error explícito si falta un ID en el HTML. |
 | Interfaz | `src/ui/toast.ts` | Notificaciones temporales tipo toast sin usar `alert()`. |
 | Interfaz | `src/ui/perfMonitor.ts` | Monitor HUD `FPS / RAM / CPU / GPU` (`EXT_disjoint_timer_query_webgl2` o draw calls/triángulos, atajo `P`). |
 | Interfaz | `src/ui/telemetryView.ts` | Orquestador delgado que coordina los módulos de `src/ui/telemetry/` y reexporta `syncSimulationStatusBadge`. |
 | Interfaz | `src/ui/telemetry/*.ts` | Renderizado separado por responsabilidad: `formatters.ts`, `headerAndStory.ts`, `climateTab.ts`, `orbitTab.ts`, `planetsTab.ts`, `planetInspector.ts` y `skyTab.ts`. |
-| Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs (`selectTelemetryTabUI`), acordeones y paneles móviles a `ControlActions`. |
+| Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs (`selectTelemetryTabUI`), acordeones y paneles móviles a `ControlActions`, devolviendo un callback `AbortController` para `disposeApp()`. |
 
 ## Reglas de dependencia (Flujo unidireccional)
 

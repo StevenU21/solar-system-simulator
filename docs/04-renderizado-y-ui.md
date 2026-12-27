@@ -81,9 +81,12 @@ Coordenadas esféricas (`yaw`, `pitch`, `distance`) alrededor del baricentro de 
 - Interpolación suave hacia `targetDistance` (`0.12` por frame).
 - **Fijar Sol (`F`):** en vista `Earth`, suma `earthHelioAngle + π/2` al `yaw` relativo para corrotar con la órbita terrestre y mantener el Sol encuadrado mientras se expande (arrastrar sigue ajustando el ángulo relativo).
 - Soporte de ratón (arrastre + rueda) y táctil (1 dedo rotar, 2 dedos zoom pellizco).
-- Sacudida aleatoria tras colisión que decae linealmente (`shake -= dtSec × 1.1`).
+- Sacudida determinista tras colisión (`createSeededRandom`) que decae linealmente (`shake -= dtSec × 1.1`), usando vectores scratch reutilizados para evitar asignaciones por frame.
+- `bindCameraInputs` y `bindControls` devuelven un callback respaldado por `AbortController` que `disposeApp()` en `src/main.ts` ejecuta junto con `clearCollisionDebris` para liberar listeners, DOM y recursos GPU al cerrar o recargar por HMR.
 
-## 6. Comparador 2D del cielo nocturno (`src/rendering/skyCanvas.ts`)
+## 6. Comparador 2D del cielo nocturno (`src/rendering/skyCanvas.ts` + `src/rendering/sky/`)
+
+`skyCanvas.ts` actúa como orquestador liviano que delega el dibujo en cuatro submódulos cohesionados: `skyPrimitives.ts` (disco fásico, horizonte, subtítulos y comparación lunar), `skyImpactLayers.ts` (atmósfera de magma, lluvia de eyecta, onda de choque y arco de anillos), `skyAsteroidLayers.ts` (bólido, columna Chicxulub, hollín y ceniza) y `skyPhenomenaLayers.ts` (auroras, meteoros, cometa y segundo Sol).
 
 Compara a la izquierda la Luna de referencia (`0.52°`) y a la derecha el astro simulado, **ambos con la misma fase actual**:
 

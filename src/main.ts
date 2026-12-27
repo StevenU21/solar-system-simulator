@@ -43,6 +43,7 @@ import {
   updateCameraTransform
 } from './rendering/cameraController';
 import {
+  clearCollisionDebris,
   createCollisionEffectsState,
   stepCollisionDebris
 } from './rendering/collisionEffects';
@@ -137,8 +138,10 @@ function bootstrap(): () => void {
     }
   });
 
-  bindCameraInputs(sceneCtx, state, (name) => coordinator.selectPlanet(name));
-  bindControls(coordinator.controlActions);
+  const unbindCamera = bindCameraInputs(sceneCtx, state, (name) =>
+    coordinator.selectPlanet(name)
+  );
+  const unbindControls = bindControls(coordinator.controlActions);
 
   const animate = (now: number): void => {
     if (disposed) {
@@ -360,6 +363,10 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    unbindControls();
+    unbindCamera();
+    clearCollisionDebris(sceneCtx, collisionEffects, state);
+    labelsOverlay.container.innerHTML = '';
     postProcessing.dispose();
     sceneCtx.renderer.dispose();
     container.innerHTML = '';

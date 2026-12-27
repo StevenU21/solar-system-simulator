@@ -360,7 +360,7 @@ export function syncActiveExperiment(experimentId: ExperimentId | null): void {
   });
 }
 
-function renderExperimentCards(actions: ControlActions): void {
+function renderExperimentCards(actions: ControlActions, signal: AbortSignal): void {
   const list = requireElement('experiments-list');
   list.innerHTML = '';
 
@@ -398,9 +398,13 @@ function renderExperimentCards(actions: ControlActions): void {
     card.appendChild(title);
     card.appendChild(desc);
 
-    card.addEventListener('click', () => {
-      actions.onRunExperiment(experiment.id);
-    });
+    card.addEventListener(
+      'click',
+      () => {
+        actions.onRunExperiment(experiment.id);
+      },
+      { signal }
+    );
 
     list.appendChild(card);
   }
@@ -432,48 +436,57 @@ function setLeftTab(tab: 'explore' | 'lab'): void {
     : 'flex-1 py-2.5 text-[11px] font-semibold tracking-wider uppercase text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition';
 }
 
-function bindLabAccordions(): void {
+function bindLabAccordions(signal: AbortSignal): void {
   const triggers = document.querySelectorAll<HTMLButtonElement>('.lab-accordion-trigger');
   triggers.forEach((trigger) => {
-    trigger.addEventListener('click', () => {
-      const targetKey = trigger.dataset.accordion;
-      if (!targetKey) {
-        return;
-      }
-
-      const targetBody = document.querySelector<HTMLElement>(
-        `[data-accordion-body="${targetKey}"]`
-      );
-      const isCurrentlyOpen = targetBody !== null && !targetBody.classList.contains('hidden');
-
-      triggers.forEach((otherTrigger) => {
-        const key = otherTrigger.dataset.accordion;
-        if (!key) {
+    trigger.addEventListener(
+      'click',
+      () => {
+        const targetKey = trigger.dataset.accordion;
+        if (!targetKey) {
           return;
         }
-        const body = document.querySelector<HTMLElement>(`[data-accordion-body="${key}"]`);
-        const chevron = otherTrigger.querySelector('.accordion-chevron');
-        const shouldOpen = key === targetKey && !isCurrentlyOpen;
-        if (body) {
-          body.classList.toggle('hidden', !shouldOpen);
-        }
-        if (chevron) {
-          chevron.classList.toggle('rotate-180', shouldOpen);
-        }
-      });
-    });
+
+        const targetBody = document.querySelector<HTMLElement>(
+          `[data-accordion-body="${targetKey}"]`
+        );
+        const isCurrentlyOpen = targetBody !== null && !targetBody.classList.contains('hidden');
+
+        triggers.forEach((otherTrigger) => {
+          const key = otherTrigger.dataset.accordion;
+          if (!key) {
+            return;
+          }
+          const body = document.querySelector<HTMLElement>(`[data-accordion-body="${key}"]`);
+          const chevron = otherTrigger.querySelector('.accordion-chevron');
+          const shouldOpen = key === targetKey && !isCurrentlyOpen;
+          if (body) {
+            body.classList.toggle('hidden', !shouldOpen);
+          }
+          if (chevron) {
+            chevron.classList.toggle('rotate-180', shouldOpen);
+          }
+        });
+      },
+      { signal }
+    );
   });
 }
 
-export function bindControls(actions: ControlActions): void {
-  renderExperimentCards(actions);
-  bindLabAccordions();
+export function bindControls(actions: ControlActions): () => void {
+  const controller = new AbortController();
+  const { signal } = controller;
 
-  requireElement('btn-left-explore').addEventListener('click', () => setLeftTab('explore'));
-  requireElement('btn-left-lab').addEventListener('click', () => setLeftTab('lab'));
-  requireElement('btn-open-lab-from-explore').addEventListener('click', () =>
-    setLeftTab('lab')
-  );
+  renderExperimentCards(actions, signal);
+  bindLabAccordions(signal);
+
+  requireElement('btn-left-explore').addEventListener('click', () => setLeftTab('explore'), {
+    signal
+  });
+  requireElement('btn-left-lab').addEventListener('click', () => setLeftTab('lab'), { signal });
+  requireElement('btn-open-lab-from-explore').addEventListener('click', () => setLeftTab('lab'), {
+    signal
+  });
 
   let leftVisibleDesktop = true;
   let rightVisibleDesktop = true;
@@ -490,17 +503,25 @@ export function bindControls(actions: ControlActions): void {
     toggleHudBtn.classList.toggle('text-[#5eb8ff]', !anyVisible);
   };
 
-  toggleLeftBtn.addEventListener('click', () => {
-    leftVisibleDesktop = !leftVisibleDesktop;
-    setDesktopPanelVisibility(leftPanel, toggleLeftBtn, leftVisibleDesktop);
-    syncHudToggleVisual();
-  });
+  toggleLeftBtn.addEventListener(
+    'click',
+    () => {
+      leftVisibleDesktop = !leftVisibleDesktop;
+      setDesktopPanelVisibility(leftPanel, toggleLeftBtn, leftVisibleDesktop);
+      syncHudToggleVisual();
+    },
+    { signal }
+  );
 
-  toggleRightBtn.addEventListener('click', () => {
-    rightVisibleDesktop = !rightVisibleDesktop;
-    setDesktopPanelVisibility(rightPanel, toggleRightBtn, rightVisibleDesktop);
-    syncHudToggleVisual();
-  });
+  toggleRightBtn.addEventListener(
+    'click',
+    () => {
+      rightVisibleDesktop = !rightVisibleDesktop;
+      setDesktopPanelVisibility(rightPanel, toggleRightBtn, rightVisibleDesktop);
+      syncHudToggleVisual();
+    },
+    { signal }
+  );
 
   const toggleCleanHud = (): void => {
     const shouldShow = !(leftVisibleDesktop || rightVisibleDesktop);
@@ -511,285 +532,418 @@ export function bindControls(actions: ControlActions): void {
     syncHudToggleVisual();
   };
 
-  toggleHudBtn.addEventListener('click', toggleCleanHud);
+  toggleHudBtn.addEventListener('click', toggleCleanHud, { signal });
 
-  requireElement('btn-toggle-perf').addEventListener('click', () => {
-    actions.onTogglePerf();
-  });
+  requireElement('btn-toggle-perf').addEventListener(
+    'click',
+    () => {
+      actions.onTogglePerf();
+    },
+    { signal }
+  );
 
-  requireElement('btn-toggle-bloom').addEventListener('click', () => {
-    actions.onToggleBloom();
-  });
+  requireElement('btn-toggle-bloom').addEventListener(
+    'click',
+    () => {
+      actions.onToggleBloom();
+    },
+    { signal }
+  );
 
-  requireElement('btn-toggle-labels').addEventListener('click', () => {
-    actions.onToggleLabels();
-  });
+  requireElement('btn-toggle-labels').addEventListener(
+    'click',
+    () => {
+      actions.onToggleLabels();
+    },
+    { signal }
+  );
 
-  requireElement('btn-toggle-clean-trails').addEventListener('click', () => {
-    actions.onToggleCleanFastTrails();
-  });
+  requireElement('btn-toggle-clean-trails').addEventListener(
+    'click',
+    () => {
+      actions.onToggleCleanFastTrails();
+    },
+    { signal }
+  );
 
-  requireElement('btn-toggle-orbits').addEventListener('click', () => {
-    actions.onToggleOrbitLines();
-  });
+  requireElement('btn-toggle-orbits').addEventListener(
+    'click',
+    () => {
+      actions.onToggleOrbitLines();
+    },
+    { signal }
+  );
 
   document.querySelectorAll<HTMLButtonElement>('.orbit-line-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const group = btn.dataset.orbitLine as OrbitLineGroup | undefined;
-      if (group) {
-        actions.onToggleOrbitLineGroup(group);
+    btn.addEventListener(
+      'click',
+      () => {
+        const group = btn.dataset.orbitLine as OrbitLineGroup | undefined;
+        if (group) {
+          actions.onToggleOrbitLineGroup(group);
+        }
+      },
+      { signal }
+    );
+  });
+
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')
+      ) {
+        return;
       }
-    });
-  });
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
 
-  window.addEventListener('keydown', (event) => {
-    const target = event.target as HTMLElement | null;
-    if (
-      target &&
-      (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')
-    ) {
-      return;
-    }
-    if (event.metaKey || event.ctrlKey || event.altKey) {
-      return;
-    }
+      const key = event.key.toLowerCase();
+      if (event.code === 'Space') {
+        event.preventDefault();
+        actions.onTogglePlayPause();
+      } else if (key === '1') {
+        actions.onSelectCameraMode(CameraMode.Earth);
+      } else if (key === '2') {
+        actions.onSelectCameraMode(CameraMode.Inner);
+      } else if (key === '3') {
+        actions.onSelectCameraMode(CameraMode.Solar);
+      } else if (key === 'f') {
+        actions.onToggleSunLock();
+      } else if (key === 'l') {
+        actions.onToggleLabels();
+      } else if (key === 'o') {
+        actions.onToggleOrbitLines();
+      } else if (key === 'p') {
+        actions.onTogglePerf();
+      } else if (key === 'b') {
+        actions.onToggleBloom();
+      } else if (key === 'h') {
+        toggleCleanHud();
+      } else if (key === 'r') {
+        actions.onResetSimulation();
+      }
+    },
+    { signal }
+  );
 
-    const key = event.key.toLowerCase();
-    if (event.code === 'Space') {
-      event.preventDefault();
-      actions.onTogglePlayPause();
-    } else if (key === '1') {
-      actions.onSelectCameraMode(CameraMode.Earth);
-    } else if (key === '2') {
-      actions.onSelectCameraMode(CameraMode.Inner);
-    } else if (key === '3') {
-      actions.onSelectCameraMode(CameraMode.Solar);
-    } else if (key === 'f') {
-      actions.onToggleSunLock();
-    } else if (key === 'l') {
-      actions.onToggleLabels();
-    } else if (key === 'o') {
-      actions.onToggleOrbitLines();
-    } else if (key === 'p') {
-      actions.onTogglePerf();
-    } else if (key === 'b') {
-      actions.onToggleBloom();
-    } else if (key === 'h') {
-      toggleCleanHud();
-    } else if (key === 'r') {
-      actions.onResetSimulation();
-    }
-  });
+  requireElement<HTMLInputElement>('dist-slider').addEventListener(
+    'input',
+    (event) => {
+      const value = parseFloat((event.currentTarget as HTMLInputElement).value);
+      actions.onChangeMoonDistance(value);
+    },
+    { signal }
+  );
 
-  requireElement<HTMLInputElement>('dist-slider').addEventListener('input', (event) => {
-    const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeMoonDistance(value);
-  });
-
-  requireElement<HTMLInputElement>('moon-mass-slider').addEventListener('input', (event) => {
-    const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeMoonMass(value);
-  });
+  requireElement<HTMLInputElement>('moon-mass-slider').addEventListener(
+    'input',
+    (event) => {
+      const value = parseFloat((event.currentTarget as HTMLInputElement).value);
+      actions.onChangeMoonMass(value);
+    },
+    { signal }
+  );
 
   document.querySelectorAll<HTMLButtonElement>('.dist-preset').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const value = parseFloat(btn.dataset.dist ?? '1.0');
-      actions.onChangeMoonDistance(value);
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const value = parseFloat(btn.dataset.dist ?? '1.0');
+        actions.onChangeMoonDistance(value);
+      },
+      { signal }
+    );
   });
 
-  requireElement('btn-collision-course').addEventListener('click', () =>
-    actions.onLaunchCollisionCourse()
+  requireElement('btn-collision-course').addEventListener(
+    'click',
+    () => actions.onLaunchCollisionCourse(),
+    { signal }
   );
 
-  requireElement<HTMLInputElement>('mass-slider').addEventListener('input', (event) => {
-    const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeBodyMass(value);
-  });
+  requireElement<HTMLInputElement>('mass-slider').addEventListener(
+    'input',
+    (event) => {
+      const value = parseFloat((event.currentTarget as HTMLInputElement).value);
+      actions.onChangeBodyMass(value);
+    },
+    { signal }
+  );
 
-  requireElement<HTMLInputElement>('radius-slider').addEventListener('input', (event) => {
-    const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeBodyRadius(value);
-  });
+  requireElement<HTMLInputElement>('radius-slider').addEventListener(
+    'input',
+    (event) => {
+      const value = parseFloat((event.currentTarget as HTMLInputElement).value);
+      actions.onChangeBodyRadius(value);
+    },
+    { signal }
+  );
 
-  requireElement<HTMLInputElement>('gravity-slider').addEventListener('input', (event) => {
-    const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeGravity(value);
-  });
+  requireElement<HTMLInputElement>('gravity-slider').addEventListener(
+    'input',
+    (event) => {
+      const value = parseFloat((event.currentTarget as HTMLInputElement).value);
+      actions.onChangeGravity(value);
+    },
+    { signal }
+  );
 
   document.querySelectorAll<HTMLButtonElement>('.body-preset').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const presetId = btn.dataset.bodyPreset as BodyPresetId | undefined;
-      if (presetId) {
-        actions.onApplyBodyPreset(presetId);
-      }
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const presetId = btn.dataset.bodyPreset as BodyPresetId | undefined;
+        if (presetId) {
+          actions.onApplyBodyPreset(presetId);
+        }
+      },
+      { signal }
+    );
   });
 
-  requireElement('btn-reset-phys').addEventListener('click', () => actions.onResetPhysics());
-
-  requireElement<HTMLInputElement>('sun-dist-slider').addEventListener('input', (event) => {
-    const au = parseFloat((event.currentTarget as HTMLInputElement).value);
-    actions.onChangeSunDistance(au);
+  requireElement('btn-reset-phys').addEventListener('click', () => actions.onResetPhysics(), {
+    signal
   });
+
+  requireElement<HTMLInputElement>('sun-dist-slider').addEventListener(
+    'input',
+    (event) => {
+      const au = parseFloat((event.currentTarget as HTMLInputElement).value);
+      actions.onChangeSunDistance(au);
+    },
+    { signal }
+  );
 
   document.querySelectorAll<HTMLButtonElement>('.au-preset').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const au = parseFloat(btn.dataset.au ?? '1.0');
-      actions.onChangeSunDistance(au);
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const au = parseFloat(btn.dataset.au ?? '1.0');
+        actions.onChangeSunDistance(au);
+      },
+      { signal }
+    );
   });
 
-  requireElement('btn-eject-solar').addEventListener('click', () =>
-    actions.onEjectSolarOrbit()
+  requireElement('btn-eject-solar').addEventListener('click', () => actions.onEjectSolarOrbit(), {
+    signal
+  });
+
+  requireElement('btn-wd-hz').addEventListener('click', () => actions.onChangeSunDistance(0.06), {
+    signal
+  });
+
+  requireElement('btn-dying-sun').addEventListener('click', () => actions.onStartSolarDeath(), {
+    signal
+  });
+
+  requireElement('btn-supernova').addEventListener('click', () => actions.onTriggerSupernova(), {
+    signal
+  });
+
+  requireElement('btn-intruder-star').addEventListener(
+    'click',
+    () => actions.onLaunchIntruderStar(),
+    { signal }
   );
 
-  requireElement('btn-wd-hz').addEventListener('click', () =>
-    actions.onChangeSunDistance(0.06)
+  requireElement('btn-black-hole').addEventListener('click', () => actions.onCollapseBlackHole(), {
+    signal
+  });
+
+  requireElement('btn-dino-asteroid').addEventListener(
+    'click',
+    () => actions.onLaunchDinoAsteroid(),
+    { signal }
   );
 
-  requireElement('btn-dying-sun').addEventListener('click', () =>
-    actions.onStartSolarDeath()
-  );
+  requireElement('btn-solar-storm').addEventListener('click', () => actions.onLaunchSolarStorm(), {
+    signal
+  });
 
-  requireElement('btn-supernova').addEventListener('click', () =>
-    actions.onTriggerSupernova()
-  );
-
-  requireElement('btn-intruder-star').addEventListener('click', () =>
-    actions.onLaunchIntruderStar()
-  );
-
-  requireElement('btn-black-hole').addEventListener('click', () =>
-    actions.onCollapseBlackHole()
-  );
-
-  requireElement('btn-dino-asteroid').addEventListener('click', () =>
-    actions.onLaunchDinoAsteroid()
-  );
-
-  requireElement('btn-solar-storm').addEventListener('click', () =>
-    actions.onLaunchSolarStorm()
-  );
-
-  requireElement('btn-giant-comet').addEventListener('click', () =>
-    actions.onLaunchGiantComet()
-  );
+  requireElement('btn-giant-comet').addEventListener('click', () => actions.onLaunchGiantComet(), {
+    signal
+  });
 
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const scenario = btn.dataset.event as ClimateScenario | undefined;
-      if (scenario) {
-        actions.onSelectClimateScenario(scenario);
-      }
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const scenario = btn.dataset.event as ClimateScenario | undefined;
+        if (scenario) {
+          actions.onSelectClimateScenario(scenario);
+        }
+      },
+      { signal }
+    );
   });
 
   document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mode = btn.dataset.cam as CameraMode | undefined;
-      if (mode) {
-        actions.onSelectCameraMode(mode);
-      }
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const mode = btn.dataset.cam as CameraMode | undefined;
+        if (mode) {
+          actions.onSelectCameraMode(mode);
+        }
+      },
+      { signal }
+    );
   });
 
-  requireElement('btn-lock-sun').addEventListener('click', () =>
-    actions.onToggleSunLock()
-  );
+  requireElement('btn-lock-sun').addEventListener('click', () => actions.onToggleSunLock(), {
+    signal
+  });
 
-  requireElement('btn-play-pause').addEventListener('click', () =>
-    actions.onTogglePlayPause()
-  );
+  requireElement('btn-play-pause').addEventListener('click', () => actions.onTogglePlayPause(), {
+    signal
+  });
 
   requireElement<HTMLSelectElement>('time-scale-select').addEventListener(
     'change',
     (event) => {
       const scale = (event.currentTarget as HTMLSelectElement).value as TimeScale;
       actions.onChangeTimeScale(scale);
-    }
+    },
+    { signal }
   );
 
-  requireElement<HTMLInputElement>('speed-slider').addEventListener('input', (event) => {
-    const speed = parseFloat((event.currentTarget as HTMLInputElement).value);
-    requireElement('speed-val').textContent = `${speed.toFixed(1)}×`;
-    actions.onChangeSpeed(speed);
+  requireElement<HTMLInputElement>('speed-slider').addEventListener(
+    'input',
+    (event) => {
+      const speed = parseFloat((event.currentTarget as HTMLInputElement).value);
+      requireElement('speed-val').textContent = `${speed.toFixed(1)}×`;
+      actions.onChangeSpeed(speed);
+    },
+    { signal }
+  );
+
+  requireElement('btn-jump-decade').addEventListener('click', () => actions.onJumpDecade(), {
+    signal
   });
 
-  requireElement('btn-jump-decade').addEventListener('click', () =>
-    actions.onJumpDecade()
-  );
-
-  requireElement('btn-reset').addEventListener('click', () =>
-    actions.onResetSimulation()
-  );
+  requireElement('btn-reset').addEventListener('click', () => actions.onResetSimulation(), {
+    signal
+  });
 
   document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab as TelemetryTab | undefined;
-      if (!tab) {
-        return;
-      }
-      selectTelemetryTabUI(tab);
-      actions.onSelectTelemetryTab(tab);
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const tab = btn.dataset.tab as TelemetryTab | undefined;
+        if (!tab) {
+          return;
+        }
+        selectTelemetryTabUI(tab);
+        actions.onSelectTelemetryTab(tab);
+      },
+      { signal }
+    );
   });
 
-  requireElement('btn-pi-back-earth').addEventListener('click', () => {
-    actions.onSelectPlanet(null);
-  });
+  requireElement('btn-pi-back-earth').addEventListener(
+    'click',
+    () => {
+      actions.onSelectPlanet(null);
+    },
+    { signal }
+  );
 
-  requireElement<HTMLInputElement>('pi-dist-slider').addEventListener('input', (event) => {
-    const au = parseFloat((event.currentTarget as HTMLInputElement).value);
-    requireElement('pi-dist-slider-val').textContent = `${au.toFixed(2)} UA`;
-    actions.onChangePlanetDistance(au);
-  });
+  requireElement<HTMLInputElement>('pi-dist-slider').addEventListener(
+    'input',
+    (event) => {
+      const au = parseFloat((event.currentTarget as HTMLInputElement).value);
+      requireElement('pi-dist-slider-val').textContent = `${au.toFixed(2)} UA`;
+      actions.onChangePlanetDistance(au);
+    },
+    { signal }
+  );
 
-  requireElement<HTMLInputElement>('pi-mass-slider').addEventListener('input', (event) => {
-    const mult = parseFloat((event.currentTarget as HTMLInputElement).value);
-    requireElement('pi-mass-val').textContent = `${mult.toFixed(2)}×`;
-    actions.onChangePlanetMass(mult);
-  });
+  requireElement<HTMLInputElement>('pi-mass-slider').addEventListener(
+    'input',
+    (event) => {
+      const mult = parseFloat((event.currentTarget as HTMLInputElement).value);
+      requireElement('pi-mass-val').textContent = `${mult.toFixed(2)}×`;
+      actions.onChangePlanetMass(mult);
+    },
+    { signal }
+  );
 
-  requireElement('btn-pi-eject').addEventListener('click', () => {
-    actions.onEjectSelectedPlanet();
-  });
+  requireElement('btn-pi-eject').addEventListener(
+    'click',
+    () => {
+      actions.onEjectSelectedPlanet();
+    },
+    { signal }
+  );
 
-  requireElement('btn-pi-reset-planet').addEventListener('click', () => {
-    actions.onResetSelectedPlanet();
-  });
+  requireElement('btn-pi-reset-planet').addEventListener(
+    'click',
+    () => {
+      actions.onResetSelectedPlanet();
+    },
+    { signal }
+  );
 
   document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.inspectPlanet;
-      if (!target) {
-        return;
-      }
-      actions.onSelectPlanet(target === '__earth__' ? null : target);
-    });
+    btn.addEventListener(
+      'click',
+      () => {
+        const target = btn.dataset.inspectPlanet;
+        if (!target) {
+          return;
+        }
+        actions.onSelectPlanet(target === '__earth__' ? null : target);
+      },
+      { signal }
+    );
   });
 
-  requireElement('mobile-toggle-left').addEventListener('click', () => {
-    leftPanel.classList.toggle('hidden');
-    leftPanel.classList.toggle('flex');
-    rightPanel.classList.add('hidden');
-    rightPanel.classList.remove('flex');
-  });
+  requireElement('mobile-toggle-left').addEventListener(
+    'click',
+    () => {
+      leftPanel.classList.toggle('hidden');
+      leftPanel.classList.toggle('flex');
+      rightPanel.classList.add('hidden');
+      rightPanel.classList.remove('flex');
+    },
+    { signal }
+  );
 
-  requireElement('mobile-toggle-right').addEventListener('click', () => {
-    rightPanel.classList.toggle('hidden');
-    rightPanel.classList.toggle('flex');
-    leftPanel.classList.add('hidden');
-    leftPanel.classList.remove('flex');
-  });
+  requireElement('mobile-toggle-right').addEventListener(
+    'click',
+    () => {
+      rightPanel.classList.toggle('hidden');
+      rightPanel.classList.toggle('flex');
+      leftPanel.classList.add('hidden');
+      leftPanel.classList.remove('flex');
+    },
+    { signal }
+  );
 
-  requireElement('close-left-mobile').addEventListener('click', () => {
-    leftPanel.classList.add('hidden');
-    leftPanel.classList.remove('flex');
-  });
+  requireElement('close-left-mobile').addEventListener(
+    'click',
+    () => {
+      leftPanel.classList.add('hidden');
+      leftPanel.classList.remove('flex');
+    },
+    { signal }
+  );
 
-  requireElement('close-right-mobile').addEventListener('click', () => {
-    rightPanel.classList.add('hidden');
-    rightPanel.classList.remove('flex');
-  });
+  requireElement('close-right-mobile').addEventListener(
+    'click',
+    () => {
+      rightPanel.classList.add('hidden');
+      rightPanel.classList.remove('flex');
+    },
+    { signal }
+  );
+
+  return () => {
+    controller.abort();
+  };
 }

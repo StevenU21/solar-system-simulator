@@ -6,6 +6,7 @@ import {
   hasActiveProtoMoon
 } from '../physics/orbitalMath';
 import { SimulationState } from '../types/simulation';
+import { createSeededRandom } from '../utils/random';
 import { getMaxSafeLocalOrbitUnits, SceneContext } from './sceneSetup';
 import { createDebrisRingTexture, createStarDotTexture } from './textures';
 
@@ -147,6 +148,7 @@ export function spawnCollisionDebris(
   const ownedGeometries: THREE.BufferGeometry[] = [];
   const ownedMaterials: THREE.Material[] = [];
   const ownedTextures: THREE.Texture[] = [];
+  const rand = createSeededRandom(42071);
 
   ctx.earthMesh.visible = true;
   ctx.earthAtmoMesh.visible = true;
@@ -234,7 +236,7 @@ export function spawnCollisionDebris(
   ownedGeometries.push(fragmentGeometry);
   const fragments: DebrisFragment[] = [];
   for (let i = 0; i < 64; i++) {
-    const isHotter = Math.random() > 0.35;
+    const isHotter = rand() > 0.35;
     const hotColor = new THREE.Color(isHotter ? 0xea580c : 0xc2410c);
     const coolColor = new THREE.Color(isHotter ? 0x94a3b8 : 0x64748b);
     const material = new THREE.MeshStandardMaterial({
@@ -245,24 +247,24 @@ export function spawnCollisionDebris(
     });
     ownedMaterials.push(material);
     const mesh = new THREE.Mesh(fragmentGeometry, material);
-    const scale = 0.4 + Math.random() * 1.1;
+    const scale = 0.4 + rand() * 1.1;
     const baseScale = new THREE.Vector3(
       scale,
-      scale * (0.55 + Math.random() * 0.5),
-      scale * (0.55 + Math.random() * 0.5)
+      scale * (0.55 + rand() * 0.5),
+      scale * (0.55 + rand() * 0.5)
     );
     mesh.scale.copy(baseScale);
 
-    const orbitAngle = Math.random() * Math.PI * 2;
-    const orbitRadius = earthVisR * (1.45 + Math.random() * 1.7);
+    const orbitAngle = rand() * Math.PI * 2;
+    const orbitRadius = earthVisR * (1.45 + rand() * 1.7);
     const orbitSpeed = 0.72 / Math.sqrt(Math.max(1, orbitRadius));
-    const heightOffset = (Math.random() - 0.5) * earthVisR * 0.32;
+    const heightOffset = (rand() - 0.5) * earthVisR * 0.32;
     const escaping = i >= 54;
 
-    const escapeSpeed = 2.6 + Math.random() * 3.8;
+    const escapeSpeed = 2.6 + rand() * 3.8;
     const escapeVelocity = new THREE.Vector3(
       Math.cos(orbitAngle) * escapeSpeed,
-      (Math.random() - 0.5) * escapeSpeed * 0.4,
+      (rand() - 0.5) * escapeSpeed * 0.4,
       Math.sin(orbitAngle) * escapeSpeed
     );
 
@@ -273,9 +275,9 @@ export function spawnCollisionDebris(
     );
 
     const angularVelocity = new THREE.Vector3(
-      (Math.random() - 0.5) * 3.5,
-      (Math.random() - 0.5) * 3.5,
-      (Math.random() - 0.5) * 3.5
+      (rand() - 0.5) * 3.5,
+      (rand() - 0.5) * 3.5,
+      (rand() - 0.5) * 3.5
     );
 
     ringPlane.add(mesh);
@@ -305,11 +307,11 @@ export function spawnCollisionDebris(
   const particleEscapeVels: THREE.Vector3[] = [];
 
   for (let i = 0; i < particleCount; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const radius = earthVisR * (1.42 + Math.random() * 1.75);
-    const height = (Math.random() - 0.5) * earthVisR * 0.28;
+    const angle = rand() * Math.PI * 2;
+    const radius = earthVisR * (1.42 + rand() * 1.75);
+    const height = (rand() - 0.5) * earthVisR * 0.28;
     const speed = 0.78 / Math.sqrt(Math.max(1, radius));
-    const isEscaping = Math.random() < 0.14 ? 1 : 0;
+    const isEscaping = rand() < 0.14 ? 1 : 0;
 
     particleAngles[i] = angle;
     particleRadii[i] = radius;
@@ -317,11 +319,11 @@ export function spawnCollisionDebris(
     particleHeights[i] = height;
     particleEscaping[i] = isEscaping;
 
-    const eSpeed = 2.0 + Math.random() * 5.2;
+    const eSpeed = 2.0 + rand() * 5.2;
     particleEscapeVels.push(
       new THREE.Vector3(
         Math.cos(angle) * eSpeed,
-        (Math.random() - 0.5) * eSpeed * 0.45,
+        (rand() - 0.5) * eSpeed * 0.45,
         Math.sin(angle) * eSpeed
       )
     );

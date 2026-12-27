@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { CameraMode } from '../config/enums';
 import { SimulationState } from '../types/simulation';
+import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
+
+const shakeRandom = createSeededRandom(202607);
+const cameraFocusScratch = new THREE.Vector3();
+const cameraPosScratch = new THREE.Vector3();
 
 export function updateCameraTransform(
   ctx: SceneContext,
@@ -9,7 +14,7 @@ export function updateCameraTransform(
   dtSec = 0
 ): void {
   state.cam.distance += (state.cam.targetDistance - state.cam.distance) * 0.12;
-  const focus = new THREE.Vector3(0, 0, 0);
+  const focus = cameraFocusScratch.set(0, 0, 0);
   if (state.selectedPlanetName) {
     const idx = ctx.planets.findIndex((item) => item.config.name === state.selectedPlanetName);
     if (idx >= 0 && !state.solarPlanets[idx].engulfed) {
@@ -32,7 +37,7 @@ export function updateCameraTransform(
   const cosYaw = Math.cos(effectiveYaw);
   const sinYaw = Math.sin(effectiveYaw);
 
-  const camPos = new THREE.Vector3(
+  const camPos = cameraPosScratch.set(
     focus.x + state.cam.distance * cosPitch * sinYaw,
     focus.y + state.cam.distance * sinPitch,
     focus.z + state.cam.distance * cosPitch * cosYaw
@@ -40,9 +45,9 @@ export function updateCameraTransform(
 
   if (state.collision.shake > 0.01) {
     const shakeAmount = state.collision.shake * 0.9;
-    camPos.x += (Math.random() - 0.5) * shakeAmount;
-    camPos.y += (Math.random() - 0.5) * shakeAmount;
-    camPos.z += (Math.random() - 0.5) * shakeAmount;
+    camPos.x += (shakeRandom() - 0.5) * shakeAmount;
+    camPos.y += (shakeRandom() - 0.5) * shakeAmount;
+    camPos.z += (shakeRandom() - 0.5) * shakeAmount;
   }
 
   ctx.camera.position.copy(camPos);
@@ -57,7 +62,9 @@ export function bindCameraInputs(
   ctx: SceneContext,
   state: SimulationState,
   onSelectBody?: (planetName: string | null) => void
-): void {
+): () => void {
+  const controller = new AbortController();
+  const { signal } = controller;
   const domElement = ctx.renderer.domElement;
   const { camera, renderer } = ctx;
   const raycaster = new THREE.Raycaster();
@@ -121,37 +128,49 @@ export function bindCameraInputs(
     }
   };
 
-  domElement.addEventListener('mousedown', (event) => {
-    state.cam.isDragging = true;
-    state.cam.lastX = event.clientX;
-    state.cam.lastY = event.clientY;
-    downX = event.clientX;
-    downY = event.clientY;
-    pointerDownOnCanvas = true;
-  });
+  domElement.addEventListener(
+    'mousedown',
+    (event) => {
+      state.cam.isDragging = true;
+      state.cam.lastX = event.clientX;
+      state.cam.lastY = event.clientY;
+      downX = event.clientX;
+      downY = event.clientY;
+      pointerDownOnCanvas = true;
+    },
+    { signal }
+  );
 
-  window.addEventListener('mouseup', (event) => {
-    const wasCanvasClick =
-      pointerDownOnCanvas &&
-      Math.hypot(event.clientX - downX, event.clientY - downY) < 6;
-    state.cam.isDragging = false;
-    pointerDownOnCanvas = false;
-    if (wasCanvasClick) {
-      pickBodyAt(event.clientX, event.clientY);
-    }
-  });
+  window.addEventListener(
+    'mouseup',
+    (event) => {
+      const wasCanvasClick =
+        pointerDownOnCanvas &&
+        Math.hypot(event.clientX - downX, event.clientY - downY) < 6;
+      state.cam.isDragging = false;
+      pointerDownOnCanvas = false;
+      if (wasCanvasClick) {
+        pickBodyAt(event.clientX, event.clientY);
+      }
+    },
+    { signal }
+  );
 
-  window.addEventListener('mousemove', (event) => {
-    if (!state.cam.isDragging) {
-      return;
-    }
-    const dx = event.clientX - state.cam.lastX;
-    const dy = event.clientY - state.cam.lastY;
-    state.cam.lastX = event.clientX;
-    state.cam.lastY = event.clientY;
-    state.cam.yaw -= dx * 0.0065;
-    state.cam.pitch = Math.max(-1.42, Math.min(1.42, state.cam.pitch + dy * 0.0065));
-  });
+  window.addEventListener(
+    'mousemove',
+    (event) => {
+      if (!state.cam.isDragging) {
+        return;
+      }
+      const dx = event.clientX - state.cam.lastX;
+      const dy = event.clientY - state.cam.lastY;
+      state.cam.lastX = event.clientX;
+      state.cam.lastY = event.clientY;
+      state.cam.yaw -= dx * 0.0065;
+      state.cam.pitch = Math.max(-1.42, Math.min(1.42, state.cam.pitch + dy * 0.0065));
+    },
+    { signal }
+  );
 
   domElement.addEventListener(
     'wheel',
@@ -160,7 +179,7 @@ export function bindCameraInputs(
       const zoomFactor = event.deltaY > 0 ? 1.1 : 0.91;
       state.cam.targetDistance = Math.max(8, Math.min(2800, state.cam.targetDistance * zoomFactor));
     },
-    { passive: false }
+    { passive: false, signal }
   );
 
   domElement.addEventListener(
@@ -178,7 +197,7 @@ export function bindCameraInputs(
         );
       }
     },
-    { passive: true }
+    { passive: true, signal }
   );
 
   domElement.addEventListener(
@@ -203,17 +222,29 @@ export function bindCameraInputs(
         state.cam.pinchDistance = distance;
       }
     },
-    { passive: true }
+    { passive: true, signal }
   );
 
-  domElement.addEventListener('touchend', () => {
-    state.cam.isDragging = false;
-    state.cam.pinchDistance = 0;
-  });
+  domElement.addEventListener(
+    'touchend',
+    () => {
+      state.cam.isDragging = false;
+      state.cam.pinchDistance = 0;
+    },
+    { signal }
+  );
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  window.addEventListener(
+    'resize',
+    () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    },
+    { signal }
+  );
+
+  return () => {
+    controller.abort();
+  };
 }

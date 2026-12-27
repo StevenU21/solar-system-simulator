@@ -22,6 +22,7 @@ import { getBinaryMuKm3PerDay2 } from '../physics/orbitalMath';
 import { stepSolarEvolution } from '../physics/solarEvolution';
 import { stepSolarOrbitRK4 } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
+import { completeSolarStormNow } from '../physics/solarStorm';
 import { completeSupernovaShockwaveNow } from '../physics/supernova';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
 import {
@@ -92,11 +93,24 @@ export function createTimeJumpAndReset(
       completeIceCometNow(state);
     }
 
+    const stormJump = completeSolarStormNow(state);
+    if (stormJump.finishedNow) {
+      syncEventButtons(state);
+      if (stormJump.hitEarthNow && state.solarStorm.unshieldedImpact) {
+        showToast(
+          'Impacto solar sin magnetosfera: la CME arranca atmósfera y dispara radiación letal en superficie.',
+          ToastVariant.Danger
+        );
+      }
+    }
+
     const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
     let lastPhaseChange: SolarPhase | null = null;
     let earthEngulfedNow = false;
     let intrPerihelion = false;
     let intrDeparted = false;
+    let cometPerihelion = false;
+    let cometMeteorShower = false;
     for (let i = 0; i < steps; i++) {
       const sunRes = stepSolarEvolution(state, stepDays);
       if (sunRes.phaseChangedTo) {
@@ -113,7 +127,13 @@ export function createTimeJumpAndReset(
       if (solRes.engulfedNow) {
         earthEngulfedNow = true;
       }
-      stepCometRK4(state, stepDays);
+      const cometRes = stepCometRK4(state, stepDays);
+      if (cometRes.perihelionNow) {
+        cometPerihelion = true;
+      }
+      if (cometRes.meteorShowerNow) {
+        cometMeteorShower = true;
+      }
       const events = stepSolarPlanetsPhysics(state, stepDays);
       for (const ev of events) {
         if (ev.type === 'engulfed' || ev.type === 'ejected' || !encountered.has(ev.planetName)) {
@@ -137,6 +157,18 @@ export function createTimeJumpAndReset(
     if (intrDeparted) {
       syncIntruderButton(false);
       showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
+    }
+    if (cometPerihelion) {
+      showToast(
+        `El cometa alcanzó su perihelio (${state.comet.minSunDistanceAU.toFixed(2)} UA): su cola azul apunta contra el Sol, no hacia atrás.`,
+        ToastVariant.Info
+      );
+    }
+    if (cometMeteorShower) {
+      showToast(
+        'Lluvia de meteoros activa: abre la pestaña Cielo para ver los fragmentos cruzar la atmósfera.',
+        ToastVariant.Info
+      );
     }
     if (earthEngulfedNow) {
       scenarios.handleEarthEngulfed();

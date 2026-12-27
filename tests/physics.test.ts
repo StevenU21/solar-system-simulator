@@ -49,7 +49,11 @@ import {
   setSolarPlanetMassMultiplier,
   stepSolarPlanetsPhysics
 } from '../src/physics/solarPlanetsPhysics';
-import { launchSolarStorm, stepSolarStorm } from '../src/physics/solarStorm';
+import {
+  completeSolarStormNow,
+  launchSolarStorm,
+  stepSolarStorm
+} from '../src/physics/solarStorm';
 import {
   activateSupernova,
   stepSupernova,
@@ -382,6 +386,18 @@ runTest('Tormenta solar / auroras (22 segundos, inocua)', () => {
   assert(
     state.climate.tempC >= 14.5 && state.climate.tempC <= 15.1,
     `La tormenta no debe alterar la temperatura (obtenida ${state.climate.tempC.toFixed(2)})`
+  );
+
+  const unshieldedJump = createBaselineState(1.0);
+  unshieldedJump.magneticFieldEnabled = false;
+  launchSolarStorm(unshieldedJump);
+  const jumpRes = completeSolarStormNow(unshieldedJump);
+  assert(
+    jumpRes.hitEarthNow &&
+      jumpRes.finishedNow &&
+      !unshieldedJump.solarStorm.active &&
+      unshieldedJump.climate.radiationDamage > 0.5,
+    'completeSolarStormNow debe resolver la tormenta y aplicar daño sin magnetosfera'
   );
 });
 

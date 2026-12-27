@@ -228,6 +228,13 @@ export function createSimulationCoordinator(
     }
   };
 
+  const checkImmediateMoonCollision = (): void => {
+    const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
+    if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
+      resolvedScenarios.handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
+    }
+  };
+
   const controlActions: ControlActions = {
     onRunExperiment: lifecycle.runExperiment,
 
@@ -245,10 +252,7 @@ export function createSimulationCoordinator(
       state.moonRadiusMultiplier = Math.pow(massMultiplier, 0.305);
       syncMoonMassUI(massMultiplier);
       syncEarthScale(sceneCtx, state);
-      const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
-      if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
-        resolvedScenarios.handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
-      }
+      checkImmediateMoonCollision();
       refreshTelemetry();
     },
 
@@ -279,10 +283,7 @@ export function createSimulationCoordinator(
       state.earthRadius = radius;
       requireElement('radius-val').textContent = `${radius.toFixed(2)} R⊕`;
       syncEarthScale(sceneCtx, state);
-      const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
-      if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
-        resolvedScenarios.handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
-      }
+      checkImmediateMoonCollision();
       refreshTelemetry();
     },
 
@@ -367,6 +368,7 @@ export function createSimulationCoordinator(
       state.earthRadius = preset.radius;
       syncPhysicsSliders(state);
       syncEarthScale(sceneCtx, state);
+      checkImmediateMoonCollision();
       refreshTelemetry();
     },
 

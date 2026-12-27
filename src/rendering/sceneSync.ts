@@ -168,6 +168,12 @@ export function syncEarthClimateVisuals(
   const isCollided = state.status === OrbitStatus.Collided;
   const { iceCover, heatFactor, dustFactor, magmaFactor } = computeClimateVisualFactors(state);
   const wind = computePlanetaryWind(state);
+  const hasSunLight =
+    state.sun.phase !== SolarPhase.BlackHole &&
+    state.sun.phase !== SolarPhase.NeutronStar &&
+    state.sun.luminositySolar >= 0.002 &&
+    !(state.solar.escaped && state.solar.rAU > 10);
+  const sunLit = hasSunLight ? 1.0 : 0.0;
 
   if (isCollided) {
     if (
@@ -229,16 +235,17 @@ export function syncEarthClimateVisuals(
       updateAtmosphereMaterial(
         ctx.earthAtmoMesh.material,
         0xf97316,
-        0.35 + magmaFactor * 0.55
+        0.35 + magmaFactor * 0.55,
+        1.0
       );
     } else if (iceCover > 0.5) {
-      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.72);
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.72, sunLit);
     } else if (c.liquidWater > 0.2) {
-      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x5eb8ff, 0.62);
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x5eb8ff, 0.62, sunLit);
     } else if (c.atmosphere > 0.35) {
-      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.48);
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.48, sunLit);
     } else {
-      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x64748b, 0.18);
+      updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x64748b, 0.18, sunLit);
     }
     return;
   }
@@ -364,47 +371,54 @@ export function syncEarthClimateVisuals(
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0xf97316,
-      Math.min(0.9, 0.32 + magmaFactor * 0.52)
+      Math.min(0.9, 0.32 + magmaFactor * 0.52),
+      1.0
     );
   } else if (waterPresence === 0 && heatFactor > 0.25 && c.atmosphere >= 0.05) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0xd97706,
-      Math.min(0.75, 0.35 + heatFactor * 0.32)
+      Math.min(0.75, 0.35 + heatFactor * 0.32),
+      sunLit
     );
   } else if (heatFactor > 0.35) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0xf97316,
-      Math.min(0.92, 0.52 + heatFactor * 0.36)
+      Math.min(0.92, 0.52 + heatFactor * 0.36),
+      sunLit
     );
   } else if (effectiveDust > 0.14) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0x9c826b,
-      0.55 + Math.min(0.32, effectiveDust * 0.35)
+      0.55 + Math.min(0.32, effectiveDust * 0.35),
+      sunLit
     );
   } else if (iceCover > 0.65) {
-    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.78);
+    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0xbae6fd, 0.78, sunLit);
   } else if (effectiveDust > 0.05) {
-    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.7);
+    updateAtmosphereMaterial(ctx.earthAtmoMesh.material, 0x94a3b8, 0.7, sunLit);
   } else if (c.atmosphere < 0.15) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0x64748b,
-      Math.max(0.02, c.atmosphere * 0.5)
+      Math.max(0.02, c.atmosphere * 0.5),
+      sunLit
     );
   } else if (c.atmosphere > 1.8) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0x38bdf8,
-      Math.min(0.98, 0.72 + (c.atmosphere - 1.0) * 0.1)
+      Math.min(0.98, 0.72 + (c.atmosphere - 1.0) * 0.1),
+      sunLit
     );
   } else {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0x67b7ff,
-      Math.max(0.18, Math.min(0.88, 0.72 * c.atmosphere))
+      Math.max(0.18, Math.min(0.88, 0.72 * c.atmosphere)),
+      sunLit
     );
   }
 }

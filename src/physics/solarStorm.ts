@@ -118,3 +118,30 @@ export function stepSolarStorm(
 
   return { hitEarthNow, finishedNow: false };
 }
+
+export function completeSolarStormNow(
+  state: SimulationState
+): SolarStormStepResult {
+  if (!state.solarStorm.active) {
+    return { hitEarthNow: false, finishedNow: false };
+  }
+  const remainingSec = Math.max(
+    0.1,
+    state.solarStorm.durationSec - state.solarStorm.elapsedSec + 0.05
+  );
+  const steps = 24;
+  const dt = remainingSec / steps;
+  let hitEarthNow = false;
+  let finishedNow = false;
+  for (let i = 0; i < steps; i++) {
+    const res = stepSolarStorm(state, dt);
+    if (res.hitEarthNow) {
+      hitEarthNow = true;
+    }
+    if (res.finishedNow) {
+      finishedNow = true;
+      break;
+    }
+  }
+  return { hitEarthNow, finishedNow };
+}

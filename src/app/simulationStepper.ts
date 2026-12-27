@@ -1,4 +1,4 @@
-import { OrbitStatus, SolarPhase, ToastVariant } from '../config/enums';
+import { OrbitStatus, SolarPhase } from '../config/enums';
 import {
   applySecularTidalCircularization,
   stepBinaryHillRK4
@@ -14,7 +14,6 @@ import { stepSolarOrbitRK4 } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { PlanetEncounterEvent, SimulationState } from '../types/simulation';
 import { syncIntruderButton } from '../ui/controlsBinder';
-import { showToast } from '../ui/toast';
 
 export interface SimulationStepOutcome {
   lastSolarPhase: SolarPhase | null;
@@ -112,7 +111,7 @@ export function advanceOrbitalAndClimateStep(
 }
 
 export function dispatchStepOutcome(
-  state: SimulationState,
+  _state: SimulationState,
   outcome: SimulationStepOutcome,
   handlers: StepOutcomeHandlers
 ): void {
@@ -122,35 +121,11 @@ export function dispatchStepOutcome(
   if (outcome.lastAlphaCentauriPhase) {
     handlers.announceAlphaCentauriPhase(outcome.lastAlphaCentauriPhase);
   }
-  if (outcome.intruderPerihelion) {
-    showToast(
-      `La estrella intrusa alcanzó su perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA del Sol.`,
-      ToastVariant.Danger
-    );
-  }
   if (outcome.intruderDeparted) {
     syncIntruderButton(false);
-    showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
   }
   if (outcome.earthEngulfed) {
     handlers.handleEarthEngulfed();
-  } else if (outcome.earthEscaped) {
-    showToast(
-      'La Tierra salió de la órbita solar y se aleja al espacio interestelar.',
-      ToastVariant.Danger
-    );
-  }
-  if (outcome.cometPerihelion) {
-    showToast(
-      `El cometa alcanzó su perihelio (${state.comet.minSunDistanceAU.toFixed(2)} UA): su cola azul apunta contra el Sol, no hacia atrás.`,
-      ToastVariant.Info
-    );
-  }
-  if (outcome.cometMeteorShower) {
-    showToast(
-      'Lluvia de meteoros activa: abre la pestaña Cielo para ver los fragmentos cruzar la atmósfera.',
-      ToastVariant.Info
-    );
   }
   handlers.announcePlanetEvents(outcome.planetEvents);
 }
@@ -168,7 +143,5 @@ export function advanceBinaryHillStep(
   const hillResult = stepBinaryHillRK4(state, hillDtDays);
   if (hillResult.collided) {
     handleCollision(hillResult.impactVelocityKmPerDay);
-  } else if (hillResult.rupturedNow) {
-    showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
   }
 }

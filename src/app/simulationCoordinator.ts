@@ -41,6 +41,7 @@ import {
   setSolarPlanetMassMultiplier,
   stepSolarPlanetsPhysics
 } from '../physics/solarPlanetsPhysics';
+import { triggerHapticLight } from '../platform/androidBridge';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
 import {
   clearBinaryTrails,
@@ -127,11 +128,6 @@ export function createSimulationCoordinator(
     }
   };
 
-  const getReturnToEarthHint = (): string =>
-    window.innerWidth < 1024
-      ? 'Toca ← Tierra para volver.'
-      : 'Pulsa 1 para volver a la Tierra.';
-
   const selectCameraMode = (mode: CameraMode): void => {
     const wasDistantStar = isDistantStarName(state.selectedPlanetName);
     state.selectedPlanetName = null;
@@ -177,11 +173,8 @@ export function createSimulationCoordinator(
         state.cam.targetDistance = Math.min(state.cam.targetDistance, 56);
       }
       syncMobileFocusUI(planetName);
+      triggerHapticLight();
       refreshTelemetry();
-      showToast(
-        `Enfocando ${planetName} (4.37 al). Sistema binario de 79.9 años; acelera a Años/s para ver su órbita. ${getReturnToEarthHint()}`,
-        ToastVariant.Info
-      );
       return;
     }
     if (planetName === PROXIMA_BODY_NAME) {
@@ -193,11 +186,8 @@ export function createSimulationCoordinator(
       state.cam.pitch = 0.16;
       state.cam.targetDistance = 22;
       syncMobileFocusUI(PROXIMA_BODY_NAME);
+      triggerHapticLight();
       refreshTelemetry();
-      showToast(
-        `Enfocando Próxima Centauri (4.24 al). Mira el fondo para ver nuestro Sistema Solar. ${getReturnToEarthHint()}`,
-        ToastVariant.Info
-      );
       return;
     }
     if (planetName === SUN_BODY_NAME) {
@@ -220,8 +210,8 @@ export function createSimulationCoordinator(
         syncEarthClimateVisuals(sceneCtx, state, true);
       }
       syncMobileFocusUI(SUN_BODY_NAME);
+      triggerHapticLight();
       refreshTelemetry();
-      showToast(`Enfocando el Sol. ${getReturnToEarthHint()}`, ToastVariant.Info);
       return;
     }
     const entity = sceneCtx.planets.find((item) => item.config.name === planetName);
@@ -242,8 +232,8 @@ export function createSimulationCoordinator(
     }
     syncPlanetInspectorControls(state);
     syncMobileFocusUI(planetName);
+    triggerHapticLight();
     refreshTelemetry();
-    showToast(`Enfocando ${planetName}. ${getReturnToEarthHint()}`, ToastVariant.Info);
   };
 
   const rebuildBinaryOrbit = (): void => {
@@ -558,6 +548,11 @@ export function createSimulationCoordinator(
         const next = !postProcessing.isEnabled();
         postProcessing.setEnabled(next);
         syncBloomButton(next);
+        try {
+          window.localStorage.setItem('sistema_tierra_bloom', next ? '1' : '0');
+        } catch {
+          void 0;
+        }
         showToast(
           next ? 'Bloom cinematográfico activado.' : 'Bloom desactivado (modo ligero).',
           ToastVariant.Info

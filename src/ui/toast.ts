@@ -27,6 +27,7 @@ function clearToastTimers(toast: HTMLElement): void {
 
 function scheduleToastDismiss(toast: HTMLElement): void {
   clearToastTimers(toast);
+  const displayMs = window.innerWidth < 1024 ? 2200 : 3000;
   const fade = window.setTimeout(() => {
     toast.style.transition = 'opacity 0.3s ease';
     toast.style.opacity = '0';
@@ -35,12 +36,12 @@ function scheduleToastDismiss(toast: HTMLElement): void {
       toast.remove();
     }, 320);
     dismissTimers.set(toast, { fade, remove });
-  }, 3200);
+  }, displayMs);
   dismissTimers.set(toast, { fade, remove: 0 });
 }
 
 function buildToastClassName(variant: ToastVariant): string {
-  return `toast-enter px-3.5 py-2 rounded-lg bg-[#141f36]/95 border border-blue-200/15 border-l-2 ${TOAST_CLASSES[variant]} text-slate-100 text-[11px] font-medium shadow-2xl backdrop-blur-md text-center`;
+  return `toast-enter px-3 py-1.5 rounded-lg bg-[#141f36]/95 border border-blue-200/15 border-l-2 ${TOAST_CLASSES[variant]} text-slate-100 text-[10px] sm:text-[11px] font-medium shadow-2xl backdrop-blur-md text-center max-w-[320px] sm:max-w-md`;
 }
 
 export function showToast(
@@ -68,7 +69,8 @@ export function showToast(
     }
   }
 
-  while (container.children.length >= MAX_VISIBLE_TOASTS) {
+  const maxVisible = window.innerWidth < 1024 ? 1 : MAX_VISIBLE_TOASTS;
+  while (container.children.length >= maxVisible) {
     const oldest = container.firstElementChild;
     if (!(oldest instanceof HTMLElement)) {
       break;

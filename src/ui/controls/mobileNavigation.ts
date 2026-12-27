@@ -6,6 +6,10 @@ import {
   SUN_BODY_NAME
 } from '../../config/catalogs';
 import { TimeScale } from '../../config/enums';
+import {
+  setNativeStatusBarVisible,
+  triggerHapticLight
+} from '../../platform/androidBridge';
 import type { ControlActions } from '../controlsBinder';
 import { requireElement } from '../dom';
 
@@ -30,8 +34,8 @@ function setNavItemActive(
   activeAccentClass: string
 ): void {
   btn.className = active
-    ? `relative py-1.5 rounded-xl text-[10px] font-semibold text-slate-100 flex flex-col items-center justify-center gap-0.5 border ${activeAccentClass} transition`
-    : 'relative py-1.5 rounded-xl text-[10px] font-medium text-slate-300 hover:text-white flex flex-col items-center justify-center gap-0.5 border border-transparent transition';
+    ? `mobile-nav-item relative py-1.5 rounded-xl text-[10px] font-semibold text-slate-100 flex flex-col items-center justify-center gap-0.5 border ${activeAccentClass} transition`
+    : 'mobile-nav-item relative py-1.5 rounded-xl text-[10px] font-medium text-slate-300 hover:text-white flex flex-col items-center justify-center gap-0.5 border border-transparent transition';
 }
 
 function bindSwipeDownToClose(
@@ -223,6 +227,7 @@ export function bindMobileNavigation(
     bottomChrome.classList.toggle('flex', !hidden);
     hudBtn.classList.toggle('text-[#5eb8ff]', hidden);
     hudBtn.classList.toggle('text-slate-200', !hidden);
+    setNativeStatusBarVisible(!hidden);
   };
 
   const openSheet = (sheet: Exclude<MobileSheetId, 'none'>): void => {
@@ -252,10 +257,38 @@ export function bindMobileNavigation(
 
   renderMobileBodiesGrid(actions, closeSheets, signal);
 
-  navExplore.addEventListener('click', () => openSheet('explore'), { signal });
-  navLab.addEventListener('click', () => openSheet('lab'), { signal });
-  navBodies.addEventListener('click', () => openSheet('bodies'), { signal });
-  navData.addEventListener('click', () => openSheet('data'), { signal });
+  navExplore.addEventListener(
+    'click',
+    () => {
+      triggerHapticLight();
+      openSheet('explore');
+    },
+    { signal }
+  );
+  navLab.addEventListener(
+    'click',
+    () => {
+      triggerHapticLight();
+      openSheet('lab');
+    },
+    { signal }
+  );
+  navBodies.addEventListener(
+    'click',
+    () => {
+      triggerHapticLight();
+      openSheet('bodies');
+    },
+    { signal }
+  );
+  navData.addEventListener(
+    'click',
+    () => {
+      triggerHapticLight();
+      openSheet('data');
+    },
+    { signal }
+  );
 
   requireElement('close-left-mobile').addEventListener('click', closeSheets, { signal });
   requireElement('close-right-mobile').addEventListener('click', closeSheets, { signal });
@@ -267,7 +300,10 @@ export function bindMobileNavigation(
 
   requireElement('mobile-btn-play-pause').addEventListener(
     'click',
-    () => actions.viewport.togglePlayPause(),
+    () => {
+      triggerHapticLight();
+      actions.viewport.togglePlayPause();
+    },
     { signal }
   );
 
@@ -285,6 +321,7 @@ export function bindMobileNavigation(
   speedCycleBtn.addEventListener(
     'click',
     () => {
+      triggerHapticLight();
       const slider = requireElement<HTMLInputElement>('speed-slider');
       const current = parseFloat(slider.value);
       const next =
@@ -300,7 +337,10 @@ export function bindMobileNavigation(
 
   requireElement('mobile-btn-jump-decade').addEventListener(
     'click',
-    () => actions.viewport.jumpDecade(),
+    () => {
+      triggerHapticLight();
+      actions.viewport.jumpDecade();
+    },
     { signal }
   );
 

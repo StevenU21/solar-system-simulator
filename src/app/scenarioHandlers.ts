@@ -24,6 +24,7 @@ import {
 import { applySolarEscapeImpulse } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { launchSolarStorm } from '../physics/solarStorm';
+import { triggerHapticHeavy } from '../platform/androidBridge';
 import { AsteroidImpactVisuals } from '../rendering/asteroidImpactVisuals';
 import {
   CollisionEffectsState,
@@ -182,59 +183,20 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
   const { state, sceneCtx, visuals, collisionEffects } = core.deps;
 
   const announceSolarPhase = (phase: SolarPhase): void => {
-    if (phase === SolarPhase.Subgiant) {
-      showToast('El Sol entra en fase Subgigante: su brillo empieza a aumentar.', ToastVariant.Warn);
-    } else if (phase === SolarPhase.RedGiant) {
-      showToast('Gigante Roja: el Sol se expande, pierde masa y altera las órbitas.', ToastVariant.Danger);
-    } else if (phase === SolarPhase.PlanetaryNebula) {
-      showToast('Nebulosa Planetaria: el Sol expulsa sus capas exteriores.', ToastVariant.Info);
-    } else if (phase === SolarPhase.WhiteDwarf) {
+    if (phase === SolarPhase.WhiteDwarf) {
       syncSolarDistanceBounds(true);
-      showToast('Enana Blanca: ahora puedes acercar la Tierra hasta 0.05 UA para probar su zona habitable.', ToastVariant.Info);
     }
   };
 
-  const announceAlphaCentauriPhase = (phase: SolarPhase): void => {
-    if (phase === SolarPhase.Subgiant) {
-      showToast('Alfa Centauri A entra en Subgigante: se vuelve la estrella más brillante de la noche terrestre.', ToastVariant.Info);
-    } else if (phase === SolarPhase.RedGiant) {
-      showToast('Alfa Centauri A es Gigante Roja (4.37 al): brilla como Venus en la pestaña Cielo sin afectar a la Tierra.', ToastVariant.Warn);
-    } else if (phase === SolarPhase.PlanetaryNebula) {
-      showToast('Nebulosa Planetaria de Alfa Centauri A: abre Cielo para verla abarcar ~6° (>10× la Luna llena).', ToastVariant.Info);
-    } else if (phase === SolarPhase.WhiteDwarf) {
-      showToast('Alfa Centauri A se convirtió en Enana Blanca; su órbita binaria con B quedó más amplia.', ToastVariant.Info);
-    }
-  };
+  const announceAlphaCentauriPhase = (_phase: SolarPhase): void => {};
 
   const announcePlanetEvents = (
     events: ReturnType<typeof stepSolarPlanetsPhysics>
   ): void => {
     for (const event of events) {
-      if (event.type === 'engulfed') {
-        if (state.selectedPlanetName === event.planetName) {
-          state.selectedPlanetName = null;
-          core.selectCameraMode(CameraMode.Inner);
-        }
-        showToast(
-          `El Sol en fase de Gigante Roja engulló a ${event.planetName}.`,
-          ToastVariant.Danger
-        );
-      } else if (event.type === 'ejected') {
-        if (
-          state.sun.phase === SolarPhase.Supernova ||
-          state.sun.phase === SolarPhase.NeutronStar
-        ) {
-          continue;
-        }
-        showToast(
-          `La gravedad alteró tanto la órbita que ${event.planetName} salió expulsado del Sistema Solar.`,
-          ToastVariant.Danger
-        );
-      } else {
-        showToast(
-          `Encuentro cercano: la Tierra perturbó la órbita de ${event.planetName}.`,
-          ToastVariant.Warn
-        );
+      if (event.type === 'engulfed' && state.selectedPlanetName === event.planetName) {
+        state.selectedPlanetName = null;
+        core.selectCameraMode(CameraMode.Inner);
       }
     }
   };
@@ -244,10 +206,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       core.selectCameraMode(CameraMode.Inner);
     }
     core.refreshTelemetry();
-    showToast(
-      'La Gigante Roja engulló a la Tierra y a la Luna.',
-      ToastVariant.Danger
-    );
   };
 
   const handleCollision = (impactVelocityKmPerDay: number): void => {
@@ -260,40 +218,25 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     spawnCollisionDebris(sceneCtx, collisionEffects, state.earthRadius);
     syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
-    showToast(
-      'Impacto lunar: nace una Tierra de magma rodeada por un anillo de escombros.',
-      ToastVariant.Danger
-    );
+    triggerHapticHeavy();
   };
 
   const handleSupernovaStepResult = (res: SupernovaStepResult): void => {
-    if (res.detonatedNow) {
-      showToast(
-        'Detonación: la masa solar cayó a 0.22 M☉ y los planetas sobrevivientes inician su escape hiperbólico.',
-        ToastVariant.Danger
-      );
+    if (res.detonatedNow || res.earthHitNow) {
+      triggerHapticHeavy();
     }
     for (const planetName of res.vaporizedPlanetsNow) {
       if (state.selectedPlanetName === planetName) {
         state.selectedPlanetName = null;
         core.selectCameraMode(CameraMode.Inner);
       }
-      showToast(`La onda de supernova vaporizó a ${planetName}.`, ToastVariant.Danger);
     }
     if (res.earthHitNow) {
       syncEarthClimateVisuals(sceneCtx, state, true);
-      showToast(
-        'La onda impactó la Tierra: océanos y atmósfera evaporados; escapa junto a la Luna hacia el frío interestelar.',
-        ToastVariant.Danger
-      );
     }
     if (res.becamePulsarNow) {
       syncEventButtons(state);
       core.refreshTelemetry();
-      showToast(
-        'En el centro permanece un Púlsar (0.22 M☉) girando con haces polares y nebulosa remanente.',
-        ToastVariant.Info
-      );
     }
   };
 
@@ -333,10 +276,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncEventButtons(state);
     syncSolarDistanceBounds(false);
     core.refreshTelemetry();
-    showToast(
-      'Salto a +5,400 millones de años: el Sol agota su hidrógeno e inicia su fase final (500 a comprimidos).',
-      ToastVariant.Warn
-    );
   };
 
   const startAlphaCentauriDeath = (): void => {
@@ -357,10 +296,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncTimeControls(state);
     syncEventButtons(state);
     core.refreshTelemetry();
-    showToast(
-      'Salto a +2,800 millones de años: Alfa Centauri A (1.08 M☉) agota su hidrógeno e inicia su fase final (500 a comprimidos).',
-      ToastVariant.Info
-    );
   };
 
   const launchIntruderStarAction = (): void => {

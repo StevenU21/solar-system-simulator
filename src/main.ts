@@ -29,7 +29,7 @@ import {
   stepAsteroidBelt
 } from './physics/asteroidBelt';
 import { stepAsteroidImpact } from './physics/asteroidImpact';
-import { isAtmosphereVacuum, stepIceComet } from './physics/climateEngine';
+import { stepIceComet } from './physics/climateEngine';
 import { computeTelemetrySnapshot } from './physics/orbitalMath';
 import { stepSolarStorm } from './physics/solarStorm';
 import { stepSupernova } from './physics/supernova';
@@ -61,7 +61,10 @@ import { createSolarStormVisuals } from './rendering/solarStormVisuals';
 import { createSupernovaVisuals } from './rendering/supernovaVisuals';
 import { createVisualLayerRegistry } from './rendering/visualLayer';
 import { createInitialSimulationState } from './state/simulationState';
-import { bindAndroidNativeBridge } from './platform/androidBridge';
+import {
+  bindAndroidNativeBridge,
+  triggerHapticHeavy
+} from './platform/androidBridge';
 import {
   bindControls,
   syncBloomButton,
@@ -127,7 +130,23 @@ function bootstrap(): () => void {
   });
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
-  const postProcessing = createPostProcessing(sceneCtx, true);
+  const resolveInitialBloomEnabled = (): boolean => {
+    try {
+      const saved = window.localStorage.getItem('sistema_tierra_bloom');
+      if (saved === '1' || saved === '0') {
+        return saved === '1';
+      }
+    } catch {
+      void 0;
+    }
+    const lowCoreMobile =
+      window.innerWidth < 1024 && (navigator.hardwareConcurrency || 4) <= 4;
+    return !lowCoreMobile;
+  };
+  const postProcessing = createPostProcessing(
+    sceneCtx,
+    resolveInitialBloomEnabled()
+  );
   const earthWorldScratch = new THREE.Vector3();
   const moonWorldScratch = new THREE.Vector3();
 
@@ -138,6 +157,7 @@ function bootstrap(): () => void {
   let skyAccumSec = 0;
   let rafId = 0;
   let disposed = false;
+  let appSuspended = false;
   let showPerf = true;
 
   const coordinator = createSimulationCoordinator({
@@ -157,12 +177,44 @@ function bootstrap(): () => void {
     }
   });
 
+  const suspendLoop = (): void => {
+    if (appSuspended || disposed) {
+      return;
+    }
+    appSuspended = true;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  };
+
+  const resumeLoop = (): void => {
+    if (!appSuspended || disposed) {
+      return;
+    }
+    appSuspended = false;
+    lastFrameTime = performance.now();
+    rafId = requestAnimationFrame(animate);
+  };
+
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) {
+        suspendLoop();
+      } else {
+        resumeLoop();
+      }
+    },
+    { signal: visualAbortController.signal }
+  );
+
   const controlsHandle = bindControls(coordinator.controlActions);
   const unbindAndroidNative = bindAndroidNativeBridge({
     isMobileSheetOpen: controlsHandle.isMobileSheetOpen,
     closeMobileSheets: controlsHandle.closeMobileSheets,
     hasSelectedBody: () => state.selectedPlanetName !== null,
-    returnToEarth: () => coordinator.selectPlanet(null)
+    returnToEarth: () => coordinator.selectPlanet(null),
+    onBackground: suspendLoop,
+    onForeground: resumeLoop
   });
   const unbindCamera = bindCameraInputs(
     sceneCtx,
@@ -176,7 +228,7 @@ function bootstrap(): () => void {
   );
 
   const animate = (now: number): void => {
-    if (disposed) {
+    if (disposed || appSuspended) {
       return;
     }
     rafId = requestAnimationFrame(animate);
@@ -234,10 +286,7 @@ function bootstrap(): () => void {
         }
         syncEarthClimateVisuals(sceneCtx, state, true);
         coordinator.refreshTelemetry();
-        showToast(
-          'Impacto tipo Chicxulub (10 km): nube global de hollín y extinción parcial; observa la recuperación en décadas.',
-          ToastVariant.Warn
-        );
+        triggerHapticHeavy();
       }
       syncEarthClimateVisuals(sceneCtx, state);
     }
@@ -245,31 +294,15 @@ function bootstrap(): () => void {
     stepCollisionDebris(collisionEffects, state, simDtSec);
     coordinator.handleSupernovaStepResult(stepSupernova(state, simDtSec));
     const stormRes = stepSolarStorm(state, simDtSec);
-    if (stormRes.hitEarthNow) {
-      if (state.solarStorm.unshieldedImpact) {
-        state.collision.shake = Math.max(state.collision.shake, 0.35);
-        syncEarthClimateVisuals(sceneCtx, state, true);
-        coordinator.refreshTelemetry();
-        showToast(
-          'Impacto solar sin magnetosfera: la CME arranca atmósfera y dispara radiación letal en superficie.',
-          ToastVariant.Danger
-        );
-      } else {
-        showToast(
-          'La tormenta solar alcanzó la Tierra: la magnetosfera la desvía y enciende auroras boreales.',
-          ToastVariant.Info
-        );
-      }
+    if (stormRes.hitEarthNow && state.solarStorm.unshieldedImpact) {
+      state.collision.shake = Math.max(state.collision.shake, 0.35);
+      syncEarthClimateVisuals(sceneCtx, state, true);
+      coordinator.refreshTelemetry();
+      triggerHapticHeavy();
     }
     if (stormRes.finishedNow) {
       syncSolarStormButton(false);
       coordinator.refreshTelemetry();
-      showToast(
-        state.solarStorm.unshieldedImpact
-          ? 'La tormenta solar concluyó dejando erosión atmosférica y daño por radiación.'
-          : 'La tormenta solar concluyó sin alterar las órbitas.',
-        state.solarStorm.unshieldedImpact ? ToastVariant.Warn : ToastVariant.Info
-      );
     }
     updateSceneTransforms(sceneCtx, state, simDtSec, dtSec);
     const iceRes = stepIceComet(state, simDtSec);
@@ -277,32 +310,7 @@ function bootstrap(): () => void {
       state.collision.shake = Math.max(state.collision.shake, 0.2);
       syncEarthClimateVisuals(sceneCtx, state, true);
       coordinator.refreshTelemetry();
-      const inv = state.climate.waterInventory;
-      if (isAtmosphereVacuum(state)) {
-        showToast(
-          'Cometa de hielo impactó (+agua), pero sin atmósfera se sublimará al vacío.',
-          ToastVariant.Warn,
-          'ice_comet'
-        );
-      } else if (inv >= 1.85) {
-        showToast(
-          'Mundo Oceánico (200% agua): los continentes quedaron cubiertos; calienta el planeta para evaporar el exceso.',
-          ToastVariant.Info,
-          'ice_comet'
-        );
-      } else if (inv > 1.05) {
-        showToast(
-          `Cometa de hielo impactó: exceso hídrico (${Math.round(inv * 100)}%) inundando continentes.`,
-          ToastVariant.Info,
-          'ice_comet'
-        );
-      } else {
-        showToast(
-          `Cometa de hielo impactó: reserva de agua al ${Math.round(inv * 100)}%.`,
-          ToastVariant.Info,
-          'ice_comet'
-        );
-      }
+      triggerHapticHeavy();
     }
     visuals.updateAll(state, simDtSec);
     updateCameraTransform(sceneCtx, state, dtSec);

@@ -23,7 +23,7 @@ $$T_{\text{bare}} = 255.0 \cdot \left(\frac{F \cdot (1 - \alpha)}{0.7078}\right)
 - **Gravedad baja (`g_rel < 0.45`):** la atmósfera escapa progresivamente según `(g_rel / 0.45)^1.8` (mínimo `0.03 atm`).
 - **Gravedad alta (`g_rel > 1.1`):** retiene atmósferas mucho más densas según `min(6.0, 1.0 + (g_rel - 1.1)^1.25 × 3.1)` (`~3.2 atm` para una Supertierra de `4.5 M⊕ / 1.55 R⊕`).
 - **Erosión por flujo solar alto:** cuando `solarFlux > 3.5` (excepto en `SolarPhase.WhiteDwarf`), la atmósfera objetivo se atenúa por `max(0.25, sqrt(3.5 / solarFlux))`.
-- **Interruptor de Atmósfera (`atmosphereEnabled`):** al apagarlo en `Laboratorio → Planeta Tierra`, arranca la presión **de golpe a `0.00 atm`**; a partir de ahí el efecto invernadero desaparece (`0 K`), los océanos y el hielo se subliman dejando roca árida y la vida cae estrictamente a `0%` (sin piso geotérmico de `3.5%`). Al encenderlo de nuevo, re-inyecta la atmósfera al **`100%`** (`solarAtmoRetention = 1.0` y presión devuelta por `getTargetBaseAtmosphereAtm`).
+- **Interruptor de Atmósfera (`atmosphereEnabled`):** al apagarlo en `Laboratorio → Planeta Tierra`, arranca la presión **de golpe a `0.00 atm`**; a partir de ahí el efecto invernadero desaparece (`0 K`), los océanos y el hielo se subliman dejando roca árida y la vida cae estrictamente a `0%` (sin piso geotérmico de `3.5%`). Al encenderlo de nuevo, re-inyecta la atmósfera al **`100%`** (`solarAtmoRetention = 1.0` y presión devuelta por `getTargetBaseAtmosphereAtm`). El umbral de vacío está unificado en `PHYSICS_CONSTANTS.ATMO_VACUUM_THRESHOLD = 0.05` mediante el helper compartido `isAtmosphereVacuum(state)`.
 - **Interruptor de Campo Magnético (`magneticFieldEnabled`):** sin escudo magnético el viento solar erosiona de forma continua `solarAtmoRetention` (hacia `0.02`, penalizando además la habitabilidad en `0.62×`), y si se lanza una **Tormenta Solar** desde el **Laboratorio**, el impacto directo (`unshieldedImpact`) reduce bruscamente la presión (`×0.62`), `solarAtmoRetention` (`×0.52`), `lifeProb` (`×0.35`), sube `+6.5 °C` y aplica `radiationDamage` con recuperación gradual (`tau = 18–45 años`).
 - **Estrés por rotación extrema:** si el día terrestre cae por debajo de `8 h` (`spinFactor` hasta `0.45×`) o supera `60 h` (`spinFactor` hasta `0.55×`), se penaliza el factor térmico y la habitabilidad global.
 - **Multiplicador del escenario:** definido en `CLIMATE_SCENARIOS` (p. ej. `1.35` en `Tierra Caliente`).
@@ -62,7 +62,7 @@ En modos lentos (`Días/s`, `Meses/s`) se añade una onda estacional `sin(2 × e
 - **Inercia térmica:** `tau = 4.2 años` con océanos (`liquidWater > 0.2`) y `1.4 años` en planeta seco o helado.
 - **Cobertura de hielo:** curva logística centrada en `1.5 °C` (`100%` bajo `-28 °C`, `0%` sobre `32 °C`, `tau = 7.5 años`).
 - **Ebullición:** empieza en `64 + min(30, atm × 20) °C` y se completa `32 °C` después (`tau = 5.5 años`).
-- **Conservación del agua (`waterInventory`):** el planeta rastrea su reserva total de agua (`0.0 – 2.0`). Congelar conserva el agua como hielo (al calentarse vuelven los océanos), pero la ebullición o el vacío la pierden permanentemente (`waterInventory → 0`): aunque se restaure la atmósfera y una temperatura templada, **no vuelve a aparecer agua** hasta inyectarla con cometas de hielo (`deliverIceCometWater`, `+0.42` por impacto).
+- **Conservación del agua (`waterInventory`):** el planeta rastrea su reserva total de agua (`0.0 – 2.0`). Congelar conserva el agua como hielo (al calentarse vuelven los océanos), pero la ebullición o el vacío la pierden permanentemente (`waterInventory → 0`): aunque se restaure la atmósfera y una temperatura templada, **no vuelve a aparecer agua** hasta inyectarla con cometas de hielo (`deliverIceCometWater`, `+0.42` por impacto). Al pulsar `+10a` con un cometa activo, `completeIceCometNow` entrega el agua y desactiva limpiamente el cometa (`active = false`, `elapsedSec = durationSec`) para evitar impactos fantasma posteriores.
 - **Exceso hídrico y Mundo Oceánico (`waterInventory > 1.0`):** lanzar cometas de hielo sobre un planeta con agua inunda gradualmente los continentes hasta cubrir el 100% del globo (`200%`). Calentar el planeta hierve primero el exceso hídrico y luego los océanos normales hasta `0`.
 
 ## 5. Probabilidad de vida (0% a 100%)
@@ -95,13 +95,13 @@ Tras una colisión lunar, la Tierra **no desaparece**: la energía de la Luna (`
 - **Incandescencia no-colisional:** incluso sin impacto lunar, si la temperatura terrestre supera `525 °C` (punto de Draper) durante la Gigante Roja, `computeClimateVisualFactors` eleva `magmaFactor` para mostrar el brillo incandescente de la corteza hasta `1,650 °C`.
 - **Tierra engullida:** si `state.solar.engulfed` es verdadero (por ejemplo si la Tierra fue acercada a `<= 0.72 UA`), el clima se fija en `3,200 °C`, sin atmósfera, agua ni vida (`0%` en todos los factores).
 - **Agujero Negro Solar (`L = 0`):** conserva las órbitas y la atmósfera (`1.00 atm`) mientras la temperatura cae hacia `-240 °C`, manteniendo un piso extremófilo geotérmico de `3.5%` porque no pierde su hidrosfera.
-- **Impacto de onda de Supernova (`supernova.earthHit`):** elimina por completo la retención atmosférica (`solarAtmoRetention = 0`), evaporando océanos y llevando hielo, agua y vida estrictamente a `0%` mientras el planeta escapa al espacio interestelar.
+- **Impacto de onda de Supernova (`supernova.earthHit`):** reduce la retención atmosférica al mínimo (`solarAtmoRetention = 0.02`), evaporando océanos y llevando hielo, agua y vida estrictamente a `0%` mientras el planeta escapa al espacio interestelar.
 
-## 5. Viento planetario en superficie (`computePlanetaryWind`)
+## 7. Viento planetario en superficie (`computePlanetaryWind`)
 
 El modelo de viento vive en `src/physics/orbitalMath.ts` y usa **velocidad superficial (`km/h`)** (referencia Tierra: `~32 km/h`) junto con la **fuerza equivalente por densidad** ($\sqrt{\text{atm}}$):
 
-- **Requisitos base:** si el planeta fue engullido o la atmósfera cae bajo `0.05 atm`, el viento es `0 km/h` (`Vacío (sin aire)`).
+- **Requisitos base:** si el planeta fue engullido o `isAtmosphereVacuum(state)` (`atm < 0.05`, `ATMO_VACUUM_THRESHOLD`), el viento es `0 km/h` (`Vacío (sin aire)`).
 - **Motor térmico:** escala con el flujo solar y el calor latente de los océanos; en `Agujero Negro` o `Púlsar` sin radiación cae a `Calma helada`.
 - **Rotación / Coriolis:** a rotación rápida (`3× – 8×`) forma **bandas zonales** tipo Júpiter (`bandingFactor`); a rotación lenta (`0.2×`) domina una `Brisa día-noche`.
 - **Densidad y fricción:** en Supertierras densas la presión amortigua levemente los `km/h` en suelo pero multiplica la **fuerza equivalente**; en **Mundo Oceánico** la ausencia de continentes eleva la velocidad (`+42%` máximo); en planetas secos con aire se activan **tormentas de polvo** ocres (`dustTint`).

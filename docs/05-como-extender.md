@@ -71,12 +71,16 @@ Object.freeze({
 1. Agrega el nuevo identificador al tipo `ExperimentId` en [simulation.ts](file:///c:/laragon/www/the%20earth/src/types/simulation.ts).
 2. Agrega la configuración congelada en `EXPERIMENTS` dentro de [catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts) indicando `tag`, `title`, `description`, `cameraMode`, `timeScale`, `speedMultiplier` y las variables a modificar.
 
-`renderExperimentCards`, `runExperiment` ([timeJumpAndReset.ts](file:///c:/laragon/www/the%20earth/src/app/timeJumpAndReset.ts)) y el mapa exhaustivo `EXPERIMENT_TRIGGER_HANDLERS` ([scenarioHandlers.ts](file:///c:/laragon/www/the%20earth/src/app/scenarioHandlers.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento introduce un nuevo evento discreto, añade una variante `{ readonly type: '...' }` a `ExperimentTrigger` en `src/types/simulation.ts` y TypeScript obligará a registrar su handler en `EXPERIMENT_TRIGGER_HANDLERS`. Si requiere narrativa o telemetría propia, añade una regla declarativa en `src/ui/telemetry/headerAndStory.ts`.
+`renderExperimentCards`, `runExperiment` ([timeJumpAndReset.ts](file:///c:/laragon/www/the%20earth/src/app/timeJumpAndReset.ts)) y el mapa exhaustivo `EXPERIMENT_TRIGGER_HANDLERS` ([scenarioHandlers.ts](file:///c:/laragon/www/the%20earth/src/app/scenarioHandlers.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento introduce un nuevo evento discreto, añade una variante `{ readonly type: '...' }` a `ExperimentTrigger` en `src/types/simulation.ts` y TypeScript obligará a registrar su handler en `EXPERIMENT_TRIGGER_HANDLERS`.
+
+- **Eventos dinámicos y `+10a`:** integra todo paso dinámico nuevo en [simulationStepper.ts](file:///c:/laragon/www/the%20earth/src/app/simulationStepper.ts) (en vez de duplicar lógica entre `main.ts` y `timeJumpAndReset.ts`) para garantizar paridad exacta en tiempo real y en saltos de década.
+- **Capas visuales y controles:** registra nuevos visualizadores 3D en `AppVisualLayers` ([scenarioHandlers.ts](file:///c:/laragon/www/the%20earth/src/app/scenarioHandlers.ts)) usando `VisualLayerRegistry<T>`, y agrupa nuevos callbacks de UI dentro del dominio correspondiente en `ControlActions` ([controlsBinder.ts](file:///c:/laragon/www/the%20earth/src/ui/controlsBinder.ts)).
+- **Narrativa:** si requiere narrativa o telemetría propia, añade una regla declarativa en `src/ui/telemetry/headerAndStory.ts` (o en `SKY_DESC_RULES` de `src/ui/telemetry/skyTab.ts`).
 
 ## Checklist antes de fusionar cambios
 
 - Ejecutar `npm run typecheck` y confirmar cero errores.
-- Ejecutar `npm run test:physics` y confirmar que las 20 suites de regresión pasan.
+- Ejecutar `npm run test:physics` y confirmar que las 21 suites de regresión pasan.
 - Ejecutar `npm run build` y confirmar que `dist/` se genera limpio.
 - No añadir imports de `three` ni accesos al DOM dentro de `src/physics/`.
 - No escribir comentarios en archivos de código; si una ecuación o regla de negocio requiere contexto, documentarla aquí en `docs/`.

@@ -108,7 +108,7 @@ export function createPerfMonitor(renderer: THREE.WebGLRenderer): PerfMonitor {
         return;
       }
 
-      if (visible) {
+      if (visible && window.innerWidth >= 1024) {
         const fps = Math.round((frameCount * 1000) / Math.max(1, elapsedMs));
         fpsEl.textContent = `${fps}`;
         fpsEl.className =
@@ -163,11 +163,9 @@ export function createPerfMonitor(renderer: THREE.WebGLRenderer): PerfMonitor {
 
     setVisible(nextVisible: boolean): void {
       visible = nextVisible;
-      hud.classList.toggle('hidden', !visible);
-      hud.classList.toggle('md:flex', visible);
-      if (!visible) {
-        hud.classList.remove('flex');
-      }
+      hud.classList.add('hidden');
+      hud.classList.remove('flex', 'md:flex');
+      hud.classList.toggle('lg:flex', visible);
     }
   };
 }

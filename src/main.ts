@@ -67,6 +67,7 @@ import {
   syncClimateButtons,
   syncEventButtons,
   syncLabelsButton,
+  syncMobileFocusUI,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
@@ -83,6 +84,7 @@ import { showToast } from './ui/toast';
 
 function bootstrap(): () => void {
   const container = requireElement('canvas-container');
+  const rightPanel = requireElement('right-panel');
   const skyTabPanel = requireElement('tab-sky');
   const skyCanvas = requireElement<HTMLCanvasElement>('sky-canvas');
   const state = createInitialSimulationState();
@@ -154,10 +156,17 @@ function bootstrap(): () => void {
     }
   });
 
-  const unbindCamera = bindCameraInputs(sceneCtx, state, (name) =>
-    coordinator.selectPlanet(name)
+  const controlsHandle = bindControls(coordinator.controlActions);
+  const unbindCamera = bindCameraInputs(
+    sceneCtx,
+    state,
+    (name) => coordinator.selectPlanet(name),
+    () => {
+      if (controlsHandle.isMobileSheetOpen()) {
+        controlsHandle.closeMobileSheets();
+      }
+    }
   );
-  const unbindControls = bindControls(coordinator.controlActions);
 
   const animate = (now: number): void => {
     if (disposed) {
@@ -310,6 +319,7 @@ function bootstrap(): () => void {
     } else if (
       skyAccumSec >= SKY_REFRESH_INTERVAL_SEC &&
       !skyTabPanel.classList.contains('hidden') &&
+      (window.innerWidth >= 1024 || !rightPanel.classList.contains('hidden')) &&
       needsFastSkyRefresh(state)
     ) {
       skyAccumSec %= SKY_REFRESH_INTERVAL_SEC;
@@ -335,6 +345,7 @@ function bootstrap(): () => void {
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);
   syncBloomButton(postProcessing.isEnabled());
+  syncMobileFocusUI(state.selectedPlanetName);
   perfMonitor.setVisible(showPerf);
   syncEarthClimateVisuals(sceneCtx, state);
   coordinator.refreshTelemetry();
@@ -348,7 +359,7 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
-    unbindControls();
+    controlsHandle.dispose();
     unbindCamera();
     visualAbortController.abort();
     visuals.disposeAll();

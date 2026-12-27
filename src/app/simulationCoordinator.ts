@@ -60,6 +60,7 @@ import {
   syncClimateButtons,
   syncEarthProtectionButtons,
   syncLabelsButton,
+  syncMobileFocusUI,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
@@ -126,6 +127,11 @@ export function createSimulationCoordinator(
     }
   };
 
+  const getReturnToEarthHint = (): string =>
+    window.innerWidth < 1024
+      ? 'Toca ← Tierra para volver.'
+      : 'Pulsa 1 para volver a la Tierra.';
+
   const selectCameraMode = (mode: CameraMode): void => {
     const wasDistantStar = isDistantStarName(state.selectedPlanetName);
     state.selectedPlanetName = null;
@@ -139,6 +145,7 @@ export function createSimulationCoordinator(
       VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS
     );
     syncCameraButtons(mode);
+    syncMobileFocusUI(null);
     if (wasDistantStar) {
       syncEarthClimateVisuals(sceneCtx, state, true);
     }
@@ -169,9 +176,10 @@ export function createSimulationCoordinator(
       } else {
         state.cam.targetDistance = Math.min(state.cam.targetDistance, 56);
       }
+      syncMobileFocusUI(planetName);
       refreshTelemetry();
       showToast(
-        `Enfocando ${planetName} (4.37 al). Sistema binario de 79.9 años; acelera a Años/s para ver su órbita o pulsa 1 para volver.`,
+        `Enfocando ${planetName} (4.37 al). Sistema binario de 79.9 años; acelera a Años/s para ver su órbita. ${getReturnToEarthHint()}`,
         ToastVariant.Info
       );
       return;
@@ -184,9 +192,10 @@ export function createSimulationCoordinator(
       state.cam.yaw = Math.atan2(p.x, p.z) + 0.24;
       state.cam.pitch = 0.16;
       state.cam.targetDistance = 22;
+      syncMobileFocusUI(PROXIMA_BODY_NAME);
       refreshTelemetry();
       showToast(
-        'Enfocando Próxima Centauri (4.24 al). Mira el fondo para ver nuestro Sistema Solar o pulsa 1 para volver a la Tierra.',
+        `Enfocando Próxima Centauri (4.24 al). Mira el fondo para ver nuestro Sistema Solar. ${getReturnToEarthHint()}`,
         ToastVariant.Info
       );
       return;
@@ -210,8 +219,9 @@ export function createSimulationCoordinator(
       if (wasDistantStar) {
         syncEarthClimateVisuals(sceneCtx, state, true);
       }
+      syncMobileFocusUI(SUN_BODY_NAME);
       refreshTelemetry();
-      showToast('Enfocando el Sol. Pulsa 1 para volver a la Tierra.', ToastVariant.Info);
+      showToast(`Enfocando el Sol. ${getReturnToEarthHint()}`, ToastVariant.Info);
       return;
     }
     const entity = sceneCtx.planets.find((item) => item.config.name === planetName);
@@ -231,8 +241,9 @@ export function createSimulationCoordinator(
       syncEarthClimateVisuals(sceneCtx, state, true);
     }
     syncPlanetInspectorControls(state);
+    syncMobileFocusUI(planetName);
     refreshTelemetry();
-    showToast(`Enfocando ${planetName}. Pulsa 1 para volver a la Tierra.`, ToastVariant.Info);
+    showToast(`Enfocando ${planetName}. ${getReturnToEarthHint()}`, ToastVariant.Info);
   };
 
   const rebuildBinaryOrbit = (): void => {
@@ -501,6 +512,7 @@ export function createSimulationCoordinator(
       selectTelemetryTab: () => {
         refreshTelemetry();
       },
+      refreshTelemetry,
       toggleLabels: () => {
         state.showLabels = !state.showLabels;
         syncLabelsButton(state.showLabels);

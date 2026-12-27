@@ -58,7 +58,7 @@ function createLabelElement(
   const root = document.createElement('div');
   const baseClass = 'absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap';
   root.className = onClick
-    ? `${baseClass} pointer-events-auto cursor-pointer hover:text-white transition`
+    ? `${baseClass} pointer-events-auto cursor-pointer hover:text-white transition py-1 px-1.5 -mx-1.5 -my-1`
     : baseClass;
   root.style.willChange = 'transform';
   root.style.display = 'none';

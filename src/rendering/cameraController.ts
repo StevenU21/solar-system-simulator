@@ -91,7 +91,8 @@ export function updateCameraTransform(
 export function bindCameraInputs(
   ctx: SceneContext,
   state: SimulationState,
-  onSelectBody?: (planetName: string | null) => void
+  onSelectBody?: (planetName: string | null) => void,
+  onEmptyTap?: () => void
 ): () => void {
   const controller = new AbortController();
   const { signal } = controller;
@@ -104,10 +105,13 @@ export function bindCameraInputs(
   let downX = 0;
   let downY = 0;
   let pointerDownOnCanvas = false;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchCandidateTap = false;
 
-  const pickBodyAt = (clientX: number, clientY: number): void => {
+  const pickBodyAt = (clientX: number, clientY: number, hitRadiusPx = 24): boolean => {
     if (!onSelectBody) {
-      return;
+      return false;
     }
     const rect = domElement.getBoundingClientRect();
     pointerNDC.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
@@ -186,11 +190,11 @@ export function bindCameraInputs(
       const match = raycastCandidates.find((item) => item.object === hitObj);
       if (match) {
         onSelectBody(match.planetName);
-        return;
+        return true;
       }
     }
 
-    let bestDist = 24;
+    let bestDist = hitRadiusPx;
     let bestMatch: { planetName: string | null } | null = null;
     for (const candidate of screenCandidates) {
       candidate.object.getWorldPosition(worldScratch);
@@ -208,7 +212,9 @@ export function bindCameraInputs(
     }
     if (bestMatch) {
       onSelectBody(bestMatch.planetName);
+      return true;
     }
+    return false;
   };
 
   domElement.addEventListener(
@@ -233,7 +239,9 @@ export function bindCameraInputs(
       state.cam.isDragging = false;
       pointerDownOnCanvas = false;
       if (wasCanvasClick) {
-        pickBodyAt(event.clientX, event.clientY);
+        if (!pickBodyAt(event.clientX, event.clientY)) {
+          onEmptyTap?.();
+        }
       }
     },
     { signal }
@@ -272,8 +280,12 @@ export function bindCameraInputs(
         state.cam.isDragging = true;
         state.cam.lastX = event.touches[0].clientX;
         state.cam.lastY = event.touches[0].clientY;
+        touchStartX = event.touches[0].clientX;
+        touchStartY = event.touches[0].clientY;
+        touchCandidateTap = true;
       } else if (event.touches.length === 2) {
         state.cam.isDragging = false;
+        touchCandidateTap = false;
         state.cam.pinchDistance = Math.hypot(
           event.touches[0].clientX - event.touches[1].clientX,
           event.touches[0].clientY - event.touches[1].clientY
@@ -287,6 +299,15 @@ export function bindCameraInputs(
     'touchmove',
     (event) => {
       if (event.touches.length === 1 && state.cam.isDragging) {
+        if (
+          touchCandidateTap &&
+          Math.hypot(
+            event.touches[0].clientX - touchStartX,
+            event.touches[0].clientY - touchStartY
+          ) >= 10
+        ) {
+          touchCandidateTap = false;
+        }
         const dx = event.touches[0].clientX - state.cam.lastX;
         const dy = event.touches[0].clientY - state.cam.lastY;
         state.cam.lastX = event.touches[0].clientX;
@@ -294,6 +315,7 @@ export function bindCameraInputs(
         state.cam.yaw -= dx * 0.007;
         state.cam.pitch = Math.max(-1.42, Math.min(1.42, state.cam.pitch + dy * 0.007));
       } else if (event.touches.length === 2) {
+        touchCandidateTap = false;
         const distance = Math.hypot(
           event.touches[0].clientX - event.touches[1].clientX,
           event.touches[0].clientY - event.touches[1].clientY
@@ -310,7 +332,14 @@ export function bindCameraInputs(
 
   domElement.addEventListener(
     'touchend',
-    () => {
+    (event) => {
+      if (touchCandidateTap && event.touches.length === 0) {
+        const touch = event.changedTouches[0];
+        if (touch && !pickBodyAt(touch.clientX, touch.clientY, 34)) {
+          onEmptyTap?.();
+        }
+      }
+      touchCandidateTap = false;
       state.cam.isDragging = false;
       state.cam.pinchDistance = 0;
     },

@@ -18,9 +18,16 @@ import {
   OrbitLineGroup
 } from '../types/simulation';
 import { selectTelemetryTabUI } from './controls/controlsSync';
+import { bindMobileNavigation } from './controls/mobileNavigation';
 import { requireElement } from './dom';
 
 export * from './controls/controlsSync';
+
+export interface ControlsHandle {
+  dispose: () => void;
+  closeMobileSheets: () => void;
+  isMobileSheetOpen: () => boolean;
+}
 
 export interface ControlActions {
   experiments: {
@@ -62,6 +69,7 @@ export interface ControlActions {
     jumpDecade: () => void;
     resetSimulation: () => void;
     selectTelemetryTab: (tab: TelemetryTab) => void;
+    refreshTelemetry: () => void;
     toggleLabels: () => void;
     toggleOrbitLines: () => void;
     toggleOrbitLineGroup: (group: OrbitLineGroup) => void;
@@ -78,7 +86,11 @@ export interface ControlActions {
   };
 }
 
-function renderExperimentCards(actions: ControlActions, signal: AbortSignal): void {
+function renderExperimentCards(
+  actions: ControlActions,
+  onAfterRun: () => void,
+  signal: AbortSignal
+): void {
   const list = requireElement('experiments-list');
   list.innerHTML = '';
 
@@ -120,6 +132,7 @@ function renderExperimentCards(actions: ControlActions, signal: AbortSignal): vo
       'click',
       () => {
         actions.experiments.run(experiment.id);
+        onAfterRun();
       },
       { signal }
     );
@@ -263,11 +276,12 @@ function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSigna
   }
 }
 
-export function bindControls(actions: ControlActions): () => void {
+export function bindControls(actions: ControlActions): ControlsHandle {
   const controller = new AbortController();
   const { signal } = controller;
+  let closeMobileSheets = (): void => {};
 
-  renderExperimentCards(actions, signal);
+  renderExperimentCards(actions, () => closeMobileSheets(), signal);
   renderPlanetSwitcherButtons(actions, signal);
   bindLabAccordions(signal);
 
@@ -452,7 +466,10 @@ export function bindControls(actions: ControlActions): () => void {
 
   requireElement('btn-collision-course').addEventListener(
     'click',
-    () => actions.moon.launchCollisionCourse(),
+    () => {
+      actions.moon.launchCollisionCourse();
+      closeMobileSheets();
+    },
     { signal }
   );
 
@@ -495,7 +512,10 @@ export function bindControls(actions: ControlActions): () => void {
 
   requireElement('btn-ice-comet').addEventListener(
     'click',
-    () => actions.earth.launchIceComet(),
+    () => {
+      actions.earth.launchIceComet();
+      closeMobileSheets();
+    },
     { signal }
   );
 
@@ -512,9 +532,14 @@ export function bindControls(actions: ControlActions): () => void {
     );
   });
 
-  requireElement('btn-reset-phys').addEventListener('click', () => actions.viewport.resetSimulation(), {
-    signal
-  });
+  requireElement('btn-reset-phys').addEventListener(
+    'click',
+    () => {
+      actions.viewport.resetSimulation();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
   requireElement<HTMLInputElement>('sun-dist-slider').addEventListener(
     'input',
@@ -536,49 +561,88 @@ export function bindControls(actions: ControlActions): () => void {
     );
   });
 
-  requireElement('btn-eject-solar').addEventListener('click', () => actions.earth.ejectSolarOrbit(), {
-    signal
-  });
+  requireElement('btn-eject-solar').addEventListener(
+    'click',
+    () => {
+      actions.earth.ejectSolarOrbit();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
   requireElement('btn-wd-hz').addEventListener('click', () => actions.earth.changeSunDistance(0.06), {
     signal
   });
 
-  requireElement('btn-dying-sun').addEventListener('click', () => actions.events.startSolarDeath(), {
-    signal
-  });
+  requireElement('btn-dying-sun').addEventListener(
+    'click',
+    () => {
+      actions.events.startSolarDeath();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
-  requireElement('btn-supernova').addEventListener('click', () => actions.events.triggerSupernova(), {
-    signal
-  });
+  requireElement('btn-supernova').addEventListener(
+    'click',
+    () => {
+      actions.events.triggerSupernova();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
   requireElement('btn-intruder-star').addEventListener(
     'click',
-    () => actions.events.launchIntruderStar(),
+    () => {
+      actions.events.launchIntruderStar();
+      closeMobileSheets();
+    },
     { signal }
   );
 
-  requireElement('btn-black-hole').addEventListener('click', () => actions.events.collapseBlackHole(), {
-    signal
-  });
+  requireElement('btn-black-hole').addEventListener(
+    'click',
+    () => {
+      actions.events.collapseBlackHole();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
   requireElement('btn-dino-asteroid').addEventListener(
     'click',
-    () => actions.events.launchDinoAsteroid(),
+    () => {
+      actions.events.launchDinoAsteroid();
+      closeMobileSheets();
+    },
     { signal }
   );
 
-  requireElement('btn-solar-storm').addEventListener('click', () => actions.events.launchSolarStorm(), {
-    signal
-  });
+  requireElement('btn-solar-storm').addEventListener(
+    'click',
+    () => {
+      actions.events.launchSolarStorm();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
-  requireElement('btn-giant-comet').addEventListener('click', () => actions.events.launchGiantComet(), {
-    signal
-  });
+  requireElement('btn-giant-comet').addEventListener(
+    'click',
+    () => {
+      actions.events.launchGiantComet();
+      closeMobileSheets();
+    },
+    { signal }
+  );
 
   requireElement('btn-dying-alpha-cen').addEventListener(
     'click',
-    () => actions.events.startAlphaCentauriDeath(),
+    () => {
+      actions.events.startAlphaCentauriDeath();
+      closeMobileSheets();
+    },
     { signal }
   );
 
@@ -620,6 +684,7 @@ export function bindControls(actions: ControlActions): () => void {
     'change',
     (event) => {
       const scale = (event.currentTarget as HTMLSelectElement).value as TimeScale;
+      requireElement<HTMLSelectElement>('mobile-time-scale-select').value = scale;
       actions.viewport.changeTimeScale(scale);
     },
     { signal }
@@ -629,7 +694,9 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const speed = parseFloat((event.currentTarget as HTMLInputElement).value);
-      requireElement('speed-val').textContent = `${speed.toFixed(1)}×`;
+      const label = `${speed.toFixed(1)}×`;
+      requireElement('speed-val').textContent = label;
+      requireElement('mobile-btn-speed-cycle').textContent = label;
       actions.viewport.changeSpeed(speed);
     },
     { signal }
@@ -662,6 +729,7 @@ export function bindControls(actions: ControlActions): () => void {
     'click',
     () => {
       actions.planetInspector.select(null);
+      closeMobileSheets();
     },
     { signal }
   );
@@ -690,6 +758,7 @@ export function bindControls(actions: ControlActions): () => void {
     'click',
     () => {
       actions.planetInspector.eject();
+      closeMobileSheets();
     },
     { signal }
   );
@@ -698,51 +767,19 @@ export function bindControls(actions: ControlActions): () => void {
     'click',
     () => {
       actions.planetInspector.reset();
+      closeMobileSheets();
     },
     { signal }
   );
 
-  requireElement('mobile-toggle-left').addEventListener(
-    'click',
-    () => {
-      leftPanel.classList.toggle('hidden');
-      leftPanel.classList.toggle('flex');
-      rightPanel.classList.add('hidden');
-      rightPanel.classList.remove('flex');
-    },
-    { signal }
-  );
+  const mobileNav = bindMobileNavigation(actions, setLeftTab, signal);
+  closeMobileSheets = mobileNav.closeSheets;
 
-  requireElement('mobile-toggle-right').addEventListener(
-    'click',
-    () => {
-      rightPanel.classList.toggle('hidden');
-      rightPanel.classList.toggle('flex');
-      leftPanel.classList.add('hidden');
-      leftPanel.classList.remove('flex');
+  return {
+    dispose: () => {
+      controller.abort();
     },
-    { signal }
-  );
-
-  requireElement('close-left-mobile').addEventListener(
-    'click',
-    () => {
-      leftPanel.classList.add('hidden');
-      leftPanel.classList.remove('flex');
-    },
-    { signal }
-  );
-
-  requireElement('close-right-mobile').addEventListener(
-    'click',
-    () => {
-      rightPanel.classList.add('hidden');
-      rightPanel.classList.remove('flex');
-    },
-    { signal }
-  );
-
-  return () => {
-    controller.abort();
+    closeMobileSheets: mobileNav.closeSheets,
+    isMobileSheetOpen: mobileNav.isAnySheetOpen
   };
 }

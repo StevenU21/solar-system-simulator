@@ -1,4 +1,10 @@
-import { CLIMATE_SCENARIOS } from '../../config/catalogs';
+import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
+  CLIMATE_SCENARIOS,
+  PROXIMA_BODY_NAME,
+  SUN_BODY_NAME
+} from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
 import { isAtmosphereVacuum } from '../../physics/climateEngine';
 import { getEarthRotationPeriodHours } from '../../physics/orbitalMath';
@@ -113,6 +119,8 @@ export function syncTimeControls(state: SimulationState): void {
   requireElement<HTMLSelectElement>('time-scale-select').value = state.timeScale;
   requireElement<HTMLInputElement>('speed-slider').value = state.speedMultiplier.toFixed(1);
   requireElement('speed-val').textContent = `${state.speedMultiplier.toFixed(1)}×`;
+  requireElement<HTMLSelectElement>('mobile-time-scale-select').value = state.timeScale;
+  requireElement('mobile-btn-speed-cycle').textContent = `${state.speedMultiplier.toFixed(1)}×`;
 }
 
 export function syncMoonDistanceUI(distanceDL: number): void {
@@ -142,9 +150,16 @@ export function syncSolarDistanceBounds(isWhiteDwarf: boolean): void {
 export function syncCameraButtons(mode: CameraMode): void {
   document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
     const isActive = btn.dataset.cam === mode;
-    btn.className = isActive
-      ? 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex items-center gap-1.5'
-      : 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
+    const inMobileSheet = btn.closest('#mobile-bodies-sheet') !== null;
+    if (inMobileSheet) {
+      btn.className = isActive
+        ? 'cam-btn py-2 px-1 rounded-xl text-[10px] font-semibold text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex flex-col items-center justify-center gap-1'
+        : 'cam-btn py-2 px-1 rounded-xl text-[10px] font-medium text-slate-300 bg-blue-300/[0.06] border border-blue-200/12 transition flex flex-col items-center justify-center gap-1';
+    } else {
+      btn.className = isActive
+        ? 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex items-center gap-1.5'
+        : 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
+    }
     const icon = btn.querySelector('svg');
     if (icon) {
       icon.classList.toggle('text-[#5eb8ff]', isActive);
@@ -163,7 +178,9 @@ export function syncClimateButtons(scenario: ClimateScenario): void {
 }
 
 export function syncPlayPauseButton(paused: boolean): void {
-  requireElement('btn-play-pause').innerHTML = paused ? PLAY_ICON_SVG : PAUSE_ICON_SVG;
+  const icon = paused ? PLAY_ICON_SVG : PAUSE_ICON_SVG;
+  requireElement('btn-play-pause').innerHTML = icon;
+  requireElement('mobile-btn-play-pause').innerHTML = icon;
 }
 
 export function syncSunLockButton(locked: boolean): void {
@@ -171,6 +188,10 @@ export function syncSunLockButton(locked: boolean): void {
   btn.className = locked
     ? 'px-2 py-1 rounded-lg text-[11px] font-medium text-[#f4b860] bg-[#f4b860]/15 border border-[#f4b860]/45 transition flex items-center gap-1.5'
     : 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
+  const mobileBtn = requireElement('mobile-btn-lock-sun');
+  mobileBtn.className = locked
+    ? 'py-2 px-1 rounded-xl text-[10px] font-semibold text-[#f4b860] bg-[#f4b860]/15 border border-[#f4b860]/45 transition flex flex-col items-center justify-center gap-1'
+    : 'py-2 px-1 rounded-xl text-[10px] font-medium text-slate-300 bg-blue-300/[0.06] border border-blue-200/12 transition flex flex-col items-center justify-center gap-1';
 }
 
 export function syncPerfButton(visible: boolean): void {
@@ -179,10 +200,16 @@ export function syncPerfButton(visible: boolean): void {
 
 export function syncBloomButton(enabled: boolean): void {
   syncTopBarToggleButton('btn-toggle-bloom', enabled, 'text-[#f4b860]');
+  requireElement('mobile-btn-bloom').className = enabled
+    ? 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-100 bg-[#f4b860]/15 border border-[#f4b860]/45 transition'
+    : 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-400 bg-blue-300/[0.06] border border-blue-200/12 transition';
 }
 
 export function syncLabelsButton(showLabels: boolean): void {
   syncTopBarToggleButton('btn-toggle-labels', showLabels, 'text-[#5eb8ff]');
+  requireElement('mobile-btn-labels').className = showLabels
+    ? 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition'
+    : 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-400 bg-blue-300/[0.06] border border-blue-200/12 transition';
 }
 
 export function syncSolarDeathButton(active: boolean): void {
@@ -330,6 +357,52 @@ export function syncOrbitLinesUI(lines: OrbitLinesVisibility): void {
   cleanPill.className = lines.cleanFastTrails
     ? 'text-[9px] font-mono-tech text-emerald-300'
     : 'text-[9px] font-mono-tech text-slate-400';
+
+  const anyVisible = activeCount > 0;
+  requireElement('mobile-btn-orbits').className = anyVisible
+    ? 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition'
+    : 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-400 bg-blue-300/[0.06] border border-blue-200/12 transition';
+}
+
+export function syncMobileFocusUI(selectedPlanetName: string | null): void {
+  const pill = requireElement('mobile-focus-pill');
+  const nameBtn = requireElement('mobile-focus-name');
+  const dataDot = requireElement('mobile-nav-data-dot');
+  const hasSelection = selectedPlanetName !== null;
+
+  pill.classList.toggle('hidden', !hasSelection);
+  pill.classList.toggle('flex', hasSelection);
+  dataDot.classList.toggle('hidden', !hasSelection);
+  if (hasSelection) {
+    nameBtn.textContent = selectedPlanetName;
+  }
+
+  const activeTarget = selectedPlanetName ?? '__earth__';
+  document.querySelectorAll<HTMLButtonElement>('[data-mobile-body]').forEach((btn) => {
+    const target = btn.dataset.mobileBody;
+    if (target === activeTarget) {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition';
+    } else if (target === ALPHA_CEN_A_BODY_NAME) {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech text-amber-100 bg-amber-300/[0.08] active:bg-amber-300/20 border border-amber-200/25 transition';
+    } else if (target === ALPHA_CEN_B_BODY_NAME) {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech text-orange-100 bg-amber-500/[0.08] active:bg-amber-500/20 border border-amber-400/25 transition';
+    } else if (target === PROXIMA_BODY_NAME) {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech text-orange-200 bg-orange-500/12 active:bg-orange-500/22 border border-orange-400/35 transition';
+    } else if (target === SUN_BODY_NAME) {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech text-amber-100 bg-amber-300/[0.08] active:bg-amber-400/20 border border-amber-300/25 transition';
+    } else if (target === '__earth__') {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech text-[#bae6fd] bg-[#5eb8ff]/15 active:bg-[#5eb8ff]/25 border border-[#5eb8ff]/40 transition';
+    } else {
+      btn.className =
+        'py-2 px-1.5 rounded-xl text-[10px] font-mono-tech text-slate-200 bg-blue-300/[0.07] active:bg-blue-300/20 border border-blue-200/15 transition';
+    }
+  });
 }
 
 export function selectTelemetryTabUI(tab: TelemetryTab): void {

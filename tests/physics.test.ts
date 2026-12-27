@@ -22,7 +22,8 @@ import {
 } from '../src/physics/binaryOrbit';
 import {
   applyPostCollisionBodyChanges,
-  calculateCollisionMetrics
+  calculateCollisionMetrics,
+  calculateRocheDisintegrationMetrics
 } from '../src/physics/collisionPhysics';
 import {
   completeIceCometNow,
@@ -663,6 +664,58 @@ runTest('Distancia/oblicuidad y límite de Roche dependiente de densidad', () =>
   assert(
     puffyRoche === 0 && puffyStress === 0,
     `Tierra muy poco densa (2.5 R⊕) no debe activar disrupción antes del contacto (roche=${puffyRoche}, stress=${puffyStress})`
+  );
+});
+
+runTest('Desintegración de Roche en órbita cercana (0.40× DL -> anillo sin océano de magma)', () => {
+  const state = createBaselineState(1.0);
+  state.initialDistanceDL = 0.4;
+  resetBinaryOrbit(state);
+
+  let disintegrated = false;
+  let orbitalV = 0;
+  for (let i = 0; i < 60; i++) {
+    const res = stepBinaryHillRK4(state, 0.5);
+    if (res.rocheDisintegrated) {
+      disintegrated = true;
+      orbitalV = res.impactVelocityKmPerDay;
+      break;
+    }
+    if (res.collided) {
+      break;
+    }
+  }
+
+  assert(
+    disintegrated && state.rocheBreakupProgress >= 1,
+    `La Luna a 0.40× DL debe desintegrarse por Roche (disintegrated=${disintegrated}, progress=${state.rocheBreakupProgress.toFixed(2)})`
+  );
+
+  const metrics = calculateRocheDisintegrationMetrics(state, orbitalV);
+  state.status = OrbitStatus.Collided;
+  state.collision = metrics;
+  applyPostCollisionBodyChanges(state, metrics);
+  initializePostCollisionClimate(state);
+
+  assert(
+    metrics.regime === CollisionRegime.RocheDisintegration,
+    `Régimen esperado roche_disintegration, obtenido ${metrics.regime}`
+  );
+  assert(
+    metrics.initialTempC < 525,
+    `Desintegración de Roche no debe superar punto de Draper (525 °C), obtenida ${metrics.initialTempC} °C`
+  );
+  assert(
+    metrics.debrisMassScale > 1.0,
+    `Debe formar un anillo denso (debrisMassScale=${metrics.debrisMassScale.toFixed(2)})`
+  );
+  assert(
+    metrics.escapeFraction <= 0.1,
+    `Fracción de escape esperada <= 0.10, obtenida ${metrics.escapeFraction}`
+  );
+  assert(
+    metrics.waterSurvivalFactor > 0.5,
+    `Supervivencia hídrica esperada > 0.50, obtenida ${metrics.waterSurvivalFactor.toFixed(2)}`
   );
 });
 

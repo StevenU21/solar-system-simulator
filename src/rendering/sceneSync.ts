@@ -612,15 +612,16 @@ export function updateSceneTransforms(
     const earthWorldPos = ctx.earthMesh.getWorldPosition(earthWorldPosScratch);
     const rocheStress = computeRocheDisruptionIntensity(state);
     if (rocheStress > 0.01) {
-      const baseR = state.moonRadiusMultiplier;
+      const integrity = Math.max(0.38, 1 - state.rocheBreakupProgress * 0.62);
+      const baseR = state.moonRadiusMultiplier * integrity;
       ctx.moonMesh.lookAt(earthWorldPos);
       ctx.moonMesh.scale.set(
-        baseR * (1 - 0.24 * rocheStress),
-        baseR * (1 - 0.24 * rocheStress),
-        baseR * (1 + 0.55 * rocheStress)
+        baseR * (1 - 0.18 * rocheStress),
+        baseR * (1 - 0.18 * rocheStress),
+        baseR * (1 + 0.34 * rocheStress)
       );
-      ctx.moonMesh.material.emissive.setHex(0xd9480f);
-      ctx.moonMesh.material.emissiveIntensity = rocheStress * 0.65;
+      ctx.moonMesh.material.emissive.setHex(0x7c2d12);
+      ctx.moonMesh.material.emissiveIntensity = 0.24 + rocheStress * 0.26;
     } else {
       ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
       ctx.moonMesh.material.emissive.setHex(0x111827);

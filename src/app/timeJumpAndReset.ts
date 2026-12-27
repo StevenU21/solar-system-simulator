@@ -29,6 +29,7 @@ import {
   syncActiveExperiment,
   syncClimateButtons,
   syncEventButtons,
+  syncMoonControlsLock,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
@@ -126,7 +127,13 @@ export function createTimeJumpAndReset(
         state.status === OrbitStatus.Ruptured
           ? 24
           : Math.min(30, totalJumpDays % Math.max(5, orbPeriod));
-      advanceBinaryHillStep(state, hillAdvanceDays, jumpYears, scenarios.handleCollision);
+      advanceBinaryHillStep(
+        state,
+        hillAdvanceDays,
+        jumpYears,
+        scenarios.handleCollision,
+        scenarios.handleRocheDisintegration
+      );
     }
 
     clearHelioTrail(sceneCtx);
@@ -151,6 +158,7 @@ export function createTimeJumpAndReset(
     syncSunDistanceUI(state.sunInitialDistanceAU);
     syncMoonDistanceUI(state.initialDistanceDL);
     syncMoonMassUI(state.moonMassMultiplier);
+    syncMoonControlsLock(state);
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncEventButtons(state);
@@ -230,6 +238,7 @@ export function createTimeJumpAndReset(
     syncSunDistanceUI(state.sunInitialDistanceAU);
     syncMoonDistanceUI(state.initialDistanceDL);
     syncMoonMassUI(state.moonMassMultiplier);
+    syncMoonControlsLock(state);
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
     syncEventButtons(state);

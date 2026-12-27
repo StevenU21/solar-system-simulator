@@ -162,6 +162,9 @@ export function recordClimateHistoryPoint(
 }
 
 function getPostCollisionAxialBase(regime: CollisionRegime): number {
+  if (regime === CollisionRegime.RocheDisintegration) {
+    return 0.55;
+  }
   if (regime === CollisionRegime.RegionalMelt) {
     return 0.42;
   }
@@ -177,13 +180,16 @@ function getPostCollisionAxialBase(regime: CollisionRegime): number {
 export function initializePostCollisionClimate(state: SimulationState): void {
   const c = state.climate;
   const coll = state.collision;
+  const isRoche = coll.regime === CollisionRegime.RocheDisintegration;
   const retention = computePostCollisionAtmosphericRetention(state);
-  const baseTargetAtmo = Math.max(1.85, getTargetBaseAtmosphereAtm(state) * 0.85);
+  const baseTargetAtmo = isRoche
+    ? Math.max(1.05, getTargetBaseAtmosphereAtm(state) * 0.95)
+    : Math.max(1.85, getTargetBaseAtmosphereAtm(state) * 0.85);
   c.tempC = coll.initialTempC;
   c.targetTempC = coll.initialTempC;
   c.seasonalWaveC = 0;
   c.iceCover = 0;
-  c.liquidWater = 0;
+  c.liquidWater = isRoche && c.tempC < 120 ? Math.min(c.liquidWater, 0.45) : 0;
   if (coll.waterSurvivalFactor < 1.0) {
     c.waterInventory = Math.min(c.waterInventory, coll.waterSurvivalFactor);
   }
@@ -360,7 +366,7 @@ export function stepClimateAndLife(
     const age = coll.postCollisionYears;
     const ringScaleSqrt = Math.sqrt(Math.max(0.25, coll.debrisMassScale));
     const coolScale = Math.max(0.25, coll.coolingScale);
-    const magmaScale = Math.max(0.2, (coll.initialTempC - 80) / 2170);
+    const magmaScale = Math.max(0.03, (coll.initialTempC - 40) / 2170);
 
     coll.protoMoonProgress =
       coll.protoMoonMassRatio >= 0.04
@@ -392,10 +398,13 @@ export function stepClimateAndLife(
     }
 
     const retention = computePostCollisionAtmosphericRetention(state);
-    const postBaseAtmo = Math.max(
-      0.92 + 0.93 * Math.exp(-age / (240 * coolScale)),
-      getTargetBaseAtmosphereAtm(state) * 0.82
-    );
+    const isRoche = coll.regime === CollisionRegime.RocheDisintegration;
+    const postBaseAtmo = isRoche
+      ? Math.max(1.0 + 0.1 * Math.exp(-age / (120 * coolScale)), getTargetBaseAtmosphereAtm(state) * 0.95)
+      : Math.max(
+          0.92 + 0.93 * Math.exp(-age / (240 * coolScale)),
+          getTargetBaseAtmosphereAtm(state) * 0.82
+        );
     const targetAtmo = state.atmosphereEnabled
       ? Math.min(6.0, postBaseAtmo * retention * coll.atmoRetentionFactor) *
         c.solarAtmoRetention

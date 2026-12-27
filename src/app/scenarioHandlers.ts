@@ -17,7 +17,8 @@ import {
 import { initializePostCollisionClimate } from '../physics/climateEngine';
 import {
   applyPostCollisionBodyChanges,
-  calculateCollisionMetrics
+  calculateCollisionMetrics,
+  calculateRocheDisintegrationMetrics
 } from '../physics/collisionPhysics';
 import { launchGiantComet } from '../physics/comet';
 import { launchIntruderStar } from '../physics/intruderStar';
@@ -52,6 +53,7 @@ import {
 import {
   selectTelemetryTabUI,
   syncEventButtons,
+  syncMoonControlsLock,
   syncPhysicsSliders,
   syncPlayPauseButton,
   syncSolarDistanceBounds,
@@ -100,6 +102,7 @@ export interface ScenarioHandlers {
   announcePlanetEvents: (events: ReturnType<typeof stepSolarPlanetsPhysics>) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
+  handleRocheDisintegration: (orbitalVelocityKmPerDay: number) => void;
   handleSupernovaStepResult: (res: SupernovaStepResult) => void;
   applySolarStormView: () => void;
   startSolarDeath: () => void;
@@ -215,6 +218,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     if (state.selectedPlanetName === null && state.cameraMode === CameraMode.Earth) {
       core.selectCameraMode(CameraMode.Inner);
     }
+    syncMoonControlsLock(state);
     core.refreshTelemetry();
   };
 
@@ -223,12 +227,14 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       return;
     }
     state.status = OrbitStatus.Collided;
+    state.rocheBreakupProgress = 0;
     const metrics = calculateCollisionMetrics(state, impactVelocityKmPerDay);
     state.collision = metrics;
     applyPostCollisionBodyChanges(state, metrics);
     visuals.byId.rocheTidal.clear();
     initializePostCollisionClimate(state);
     syncPhysicsSliders(state);
+    syncMoonControlsLock(state);
     syncEarthScale(sceneCtx, state);
     spawnCollisionDebris(sceneCtx, collisionEffects, state);
     syncEarthClimateVisuals(sceneCtx, state, true);
@@ -242,9 +248,35 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       [CollisionRegime.GiantSynestia]:
         'Impacto gigante tipo Theia: sinestia incandescente, giro acelerado y disco masivo para una gran Proto-Luna.',
       [CollisionRegime.CatastrophicDisruption]:
-        'Disrupción catastrófica: la masa lunar supera el enlace gravitacional, expulsa escombros y arranca volátiles.'
+        'Disrupción catastrófica: la masa lunar supera el enlace gravitacional, expulsa escombros y arranca volátiles.',
+      [CollisionRegime.RocheDisintegration]:
+        'Desintegración de Roche: la Luna se fragmentó en un anillo planetario sin chocar en bloque.'
     };
-    showToast(toastByRegime[metrics.regime], ToastVariant.Danger);
+    showToast(toastByRegime[metrics.regime], ToastVariant.Danger, 'moon_collision');
+  };
+
+  const handleRocheDisintegration = (orbitalVelocityKmPerDay: number): void => {
+    if (state.status === OrbitStatus.Collided) {
+      return;
+    }
+    state.status = OrbitStatus.Collided;
+    state.rocheBreakupProgress = 1;
+    const metrics = calculateRocheDisintegrationMetrics(state, orbitalVelocityKmPerDay);
+    state.collision = metrics;
+    applyPostCollisionBodyChanges(state, metrics);
+    visuals.byId.rocheTidal.clear();
+    initializePostCollisionClimate(state);
+    syncPhysicsSliders(state);
+    syncMoonControlsLock(state);
+    syncEarthScale(sceneCtx, state);
+    spawnCollisionDebris(sceneCtx, collisionEffects, state);
+    syncEarthClimateVisuals(sceneCtx, state, true);
+    core.refreshTelemetry();
+    showToast(
+      'Desintegración de Roche: la Luna se fragmentó en un anillo planetario sin chocar en bloque.',
+      ToastVariant.Warn,
+      'moon_collision'
+    );
   };
 
   const handleSupernovaStepResult = (res: SupernovaStepResult): void => {
@@ -485,6 +517,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     announcePlanetEvents,
     handleEarthEngulfed,
     handleCollision,
+    handleRocheDisintegration,
     handleSupernovaStepResult,
     applySolarStormView,
     startSolarDeath,

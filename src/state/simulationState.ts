@@ -106,6 +106,7 @@ export function createInitialSimulationState(): SimulationState {
     rel: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
     minDistanceKm: 0,
     maxDistanceKm: 0,
+    rocheBreakupProgress: 0,
     status: OrbitStatus.Stable,
     collision: createDefaultCollisionMetrics(),
     paused: false,

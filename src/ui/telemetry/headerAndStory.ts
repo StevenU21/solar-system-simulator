@@ -183,9 +183,9 @@ const STORY_RULES: readonly StoryRule[] = Object.freeze([
   },
   {
     when: (_s, t) => t.rocheDisruptionIntensity > 0.08,
-    render: (_s, t) => ({
+    render: (s, t) => ({
       title: 'Límite de Roche superado',
-      text: `Las fuerzas de marea (${Math.round(t.rocheDisruptionIntensity * 100)}%) están desgarrando la Luna en una corriente de escombros antes del impacto.`,
+      text: `Marea ${Math.round(t.rocheDisruptionIntensity * 100)}% · Desintegración: ${Math.round(s.rocheBreakupProgress * 100)}%. La Luna se deshace en un anillo de escombros.`,
       borderClass: 'border-l-red-400'
     })
   },
@@ -248,6 +248,13 @@ const STORY_RULES: readonly StoryRule[] = Object.freeze([
           title: proto >= 0.25 ? 'Océanos primordiales y Proto-Luna' : 'Océanos primordiales estériles',
           text: 'El vapor retenido volvió a llover formando mares sobre basalto oscuro; una nueva luna orbita afuera.',
           borderClass: 'border-l-[#5eb8ff]'
+        };
+      }
+      if (regime === CollisionRegime.RocheDisintegration) {
+        return {
+          title: 'Anillo de Roche en formación',
+          text: 'La Luna se fragmentó sin chocar en bloque: un anillo planetario denso rodea la Tierra bajo lluvia de meteoros.',
+          borderClass: 'border-l-[#f4b860]'
         };
       }
       return {
@@ -460,21 +467,25 @@ const MOON_HINT_RULES: readonly HintRule[] = Object.freeze([
   },
   {
     when: (s) => s.status === OrbitStatus.Collided && s.collision.protoMoonMassRatio < 0.04,
-    render: () => 'El anillo fue demasiado tenue para formar una nueva luna.'
+    render: () => 'El anillo fue demasiado tenue para formar una nueva luna. Controles lunares bloqueados · Pulsa Restaurar.'
   },
   {
     when: (s) => s.status === OrbitStatus.Collided && s.collision.protoMoonProgress >= 0.25,
     render: (s) =>
-      `Más allá del límite de Roche se agrupa una Proto-Luna (${Math.round(s.collision.protoMoonProgress * 100)}%).`
+      `Más allá del límite de Roche se agrupa una Proto-Luna (${Math.round(s.collision.protoMoonProgress * 100)}%). Controles lunares bloqueados · Pulsa Restaurar.`
+  },
+  {
+    when: (s) => s.status === OrbitStatus.Collided && s.collision.regime === CollisionRegime.RocheDisintegration,
+    render: () => 'Luna desintegrada en anillo denso. Controles lunares bloqueados · Pulsa Restaurar.'
   },
   {
     when: (s) => s.status === OrbitStatus.Collided,
-    render: () => 'Restos lunares enfriados formando un anillo rocoso cada vez más fino.'
+    render: () => 'Restos lunares enfriados formando un anillo rocoso. Controles lunares bloqueados · Pulsa Restaurar.'
   },
   {
     when: (_s, t) => t.rocheDisruptionIntensity > 0.08,
-    render: () =>
-      'Límite de Roche superado: las fuerzas de marea están desgarrando la Luna antes del impacto.'
+    render: (s) =>
+      `Desintegración de Roche: ${Math.round(s.rocheBreakupProgress * 100)}% · La marea está fragmentando la Luna en un anillo.`
   },
   {
     when: (s) => s.status === OrbitStatus.Ruptured,

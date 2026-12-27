@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VISUAL_SCALES } from '../config/constants';
-import { OrbitStatus } from '../config/enums';
+import { CollisionRegime, OrbitStatus } from '../config/enums';
 import {
   getProtoMoonRecessionProgress,
   hasActiveProtoMoon
@@ -121,6 +121,7 @@ export function clearCollisionDebris(
   effects.shockwaveRing = null;
   effects.flashLight = null;
   state.collision = createDefaultCollisionMetrics();
+  state.rocheBreakupProgress = 0;
 
   ctx.earthMesh.visible = true;
   ctx.earthMesh.material.emissive.setHex(0x0b1729);
@@ -153,7 +154,8 @@ export function spawnCollisionDebris(
   const escapeFrac = Math.max(0.04, Math.min(0.65, coll.escapeFraction));
   const escapingThresholdIdx = Math.max(12, Math.round(64 * (1 - escapeFrac)));
   const ringOuterFactor = 2.5 + 0.9 * ringScaleClamped;
-  const flashPeak = 11.0 * debrisScale;
+  const isRoche = coll.regime === CollisionRegime.RocheDisintegration;
+  const flashPeak = isRoche ? 3.5 : 11.0 * debrisScale;
 
   ctx.earthMesh.visible = true;
   ctx.earthAtmoMesh.visible = true;
@@ -420,7 +422,10 @@ export function stepCollisionDebris(
   state.collision.timer += dtSec;
   const t = state.collision.timer;
   const age = state.collision.postCollisionYears;
-  const ringHeat = Math.exp(-age / (9.0 * Math.max(0.25, state.collision.coolingScale)));
+  const isRoche = state.collision.regime === CollisionRegime.RocheDisintegration;
+  const ringHeat =
+    (isRoche ? 0.38 : 1.0) *
+    Math.exp(-age / (9.0 * Math.max(0.25, state.collision.coolingScale)));
   const coolProgress = 1 - ringHeat;
   const ringRemaining = state.collision.ringRemaining;
   const protoProgress = state.collision.protoMoonProgress;
@@ -438,7 +443,8 @@ export function stepCollisionDebris(
   effects.debrisGroup.scale.setScalar(groupScale);
 
   if (effects.flashLight) {
-    effects.flashLight.intensity = Math.max(0, 11.0 * debrisScale * Math.exp(-t * 1.9));
+    const peak = isRoche ? 3.5 : 11.0 * debrisScale;
+    effects.flashLight.intensity = Math.max(0, peak * Math.exp(-t * 1.9));
   }
   if (effects.shockwaveSphere) {
     const s = 1 + t * (5.2 + 1.8 * ringScaleClamped);

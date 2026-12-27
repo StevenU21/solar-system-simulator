@@ -348,6 +348,7 @@ export interface SimulationState {
   rel: RelativeOrbitState;
   minDistanceKm: number;
   maxDistanceKm: number;
+  rocheBreakupProgress: number;
   status: OrbitStatus;
   collision: CollisionMetrics;
   paused: boolean;
@@ -489,6 +490,7 @@ export interface SolarStepResult {
 
 export interface BinaryStepResult {
   collided: boolean;
+  rocheDisintegrated: boolean;
   impactVelocityKmPerDay: number;
   rupturedNow: boolean;
 }

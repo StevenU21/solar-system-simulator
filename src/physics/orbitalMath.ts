@@ -141,7 +141,7 @@ export function getRocheDisruptionLimitKm(state: SimulationState): number {
   if (rocheRatio <= 1.05) {
     return 0;
   }
-  const effectiveFactor = 1.0 + Math.min(1.15, (rocheRatio - 1.0) * 0.55);
+  const effectiveFactor = 1.0 + Math.min(0.48, (rocheRatio - 1.0) * 0.28);
   return getCollisionLimitKm(state) * effectiveFactor;
 }
 

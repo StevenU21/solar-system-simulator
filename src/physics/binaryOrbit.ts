@@ -2,6 +2,7 @@ import { PHYSICS_CONSTANTS } from '../config/constants';
 import { OrbitStatus } from '../config/enums';
 import { BinaryStepResult, SimulationState } from '../types/simulation';
 import {
+  computeRocheDisruptionIntensity,
   getBinaryMuKm3PerDay2,
   getCollisionLimitKm,
   getHillRadiusKm,
@@ -51,17 +52,24 @@ export function resetBinaryOrbit(state: SimulationState): BinaryStepResult {
   };
   state.minDistanceKm = r0;
   state.maxDistanceKm = r0;
+  state.rocheBreakupProgress = 0;
   state.status = OrbitStatus.Stable;
 
   if (r0 <= getCollisionLimitKm(state)) {
     return {
       collided: true,
+      rocheDisintegrated: false,
       impactVelocityKmPerDay: circularInertialVelocity,
       rupturedNow: false
     };
   }
 
-  return { collided: false, impactVelocityKmPerDay: 0, rupturedNow: false };
+  return {
+    collided: false,
+    rocheDisintegrated: false,
+    impactVelocityKmPerDay: 0,
+    rupturedNow: false
+  };
 }
 
 export function applyBaselineMoonVelocity(state: SimulationState): void {
@@ -195,7 +203,12 @@ export function stepBinaryHillRK4(
   dtDays: number
 ): BinaryStepResult {
   if (state.status === OrbitStatus.Collided || dtDays <= 0) {
-    return { collided: false, impactVelocityKmPerDay: 0, rupturedNow: false };
+    return {
+      collided: false,
+      rocheDisintegrated: false,
+      impactVelocityKmPerDay: 0,
+      rupturedNow: false
+    };
   }
 
   const muVal = getBinaryMuKm3PerDay2(state);
@@ -254,6 +267,7 @@ export function stepBinaryHillRK4(
       state.rel = { x, y, z, vx, vy, vz };
       return {
         collided: true,
+        rocheDisintegrated: false,
         impactVelocityKmPerDay: Math.hypot(vx, vy, vz),
         rupturedNow: false
       };
@@ -293,8 +307,33 @@ export function stepBinaryHillRK4(
     state.status = OrbitStatus.Stable;
   }
 
+  if (state.status !== OrbitStatus.Ruptured) {
+    const rocheStress = computeRocheDisruptionIntensity(state);
+    if (rocheStress > 0.02) {
+      const breakupRatePerDay = 0.04 + 0.12 * Math.pow(rocheStress, 1.2);
+      state.rocheBreakupProgress = Math.min(
+        1,
+        state.rocheBreakupProgress + dtDays * breakupRatePerDay
+      );
+      if (state.rocheBreakupProgress >= 1) {
+        return {
+          collided: false,
+          rocheDisintegrated: true,
+          impactVelocityKmPerDay: Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz),
+          rupturedNow: false
+        };
+      }
+    } else if (state.rocheBreakupProgress > 0) {
+      state.rocheBreakupProgress = Math.max(
+        0,
+        state.rocheBreakupProgress - dtDays * 0.08
+      );
+    }
+  }
+
   return {
     collided: false,
+    rocheDisintegrated: false,
     impactVelocityKmPerDay: 0,
     rupturedNow: state.status === OrbitStatus.Ruptured && prevStatus !== OrbitStatus.Ruptured
   };

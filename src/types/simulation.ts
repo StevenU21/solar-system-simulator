@@ -1,6 +1,7 @@
 import {
   CameraMode,
   ClimateScenario,
+  CollisionRegime,
   OrbitStatus,
   SolarPhase,
   TimeScale
@@ -158,6 +159,21 @@ export interface CollisionMetrics {
   impactVelocityKmS: number;
   energyJoules: number;
   chicxulubEquivalent: number;
+  regime: CollisionRegime;
+  energyToBindingRatio: number;
+  massRatio: number;
+  impactObliquity: number;
+  rocheLimitKm: number;
+  initialTempC: number;
+  coolingScale: number;
+  atmoRetentionFactor: number;
+  waterSurvivalFactor: number;
+  debrisMassScale: number;
+  protoMoonMassRatio: number;
+  protoMoonRadiusRatio: number;
+  escapeFraction: number;
+  accretedMassEarth: number;
+  spinBoostFactor: number;
   timer: number;
   shake: number;
   postCollisionYears: number;
@@ -461,6 +477,8 @@ export interface TelemetrySnapshot {
   earthRotationPeriodHours: number;
   earthRotationSpeedKmH: number;
   earthEscapeVelocityKmS: number;
+  rocheLimitKm: number;
+  rocheDisruptionIntensity: number;
   wind: PlanetaryWindInfo;
 }
 

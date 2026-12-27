@@ -1,6 +1,11 @@
 import { CLIMATE_SCENARIOS } from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
-import { ClimateScenario, OrbitStatus, SolarPhase } from '../../config/enums';
+import {
+  ClimateScenario,
+  CollisionRegime,
+  OrbitStatus,
+  SolarPhase
+} from '../../config/enums';
 import { isAtmosphereVacuum } from '../../physics/climateEngine';
 import { getSolarPhaseLabel } from '../../physics/solarEvolution';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
@@ -177,11 +182,41 @@ const STORY_RULES: readonly StoryRule[] = Object.freeze([
     }
   },
   {
+    when: (_s, t) => t.rocheDisruptionIntensity > 0.08,
+    render: (_s, t) => ({
+      title: 'Límite de Roche superado',
+      text: `Las fuerzas de marea (${Math.round(t.rocheDisruptionIntensity * 100)}%) están desgarrando la Luna en una corriente de escombros antes del impacto.`,
+      borderClass: 'border-l-red-400'
+    })
+  },
+  {
     when: (s) => s.status === OrbitStatus.Collided,
     render: (s) => {
       const temp = s.climate.tempC;
       const proto = s.collision.protoMoonProgress;
+      const regime = s.collision.regime;
       if (temp > 525) {
+        if (regime === CollisionRegime.RegionalMelt) {
+          return {
+            title: 'Impacto absorbido por la gravedad',
+            text: `Fusión superficial (${Math.round(temp)} °C): la alta gravedad retiene atmósfera y deja un anillo tenue.`,
+            borderClass: 'border-l-[#f4b860]'
+          };
+        }
+        if (regime === CollisionRegime.GiantSynestia) {
+          return {
+            title: 'Sinestia incandescente (tipo Theia)',
+            text: `El impacto masivo superó ${Math.round(temp)} °C, aceleró el día y lanzó un gran disco de escombros.`,
+            borderClass: 'border-l-red-400'
+          };
+        }
+        if (regime === CollisionRegime.CatastrophicDisruption) {
+          return {
+            title: 'Disrupción catastrófica',
+            text: `Energía comparable al enlace gravitacional: gran escape de masa y pérdida severa de volátiles.`,
+            borderClass: 'border-l-red-400'
+          };
+        }
         return {
           title: 'Océano de magma global',
           text: `La Luna formó un anillo incandescente; la Tierra brilla sobre 525 °C en ${s.solar.rAU.toFixed(2)} UA.`,
@@ -190,8 +225,14 @@ const STORY_RULES: readonly StoryRule[] = Object.freeze([
       }
       if (s.climate.lifeProb >= 15) {
         return {
-          title: 'Tierra renacida con Proto-Luna',
-          text: 'La biosfera resurge sobre los océanos mientras el anillo se disipa y la Proto-Luna migra hacia afuera.',
+          title:
+            s.collision.protoMoonMassRatio >= 0.04
+              ? 'Tierra renacida con Proto-Luna'
+              : 'Tierra renacida con anillo',
+          text:
+            s.collision.protoMoonMassRatio >= 0.04
+              ? 'La biosfera resurge sobre los océanos mientras el anillo se disipa y la Proto-Luna migra hacia afuera.'
+              : 'La biosfera resurge sobre los océanos bajo un fino anillo residual sin satélite.',
           borderClass: 'border-l-emerald-400'
         };
       }
@@ -418,6 +459,10 @@ const MOON_HINT_RULES: readonly HintRule[] = Object.freeze([
     render: () => 'Anillo lunar caliente enfriándose rápido hacia roca gris.'
   },
   {
+    when: (s) => s.status === OrbitStatus.Collided && s.collision.protoMoonMassRatio < 0.04,
+    render: () => 'El anillo fue demasiado tenue para formar una nueva luna.'
+  },
+  {
     when: (s) => s.status === OrbitStatus.Collided && s.collision.protoMoonProgress >= 0.25,
     render: (s) =>
       `Más allá del límite de Roche se agrupa una Proto-Luna (${Math.round(s.collision.protoMoonProgress * 100)}%).`
@@ -425,6 +470,11 @@ const MOON_HINT_RULES: readonly HintRule[] = Object.freeze([
   {
     when: (s) => s.status === OrbitStatus.Collided,
     render: () => 'Restos lunares enfriados formando un anillo rocoso cada vez más fino.'
+  },
+  {
+    when: (_s, t) => t.rocheDisruptionIntensity > 0.08,
+    render: () =>
+      'Límite de Roche superado: las fuerzas de marea están desgarrando la Luna antes del impacto.'
   },
   {
     when: (s) => s.status === OrbitStatus.Ruptured,

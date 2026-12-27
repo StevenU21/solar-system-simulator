@@ -5,6 +5,7 @@ import {
   getProtoMoonRecessionProgress,
   hasActiveProtoMoon
 } from '../physics/orbitalMath';
+import { createDefaultCollisionMetrics } from '../state/simulationState';
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { getMaxSafeLocalOrbitUnits, SceneContext } from './sceneSetup';
@@ -119,13 +120,7 @@ export function clearCollisionDebris(
   effects.shockwaveSphere = null;
   effects.shockwaveRing = null;
   effects.flashLight = null;
-  state.collision.timer = 0;
-  state.collision.shake = 0;
-  state.collision.postCollisionYears = 0;
-  state.collision.protoMoonProgress = 0;
-  state.collision.protoMoonAngleRad = -1.15;
-  state.collision.ringRemaining = 1.0;
-  state.collision.bioRecovery = 0;
+  state.collision = createDefaultCollisionMetrics();
 
   ctx.earthMesh.visible = true;
   ctx.earthMesh.material.emissive.setHex(0x0b1729);
@@ -133,12 +128,15 @@ export function clearCollisionDebris(
   ctx.earthAtmoMesh.visible = true;
   ctx.earthTideBulge.visible = true;
   ctx.moonMesh.visible = true;
+  ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
+  ctx.moonMesh.material.emissive.setHex(0x111827);
+  ctx.moonMesh.material.emissiveIntensity = 0.24;
 }
 
 export function spawnCollisionDebris(
   ctx: SceneContext,
   effects: CollisionEffectsState,
-  earthRadius: number
+  state: SimulationState
 ): void {
   if (effects.debrisGroup) {
     ctx.earthSystemGroup.remove(effects.debrisGroup);
@@ -149,6 +147,13 @@ export function spawnCollisionDebris(
   const ownedMaterials: THREE.Material[] = [];
   const ownedTextures: THREE.Texture[] = [];
   const rand = createSeededRandom(42071);
+  const coll = state.collision;
+  const debrisScale = Math.max(0.35, Math.min(2.4, coll.debrisMassScale));
+  const ringScaleClamped = Math.min(1.6, debrisScale);
+  const escapeFrac = Math.max(0.04, Math.min(0.65, coll.escapeFraction));
+  const escapingThresholdIdx = Math.max(12, Math.round(64 * (1 - escapeFrac)));
+  const ringOuterFactor = 2.5 + 0.9 * ringScaleClamped;
+  const flashPeak = 11.0 * debrisScale;
 
   ctx.earthMesh.visible = true;
   ctx.earthAtmoMesh.visible = true;
@@ -162,16 +167,16 @@ export function spawnCollisionDebris(
   debrisGroup.position.set(0, 0, 0);
   ctx.earthSystemGroup.add(debrisGroup);
 
-  const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * earthRadius;
+  const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
 
-  const flashLight = new THREE.PointLight(0xffedd5, 11.0, 55, 0);
+  const flashLight = new THREE.PointLight(0xffedd5, flashPeak, 55 + debrisScale * 22, 0);
   debrisGroup.add(flashLight);
 
   const shockwaveSphereGeo = new THREE.SphereGeometry(earthVisR * 0.95, 24, 24);
   const shockwaveSphereMat = new THREE.MeshBasicMaterial({
     color: 0xfef08a,
     transparent: true,
-    opacity: 0.9,
+    opacity: Math.min(1.0, 0.72 + 0.2 * ringScaleClamped),
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -185,7 +190,7 @@ export function spawnCollisionDebris(
     color: 0xf97316,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: 0.85,
+    opacity: Math.min(1.0, 0.65 + 0.25 * ringScaleClamped),
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -196,7 +201,7 @@ export function spawnCollisionDebris(
   debrisGroup.add(shockwaveRing);
 
   const debrisRingTex = createDebrisRingTexture();
-  const debrisRingGeo = new THREE.RingGeometry(earthVisR * 1.48, earthVisR * 3.15, 72);
+  const debrisRingGeo = new THREE.RingGeometry(earthVisR * 1.48, earthVisR * ringOuterFactor, 72);
   const debrisRingMat = new THREE.MeshBasicMaterial({
     map: debrisRingTex,
     color: 0xf97316,
@@ -216,8 +221,12 @@ export function spawnCollisionDebris(
   ringPlane.rotation.x = RING_TILT_X - Math.PI / 2;
   debrisGroup.add(ringPlane);
 
-  const protoMoonBaseOrbitRadius = earthVisR * 3.25;
-  const protoMoonGeo = new THREE.SphereGeometry(VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.58, 28, 28);
+  const protoMoonBaseOrbitRadius = earthVisR * Math.max(2.9, ringOuterFactor * 1.03);
+  const protoMoonGeo = new THREE.SphereGeometry(
+    VISUAL_SCALES.MOON_VISUAL_RADIUS * Math.max(0.2, coll.protoMoonRadiusRatio),
+    28,
+    28
+  );
   const protoMoonMat = new THREE.MeshStandardMaterial({
     map: ctx.moonTexture,
     emissive: 0x111827,
@@ -235,6 +244,7 @@ export function spawnCollisionDebris(
   const fragmentGeometry = new THREE.DodecahedronGeometry(0.16, 0);
   ownedGeometries.push(fragmentGeometry);
   const fragments: DebrisFragment[] = [];
+  const fragSizeBoost = 0.7 + 0.35 * debrisScale;
   for (let i = 0; i < 64; i++) {
     const isHotter = rand() > 0.35;
     const hotColor = new THREE.Color(isHotter ? 0xea580c : 0xc2410c);
@@ -247,7 +257,7 @@ export function spawnCollisionDebris(
     });
     ownedMaterials.push(material);
     const mesh = new THREE.Mesh(fragmentGeometry, material);
-    const scale = 0.4 + rand() * 1.1;
+    const scale = (0.4 + rand() * 1.1) * fragSizeBoost;
     const baseScale = new THREE.Vector3(
       scale,
       scale * (0.55 + rand() * 0.5),
@@ -256,12 +266,12 @@ export function spawnCollisionDebris(
     mesh.scale.copy(baseScale);
 
     const orbitAngle = rand() * Math.PI * 2;
-    const orbitRadius = earthVisR * (1.45 + rand() * 1.7);
+    const orbitRadius = earthVisR * (1.45 + rand() * (ringOuterFactor - 1.45));
     const orbitSpeed = 0.72 / Math.sqrt(Math.max(1, orbitRadius));
-    const heightOffset = (rand() - 0.5) * earthVisR * 0.32;
-    const escaping = i >= 54;
+    const heightOffset = (rand() - 0.5) * earthVisR * (0.28 + 0.14 * ringScaleClamped);
+    const escaping = i >= escapingThresholdIdx;
 
-    const escapeSpeed = 2.6 + rand() * 3.8;
+    const escapeSpeed = (2.6 + rand() * 3.8) * (0.75 + 0.35 * ringScaleClamped);
     const escapeVelocity = new THREE.Vector3(
       Math.cos(orbitAngle) * escapeSpeed,
       (rand() - 0.5) * escapeSpeed * 0.4,
@@ -308,10 +318,10 @@ export function spawnCollisionDebris(
 
   for (let i = 0; i < particleCount; i++) {
     const angle = rand() * Math.PI * 2;
-    const radius = earthVisR * (1.42 + rand() * 1.75);
-    const height = (rand() - 0.5) * earthVisR * 0.28;
+    const radius = earthVisR * (1.42 + rand() * (ringOuterFactor - 1.4));
+    const height = (rand() - 0.5) * earthVisR * (0.24 + 0.14 * ringScaleClamped);
     const speed = 0.78 / Math.sqrt(Math.max(1, radius));
-    const isEscaping = rand() < 0.14 ? 1 : 0;
+    const isEscaping = rand() < escapeFrac ? 1 : 0;
 
     particleAngles[i] = angle;
     particleRadii[i] = radius;
@@ -319,7 +329,7 @@ export function spawnCollisionDebris(
     particleHeights[i] = height;
     particleEscaping[i] = isEscaping;
 
-    const eSpeed = 2.0 + rand() * 5.2;
+    const eSpeed = (2.0 + rand() * 5.2) * (0.75 + 0.35 * ringScaleClamped);
     particleEscapeVels.push(
       new THREE.Vector3(
         Math.cos(angle) * eSpeed,
@@ -410,33 +420,46 @@ export function stepCollisionDebris(
   state.collision.timer += dtSec;
   const t = state.collision.timer;
   const age = state.collision.postCollisionYears;
-  const ringHeat = Math.exp(-age / 9.0);
+  const ringHeat = Math.exp(-age / (9.0 * Math.max(0.25, state.collision.coolingScale)));
   const coolProgress = 1 - ringHeat;
   const ringRemaining = state.collision.ringRemaining;
   const protoProgress = state.collision.protoMoonProgress;
   const recession = getProtoMoonRecessionProgress(state);
+  const debrisScale = Math.max(0.35, Math.min(2.4, state.collision.debrisMassScale));
+  const ringScaleClamped = Math.min(1.5, debrisScale);
+  const boundFragCount = Math.max(
+    12,
+    Math.round(64 * (1 - Math.max(0.04, Math.min(0.65, state.collision.escapeFraction))))
+  );
   const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
   const maxSafeLocal = getMaxSafeLocalOrbitUnits(state);
-  const ringOuter = earthVisR * 3.15;
+  const ringOuter = earthVisR * (2.5 + 0.9 * Math.min(1.6, debrisScale));
   const groupScale = Math.min(1, maxSafeLocal / Math.max(0.1, ringOuter));
   effects.debrisGroup.scale.setScalar(groupScale);
 
   if (effects.flashLight) {
-    effects.flashLight.intensity = Math.max(0, 11.0 * Math.exp(-t * 1.9));
+    effects.flashLight.intensity = Math.max(0, 11.0 * debrisScale * Math.exp(-t * 1.9));
   }
   if (effects.shockwaveSphere) {
-    const s = 1 + t * 6.5;
+    const s = 1 + t * (5.2 + 1.8 * ringScaleClamped);
     effects.shockwaveSphere.scale.set(s, s, s);
-    effects.shockwaveSphere.material.opacity = Math.max(0, 0.9 * Math.exp(-t * 1.6));
+    effects.shockwaveSphere.material.opacity = Math.max(
+      0,
+      Math.min(1, 0.72 + 0.2 * ringScaleClamped) * Math.exp(-t * 1.6)
+    );
   }
   if (effects.shockwaveRing) {
-    const sr = 1 + t * 7.8;
+    const sr = 1 + t * (6.2 + 2.1 * ringScaleClamped);
     effects.shockwaveRing.scale.set(sr, sr, 1);
-    effects.shockwaveRing.material.opacity = Math.max(0, 0.85 * Math.exp(-t * 0.8));
+    effects.shockwaveRing.material.opacity = Math.max(
+      0,
+      Math.min(1, 0.65 + 0.25 * ringScaleClamped) * Math.exp(-t * 0.8)
+    );
   }
   if (effects.debrisRing) {
     const fadeIn = Math.min(1, Math.max(0, (t - 0.3) * 0.45));
-    effects.debrisRing.material.opacity = fadeIn * 0.62 * ringRemaining;
+    const maxOpacity = Math.min(0.92, 0.42 + 0.24 * ringScaleClamped);
+    effects.debrisRing.material.opacity = fadeIn * maxOpacity * ringRemaining;
     effects.debrisRing.material.color.copy(HOT_RING_COLOR).lerp(COOL_RING_COLOR, coolProgress);
     effects.debrisRing.rotation.z += dtSec * 0.14;
   }
@@ -471,7 +494,7 @@ export function stepCollisionDebris(
       fragment.escapeVelocity.multiplyScalar(Math.exp(-dtSec * 0.18));
       fragment.mesh.visible = ringRemaining > 0.25;
     } else {
-      fragment.mesh.visible = i / 54 <= ringRemaining * 1.15;
+      fragment.mesh.visible = i / boundFragCount <= ringRemaining * 1.15;
       fragment.orbitAngle += fragment.orbitSpeed * dtSec;
       const targetX = Math.cos(fragment.orbitAngle) * fragment.orbitRadius;
       const targetZ = Math.sin(fragment.orbitAngle) * fragment.orbitRadius;

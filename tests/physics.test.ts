@@ -1,6 +1,6 @@
 import { SOLAR_PLANETS } from '../src/config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../src/config/constants';
-import { ClimateScenario, OrbitStatus, SolarEventMode, SolarPhase } from '../src/config/enums';
+import { ClimateScenario, CollisionRegime, OrbitStatus, SolarEventMode, SolarPhase } from '../src/config/enums';
 import {
   AsteroidBeltState,
   createInitialAsteroidBelt,
@@ -17,8 +17,13 @@ import {
   applyBaselineMoonVelocity,
   applySecularTidalCircularization,
   resetBinaryOrbit,
+  setCollisionCourseVelocity,
   stepBinaryHillRK4
 } from '../src/physics/binaryOrbit';
+import {
+  applyPostCollisionBodyChanges,
+  calculateCollisionMetrics
+} from '../src/physics/collisionPhysics';
 import {
   completeIceCometNow,
   computeClimateVisualFactors,
@@ -34,9 +39,12 @@ import { launchIntruderStar, stepIntruderStarRK4 } from '../src/physics/intruder
 import {
   computeAlphaCentauriOrbit,
   computePlanetInspectorTelemetry,
+  computeRocheDisruptionIntensity,
   computeTelemetrySnapshot,
+  getCollisionLimitKm,
   getHillRadiusKm,
   getProtoMoonDistanceKm,
+  getRocheDisruptionLimitKm,
   hasActiveProtoMoon
 } from '../src/physics/orbitalMath';
 import {
@@ -438,6 +446,223 @@ runTest('Colisión lunar, punto de Draper y Proto-Luna (600 años)', () => {
   assert(
     getProtoMoonDistanceKm(state) < getHillRadiusKm(state),
     'La Proto-Luna debe permanecer dentro de la Esfera de Hill'
+  );
+});
+
+runTest('Colisión diferenciada: Súper-Tierra absorbe el impacto vs Tierra base', () => {
+  const base = createBaselineState(1.0);
+  setCollisionCourseVelocity(base);
+  for (let i = 0; i < 600; i++) {
+    const res = stepBinaryHillRK4(base, 0.25);
+    if (res.collided) {
+      base.collision = calculateCollisionMetrics(base, res.impactVelocityKmPerDay);
+      break;
+    }
+  }
+  assert(
+    base.collision.regime === CollisionRegime.GlobalMagma,
+    `Régimen base esperado global_magma, obtenido ${base.collision.regime}`
+  );
+
+  const superEarth = createBaselineState(1.0);
+  superEarth.earthMass = 4.5;
+  superEarth.earthRadius = 1.55;
+  resetBinaryOrbit(superEarth);
+  setCollisionCourseVelocity(superEarth);
+  for (let i = 0; i < 600; i++) {
+    const res = stepBinaryHillRK4(superEarth, 0.25);
+    if (res.collided) {
+      superEarth.collision = calculateCollisionMetrics(
+        superEarth,
+        res.impactVelocityKmPerDay
+      );
+      break;
+    }
+  }
+  assert(
+    superEarth.collision.regime === CollisionRegime.RegionalMelt,
+    `Régimen Súper-Tierra esperado regional_melt, obtenido ${superEarth.collision.regime}`
+  );
+  assert(
+    superEarth.collision.energyJoules > base.collision.energyJoules,
+    'Súper-Tierra libera más Joules totales por mayor velocidad de escape'
+  );
+  assert(
+    superEarth.collision.energyToBindingRatio < base.collision.energyToBindingRatio,
+    'Súper-Tierra debe tener menor E/U_g que la Tierra normal'
+  );
+  assert(
+    superEarth.collision.initialTempC < 2000,
+    `Temperatura inicial Súper-Tierra esperada < 2000 °C, obtenida ${superEarth.collision.initialTempC}`
+  );
+  assert(
+    superEarth.collision.coolingScale < base.collision.coolingScale,
+    'Súper-Tierra debe enfriarse más rápido (menor coolingScale)'
+  );
+  assert(
+    superEarth.collision.atmoRetentionFactor > base.collision.atmoRetentionFactor,
+    'Súper-Tierra debe retener mejor la atmósfera'
+  );
+  assert(
+    superEarth.collision.protoMoonMassRatio < base.collision.protoMoonMassRatio,
+    'Súper-Tierra debe formar una Proto-Luna más pequeña que la Tierra base'
+  );
+});
+
+runTest('Colisión diferenciada: Súper-Luna (tipo Theia) crea sinestia y acelera rotación', () => {
+  const state = createBaselineState(1.0);
+  state.moonMassMultiplier = 9.0;
+  state.moonRadiusMultiplier = Math.pow(9.0, 0.305);
+  resetBinaryOrbit(state);
+  setCollisionCourseVelocity(state);
+  let impactV = 0;
+  for (let i = 0; i < 600; i++) {
+    const res = stepBinaryHillRK4(state, 0.25);
+    if (res.collided) {
+      impactV = res.impactVelocityKmPerDay;
+      break;
+    }
+  }
+  const metrics = calculateCollisionMetrics(state, impactV);
+  state.collision = metrics;
+  const prevRot = state.earthRotationMultiplier;
+  const prevMass = state.earthMass;
+  applyPostCollisionBodyChanges(state, metrics);
+
+  assert(
+    metrics.regime === CollisionRegime.GiantSynestia,
+    `Régimen Súper-Luna esperado giant_synestia, obtenido ${metrics.regime}`
+  );
+  assert(
+    metrics.initialTempC > 3000,
+    `Temperatura inicial Theia esperada > 3000 °C, obtenida ${metrics.initialTempC}`
+  );
+  assert(
+    metrics.coolingScale > 1.2,
+    `Súper-Luna debe enfriar más lento (coolingScale=${metrics.coolingScale.toFixed(2)})`
+  );
+  assert(
+    metrics.protoMoonMassRatio > 0.5,
+    `Proto-Luna tipo Theia esperada > 0.5× Luna, obtenida ${metrics.protoMoonMassRatio.toFixed(2)}`
+  );
+  assert(
+    metrics.accretedMassEarth > 0.03 && state.earthMass > prevMass + 0.03,
+    'La Tierra debe acrecer masa medible tras el impacto tipo Theia'
+  );
+  assert(
+    state.earthRotationMultiplier > prevRot * 1.15,
+    `La rotación debe acelerarse tras impacto oblicuo masivo (${prevRot.toFixed(2)} -> ${state.earthRotationMultiplier.toFixed(2)})`
+  );
+});
+
+runTest('Colisión diferenciada: Disrupción catastrófica (Marte + Súper-Luna 12×)', () => {
+  const state = createBaselineState(1.0);
+  state.earthMass = 0.11;
+  state.earthRadius = 0.53;
+  state.moonMassMultiplier = 12.0;
+  state.moonRadiusMultiplier = Math.pow(12.0, 0.305);
+  resetBinaryOrbit(state);
+  setCollisionCourseVelocity(state);
+  let impactV = 0;
+  for (let i = 0; i < 600; i++) {
+    const res = stepBinaryHillRK4(state, 0.25);
+    if (res.collided) {
+      impactV = res.impactVelocityKmPerDay;
+      break;
+    }
+  }
+  const metrics = calculateCollisionMetrics(state, impactV);
+  state.collision = metrics;
+  const prevMass = state.earthMass;
+  const prevRadius = state.earthRadius;
+  applyPostCollisionBodyChanges(state, metrics);
+  initializePostCollisionClimate(state);
+
+  assert(
+    metrics.regime === CollisionRegime.CatastrophicDisruption,
+    `Régimen esperado catastrophic_disruption, obtenido ${metrics.regime}`
+  );
+  assert(
+    metrics.escapeFraction > 0.35,
+    `Fracción de escape esperada > 0.35, obtenida ${metrics.escapeFraction.toFixed(3)}`
+  );
+  assert(
+    metrics.waterSurvivalFactor < 0.3,
+    `Supervivencia hídrica esperada < 0.30, obtenida ${metrics.waterSurvivalFactor.toFixed(3)}`
+  );
+  assert(
+    state.climate.waterInventory < 0.3,
+    `Inventario de agua post-disrupción esperado < 0.30, obtenido ${state.climate.waterInventory.toFixed(3)}`
+  );
+  assert(
+    state.earthMass > prevMass * 1.4 && state.earthRadius > prevRadius * 1.1,
+    'El cuerpo primario debe aumentar sustancialmente masa y radio al absorber la Súper-Luna'
+  );
+});
+
+runTest('Distancia/oblicuidad y límite de Roche dependiente de densidad', () => {
+  const near = createBaselineState(1.0);
+  near.initialDistanceDL = 0.4;
+  resetBinaryOrbit(near);
+  setCollisionCourseVelocity(near);
+  let nearV = 0;
+  for (let i = 0; i < 400; i++) {
+    const res = stepBinaryHillRK4(near, 0.1);
+    if (res.collided) {
+      nearV = res.impactVelocityKmPerDay;
+      break;
+    }
+  }
+  const nearMetrics = calculateCollisionMetrics(near, nearV);
+
+  const far = createBaselineState(1.0);
+  far.initialDistanceDL = 3.5;
+  resetBinaryOrbit(far);
+  setCollisionCourseVelocity(far);
+  let farV = 0;
+  for (let i = 0; i < 2000; i++) {
+    const res = stepBinaryHillRK4(far, 0.25);
+    if (res.collided) {
+      farV = res.impactVelocityKmPerDay;
+      break;
+    }
+  }
+  const farMetrics = calculateCollisionMetrics(far, farV);
+
+  assert(
+    farMetrics.impactVelocityKmS > nearMetrics.impactVelocityKmS,
+    `Caer desde 3.5× DL (${farMetrics.impactVelocityKmS.toFixed(3)} km/s) debe impactar más rápido que desde 0.4× DL (${nearMetrics.impactVelocityKmS.toFixed(3)} km/s)`
+  );
+  assert(
+    farMetrics.impactObliquity > nearMetrics.impactObliquity,
+    `Caer desde 3.5× DL (${farMetrics.impactObliquity.toFixed(3)}) debe ser más oblicuo que desde 0.4× DL (${nearMetrics.impactObliquity.toFixed(3)})`
+  );
+
+  const compact = createBaselineState(1.0);
+  compact.earthMass = 1.0;
+  compact.earthRadius = 0.5;
+  resetBinaryOrbit(compact);
+  const compactRoche = getRocheDisruptionLimitKm(compact);
+  const compactColl = getCollisionLimitKm(compact);
+  compact.rel.x = (compactColl + compactRoche) * 0.5;
+  compact.rel.y = 0;
+  compact.rel.z = 0;
+  const compactStress = computeRocheDisruptionIntensity(compact);
+
+  const puffy = createBaselineState(1.0);
+  puffy.earthMass = 1.0;
+  puffy.earthRadius = 2.5;
+  resetBinaryOrbit(puffy);
+  const puffyRoche = getRocheDisruptionLimitKm(puffy);
+  const puffyStress = computeRocheDisruptionIntensity(puffy);
+
+  assert(
+    compactRoche > compactColl && compactStress > 0.3,
+    `Tierra compacta debe activar disrupción de Roche (roche=${Math.round(compactRoche)}, coll=${Math.round(compactColl)}, stress=${compactStress.toFixed(2)})`
+  );
+  assert(
+    puffyRoche === 0 && puffyStress === 0,
+    `Tierra muy poco densa (2.5 R⊕) no debe activar disrupción antes del contacto (roche=${puffyRoche}, stress=${puffyStress})`
   );
 });
 

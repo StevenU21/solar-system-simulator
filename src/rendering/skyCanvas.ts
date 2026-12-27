@@ -4,6 +4,7 @@ import {
   ICE_COMET_IMPACT_SEC,
   isAtmosphereVacuum
 } from '../physics/climateEngine';
+import { computeRocheDisruptionIntensity } from '../physics/orbitalMath';
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import {
@@ -17,7 +18,8 @@ import {
   drawDebrisRingArch,
   drawImpactBlastOverlay,
   drawMagmaSkyAtmosphere,
-  drawMoltenEjectaRain
+  drawMoltenEjectaRain,
+  drawRocheTidalStreaks
 } from './sky/skyImpactLayers';
 import {
   drawAlphaCentauriEventInSky,
@@ -51,8 +53,9 @@ const SKY_REFRESH_RULES: ReadonlyArray<(state: SimulationState) => boolean> = Ob
     (state.collision.timer < 6.0 || state.climate.tempC > 460),
   (state) =>
     state.status !== OrbitStatus.Collided &&
-    Math.hypot(state.rel.x, state.rel.y, state.rel.z) <
-      PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.22,
+    (computeRocheDisruptionIntensity(state) > 0.02 ||
+      Math.hypot(state.rel.x, state.rel.y, state.rel.z) <
+        PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.22),
   (state) =>
     state.alphaCentauri.active &&
     state.alphaCentauri.phase !== SolarPhase.MainSequence,
@@ -291,10 +294,23 @@ export function renderSkyPreview(
     drawSkyComet(ctx, w, h, state);
   }
 
-  const ringHeat = isCollided ? Math.exp(-state.collision.postCollisionYears / 9.0) : 0;
+  const ringHeat = isCollided
+    ? Math.exp(-state.collision.postCollisionYears / (9.0 * Math.max(0.25, state.collision.coolingScale)))
+    : 0;
   const ringRemaining = isCollided ? state.collision.ringRemaining : 0;
+  const debrisMassScale = isCollided ? state.collision.debrisMassScale : 1.0;
   if (isCollided) {
-    drawDebrisRingArch(ctx, w, h, state, isFreshImpact, ringHeat, ringRemaining, noSunlight);
+    drawDebrisRingArch(
+      ctx,
+      w,
+      h,
+      state,
+      isFreshImpact,
+      ringHeat,
+      ringRemaining,
+      noSunlight,
+      debrisMassScale
+    );
   }
 
   if (isCollided && (magmaIntensity > 0.06 || isFreshImpact)) {
@@ -344,6 +360,17 @@ export function renderSkyPreview(
     approachGlow
   });
 
+  if (!isCollided && telemetry.rocheDisruptionIntensity > 0.05) {
+    drawRocheTidalStreaks(
+      ctx,
+      layout.targetX,
+      layout.targetY,
+      layout.drawRadius,
+      telemetry.rocheDisruptionIntensity,
+      animTimeSec
+    );
+  }
+
   if (asteroidSootIntensity > 0.04) {
     drawSootForegroundVeil(ctx, w, h, asteroidSootIntensity, sootTimeSec);
   }
@@ -387,7 +414,7 @@ export function renderSkyPreview(
   );
 
   if (isFreshImpact) {
-    drawImpactBlastOverlay(ctx, w, h, state.collision.timer);
+    drawImpactBlastOverlay(ctx, w, h, state.collision.timer, debrisMassScale);
   }
 
   if (isFreshAsteroidBlast) {

@@ -13,6 +13,7 @@ import {
 } from '../physics/climateEngine';
 import {
   computePlanetaryWind,
+  computeRocheDisruptionIntensity,
   computeTidalMultiplier,
   getBinaryMuKm3PerDay2,
   getEarthRotationPeriodHours,
@@ -89,6 +90,7 @@ function syncPlanetRingsOpacity(ctx: SceneContext, state: SimulationState): void
 }
 
 const moonWorldPosScratch = new THREE.Vector3();
+const earthWorldPosScratch = new THREE.Vector3();
 
 export function syncSolarVisuals(
   ctx: SceneContext,
@@ -607,7 +609,23 @@ export function updateSceneTransforms(
     );
 
     const moonWorldPos = ctx.moonMesh.getWorldPosition(moonWorldPosScratch);
-    ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
+    const earthWorldPos = ctx.earthMesh.getWorldPosition(earthWorldPosScratch);
+    const rocheStress = computeRocheDisruptionIntensity(state);
+    if (rocheStress > 0.01) {
+      const baseR = state.moonRadiusMultiplier;
+      ctx.moonMesh.lookAt(earthWorldPos);
+      ctx.moonMesh.scale.set(
+        baseR * (1 - 0.24 * rocheStress),
+        baseR * (1 - 0.24 * rocheStress),
+        baseR * (1 + 0.55 * rocheStress)
+      );
+      ctx.moonMesh.material.emissive.setHex(0xd9480f);
+      ctx.moonMesh.material.emissiveIntensity = rocheStress * 0.65;
+    } else {
+      ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
+      ctx.moonMesh.material.emissive.setHex(0x111827);
+      ctx.moonMesh.material.emissiveIntensity = 0.24;
+    }
     ctx.moonMesh.visible =
       !state.solar.engulfed &&
       moonWorldPos.length() >
@@ -641,7 +659,9 @@ export function updateSceneTransforms(
         : 0;
     ctx.earthMesh.rotation.y += 0.72 * spinScale * dtSec;
     ctx.earthCloudMesh.rotation.y += (0.72 * spinScale + windDrift * 60) * dtSec;
-    ctx.moonMesh.rotation.y += 0.6 * dtSec;
+    if (rocheStress <= 0.01) {
+      ctx.moonMesh.rotation.y += 0.6 * dtSec;
+    }
 
     const rRel = Math.max(
       PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.2,
@@ -671,13 +691,14 @@ export function updateSceneTransforms(
     ctx.earthMesh.position.set(0, 0, 0);
     ctx.earthCloudMesh.position.set(0, 0, 0);
     ctx.earthAtmoMesh.position.set(0, 0, 0);
+    const spinScale = 23.9345 / Math.max(4, getEarthRotationPeriodHours(state));
     const wind = computePlanetaryWind(state);
     const windDrift =
       wind.surfaceSpeedKmH > 0
         ? Math.min(0.036, 0.0024 * Math.pow(wind.surfaceSpeedKmH / 32, 0.76))
         : 0;
-    ctx.earthMesh.rotation.y += 1.08 * dtSec;
-    ctx.earthCloudMesh.rotation.y += (1.08 + windDrift * 60) * dtSec;
+    ctx.earthMesh.rotation.y += 0.72 * spinScale * dtSec;
+    ctx.earthCloudMesh.rotation.y += (0.72 * spinScale + windDrift * 60) * dtSec;
   }
 
   const rHillVis = getHillRadiusKm(state) * kmToVis;

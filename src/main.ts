@@ -46,6 +46,7 @@ import {
 } from './rendering/collisionEffects';
 import { createCometVisuals } from './rendering/cometVisuals';
 import { createIceCometVisuals } from './rendering/iceCometVisuals';
+import { createRocheTidalVisuals } from './rendering/rocheTidalVisuals';
 import {
   createLabelsOverlay,
   updateLabelsOverlay
@@ -122,12 +123,14 @@ function bootstrap(): () => void {
   );
   const cometVisuals = createCometVisuals(sceneCtx, visualAbortController.signal);
   const iceCometVisuals = createIceCometVisuals(sceneCtx, visualAbortController.signal);
+  const rocheTidalVisuals = createRocheTidalVisuals(sceneCtx, visualAbortController.signal);
   const visuals = createVisualLayerRegistry({
     asteroidImpact: asteroidVisuals,
     solarStorm: solarStormVisuals,
     supernova: supernovaVisuals,
     comet: cometVisuals,
-    iceComet: iceCometVisuals
+    iceComet: iceCometVisuals,
+    rocheTidal: rocheTidalVisuals
   });
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);

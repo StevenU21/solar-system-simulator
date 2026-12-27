@@ -2,6 +2,7 @@ import { PHYSICS_CONSTANTS } from '../config/constants';
 import {
   CameraMode,
   ClimateScenario,
+  CollisionRegime,
   OrbitStatus,
   TimeScale
 } from '../config/enums';
@@ -16,7 +17,37 @@ import {
 import { createInitialSolarStormState } from '../physics/solarStorm';
 import { createInitialSupernovaState } from '../physics/supernova';
 import { createInitialSolarPlanetsState } from '../physics/solarPlanetsPhysics';
-import { ClimateState, SimulationState } from '../types/simulation';
+import { ClimateState, CollisionMetrics, SimulationState } from '../types/simulation';
+
+export function createDefaultCollisionMetrics(): CollisionMetrics {
+  return {
+    impactVelocityKmS: 0,
+    energyJoules: 0,
+    chicxulubEquivalent: 0,
+    regime: CollisionRegime.GlobalMagma,
+    energyToBindingRatio: 0.0158,
+    massRatio: PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES,
+    impactObliquity: 0.35,
+    rocheLimitKm: 18374,
+    initialTempC: 2250,
+    coolingScale: 1.0,
+    atmoRetentionFactor: 1.0,
+    waterSurvivalFactor: 1.0,
+    debrisMassScale: 1.0,
+    protoMoonMassRatio: 0.18,
+    protoMoonRadiusRatio: 0.58,
+    escapeFraction: 0.14,
+    accretedMassEarth: 0,
+    spinBoostFactor: 1.0,
+    timer: 0,
+    shake: 0,
+    postCollisionYears: 0,
+    protoMoonProgress: 0,
+    protoMoonAngleRad: -1.15,
+    ringRemaining: 1.0,
+    bioRecovery: 0
+  };
+}
 
 export function createInitialClimateState(): ClimateState {
   return {
@@ -76,18 +107,7 @@ export function createInitialSimulationState(): SimulationState {
     minDistanceKm: 0,
     maxDistanceKm: 0,
     status: OrbitStatus.Stable,
-    collision: {
-      impactVelocityKmS: 0,
-      energyJoules: 0,
-      chicxulubEquivalent: 0,
-      timer: 0,
-      shake: 0,
-      postCollisionYears: 0,
-      protoMoonProgress: 0,
-      protoMoonAngleRad: -1.15,
-      ringRemaining: 1.0,
-      bioRecovery: 0
-    },
+    collision: createDefaultCollisionMetrics(),
     paused: false,
     timeScale: TimeScale.Days,
     speedMultiplier: 1.0,

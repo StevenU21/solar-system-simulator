@@ -27,6 +27,7 @@ function getPrimaryHillRadiusKm(state: SimulationState): number {
 export function hasActiveProtoMoon(state: SimulationState): boolean {
   return (
     state.status === OrbitStatus.Collided &&
+    state.collision.protoMoonMassRatio >= 0.04 &&
     state.collision.protoMoonProgress >= PROTO_MOON_ACTIVE_THRESHOLD &&
     getPrimaryHillRadiusKm(state) >= 42000
   );
@@ -38,7 +39,12 @@ export function getProtoMoonRecessionProgress(state: SimulationState): number {
 
 export function getProtoMoonDistanceKm(state: SimulationState): number {
   const recession = getProtoMoonRecessionProgress(state);
-  const rawKm = (60000 + 115000 * Math.pow(recession, 0.65)) * state.earthRadius;
+  const rocheBaseKm = Math.max(
+    state.collision.rocheLimitKm * 2.1,
+    60000 * state.earthRadius
+  );
+  const rawKm =
+    rocheBaseKm + 115000 * state.earthRadius * Math.pow(recession, 0.65);
   const maxBoundKm = getPrimaryHillRadiusKm(state) * 0.78;
   return Math.max(36000 * state.earthRadius, Math.min(rawKm, maxBoundKm));
 }
@@ -46,7 +52,7 @@ export function getProtoMoonDistanceKm(state: SimulationState): number {
 export function getProtoMoonMassEarthUnits(state: SimulationState): number {
   return (
     PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES *
-    0.18 *
+    state.collision.protoMoonMassRatio *
     Math.pow(state.collision.protoMoonProgress, 1.5)
   );
 }
@@ -54,7 +60,7 @@ export function getProtoMoonMassEarthUnits(state: SimulationState): number {
 export function getProtoMoonRadiusKm(state: SimulationState): number {
   return (
     PHYSICS_CONSTANTS.MOON_RADIUS_KM *
-    0.58 *
+    state.collision.protoMoonRadiusRatio *
     (0.35 + 0.65 * state.collision.protoMoonProgress)
   );
 }
@@ -108,6 +114,55 @@ export function getCollisionLimitKm(state: SimulationState): number {
       VISUAL_SCALES.MOON_VISUAL_RADIUS * state.moonRadiusMultiplier) *
     (PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM / VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS);
   return Math.max((r1Km + r2Km) * 1.45, visualScaleKm * 0.92);
+}
+
+export function getFluidRocheLimitKm(state: SimulationState): number {
+  const earthDensity =
+    PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 *
+    (state.earthMass / Math.pow(Math.max(0.1, state.earthRadius), 3));
+  const moonMassEarth = getActiveMoonMassEarthUnits(state);
+  const moonRadiusEarth =
+    (PHYSICS_CONSTANTS.MOON_RADIUS_KM * state.moonRadiusMultiplier) /
+    PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
+  const moonDensity =
+    PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 *
+    (moonMassEarth / Math.pow(Math.max(0.01, moonRadiusEarth), 3));
+  return (
+    2.44 *
+    (state.earthRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM) *
+    Math.cbrt(earthDensity / Math.max(0.1, moonDensity))
+  );
+}
+
+export function getRocheDisruptionLimitKm(state: SimulationState): number {
+  const r1Km = state.earthRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
+  const r2Km = PHYSICS_CONSTANTS.MOON_RADIUS_KM * state.moonRadiusMultiplier;
+  const rocheRatio = getFluidRocheLimitKm(state) / Math.max(1, r1Km + r2Km);
+  if (rocheRatio <= 1.05) {
+    return 0;
+  }
+  const effectiveFactor = 1.0 + Math.min(1.15, (rocheRatio - 1.0) * 0.55);
+  return getCollisionLimitKm(state) * effectiveFactor;
+}
+
+export function computeRocheDisruptionIntensity(state: SimulationState): number {
+  if (
+    state.status === OrbitStatus.Collided ||
+    state.status === OrbitStatus.Ruptured ||
+    state.solar.engulfed
+  ) {
+    return 0;
+  }
+  const collisionLimitKm = getCollisionLimitKm(state);
+  const rocheDisruptionKm = getRocheDisruptionLimitKm(state);
+  if (rocheDisruptionKm <= collisionLimitKm) {
+    return 0;
+  }
+  const distKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
+  return Math.max(
+    0,
+    Math.min(1, (rocheDisruptionKm - distKm) / (rocheDisruptionKm - collisionLimitKm))
+  );
 }
 
 export function computeTidalMultiplier(
@@ -442,6 +497,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const earthEscapeVelocityKmS = state.solar.engulfed
     ? 0
     : 11.186 * Math.sqrt(state.earthMass / Math.max(0.1, state.earthRadius));
+  const rocheLimitKm = getFluidRocheLimitKm(state);
+  const rocheDisruptionIntensity = computeRocheDisruptionIntensity(state);
   const wind = computePlanetaryWind(state);
 
   const satelliteLabel = protoActive
@@ -484,6 +541,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     earthRotationPeriodHours,
     earthRotationSpeedKmH,
     earthEscapeVelocityKmS,
+    rocheLimitKm,
+    rocheDisruptionIntensity,
     wind
   };
 }

@@ -6,8 +6,10 @@ import { createAtmosphereMaterial } from './atmosphere';
 import {
   createDeepSpace,
   DeepSpaceContext,
+  disposeDeepSpace,
   refreshDeepSpaceTextures
 } from './deepSpace';
+import { disposeObjectTree } from './visualLayer';
 import {
   createPlanetTexture,
   createSolarPlanetTexture
@@ -80,6 +82,7 @@ export interface SceneContext {
   earthSurface: DynamicEarthSurface;
   earthCloudSurface: DynamicEarthSurface;
   moonTexture: THREE.CanvasTexture;
+  dispose: () => void;
 }
 
 function createOrbitRing(radiusUnits: number, colorHex: number, opacity: number): THREE.Line {
@@ -523,7 +526,28 @@ export function createSolarScene(
     deepSpace,
     earthSurface,
     earthCloudSurface,
-    moonTexture
+    moonTexture,
+    dispose: () => {
+      disposeDeepSpace(deepSpace);
+      scene.background = null;
+      starDotTexture.dispose();
+      sunTexture.dispose();
+      innerHaloTexture.dispose();
+      coronaTexture.dispose();
+      outerAuraTexture.dispose();
+      photonRingTexture.dispose();
+      accretionDiskTexture.dispose();
+      moonTexture.dispose();
+      earthSurface.texture.dispose();
+      earthCloudSurface.texture.dispose();
+      for (const planet of planets) {
+        planet.texture.dispose();
+      }
+      for (const child of [...scene.children]) {
+        disposeObjectTree(child);
+      }
+      renderer.dispose();
+    }
   };
 
   renderer.domElement.addEventListener(

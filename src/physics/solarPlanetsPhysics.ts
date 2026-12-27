@@ -28,8 +28,6 @@ export function createInitialSolarPlanetsState(): SolarPlanetBodyState[] {
       vzAU: -vCirc * cosA,
       angle: config.initialAngle,
       initialAU: config.au,
-      minAU: config.au,
-      maxAU: config.au,
       eccentricity: 0,
       closeEncounters: 0,
       encounterCooldownDays: 0,
@@ -70,8 +68,6 @@ export function repositionSolarPlanet(
   body.vxAU = -vCirc * sinA;
   body.vzAU = -vCirc * cosA;
   body.initialAU = safeAU;
-  body.minAU = safeAU;
-  body.maxAU = safeAU;
   body.eccentricity = 0;
   body.closeEncounters = 0;
   body.encounterCooldownDays = 0;
@@ -207,13 +203,6 @@ function finalizeBodyState(
   body.vxAU = vx;
   body.vzAU = vz;
   body.angle = Math.atan2(-z, x);
-
-  if (rNow < body.minAU) {
-    body.minAU = rNow;
-  }
-  if (rNow > body.maxAU) {
-    body.maxAU = rNow;
-  }
 
   const hAng = x * vz - z * vx;
   const eTerm = 1 + (2 * specificEnergy * hAng * hAng) / Math.max(1e-12, muSun * muSun);

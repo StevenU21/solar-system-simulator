@@ -1,5 +1,6 @@
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
 import { syncEarthProtectionButtons } from './controls/controlsSync';
+import { requireElement } from './dom';
 import { renderClimateTab } from './telemetry/climateTab';
 import {
   renderHeaderHud,
@@ -27,8 +28,13 @@ export function renderTelemetry(
   }
   renderPlanetInspector(state);
   renderLiveStoryAndHints(state, telemetry);
-  renderClimateTab(state, telemetry);
-  renderOrbitTab(state, telemetry);
-  renderPlanetsTab(state, telemetry);
-  renderSkyTab(state, telemetry);
+  if (!requireElement('tab-climate').classList.contains('hidden')) {
+    renderClimateTab(state, telemetry);
+  } else if (!requireElement('tab-orbit').classList.contains('hidden')) {
+    renderOrbitTab(state, telemetry);
+  } else if (!requireElement('tab-planets').classList.contains('hidden')) {
+    renderPlanetsTab(state, telemetry);
+  } else if (!requireElement('tab-sky').classList.contains('hidden')) {
+    renderSkyTab(state, telemetry);
+  }
 }

@@ -9,6 +9,7 @@ import {
   SolarPlanetConfig,
   TelemetrySnapshot
 } from '../types/simulation';
+import { isAtmosphereVacuum } from './climateEngine';
 import { computeIntruderFluxAt } from './intruderStar';
 
 const PROTO_MOON_ACTIVE_THRESHOLD = 0.15;
@@ -56,10 +57,6 @@ export function getProtoMoonRadiusKm(state: SimulationState): number {
     0.58 *
     (0.35 + 0.65 * state.collision.protoMoonProgress)
   );
-}
-
-export function getPrimaryMassEarthUnits(state: SimulationState): number {
-  return state.earthMass;
 }
 
 export function getActiveMoonMassEarthUnits(state: SimulationState): number {
@@ -261,7 +258,7 @@ export function computePlanetaryWind(state: SimulationState): PlanetaryWindInfo 
   }
 
   const atm = state.climate.atmosphere;
-  if (!state.atmosphereEnabled || atm < 0.05) {
+  if (isAtmosphereVacuum(state)) {
     return {
       surfaceSpeedKmH: 0,
       equivalentSpeedKmH: 0,

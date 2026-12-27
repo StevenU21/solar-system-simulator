@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VISUAL_SCALES } from '../config/constants';
 import { createSeededRandom } from '../utils/random';
 import { createGlowSpriteTexture } from './textures/effectsTextures';
+import { disposeObjectTree } from './visualLayer';
 
 export interface DeepSpaceContext {
   group: THREE.Group;
@@ -579,4 +580,10 @@ export function refreshDeepSpaceTextures(
 
   oldCube.dispose();
   oldGlow.dispose();
+}
+
+export function disposeDeepSpace(ctx: DeepSpaceContext): void {
+  ctx.milkyWayCube.dispose();
+  ctx.glowTexture.dispose();
+  disposeObjectTree(ctx.group);
 }

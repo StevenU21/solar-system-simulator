@@ -1,5 +1,6 @@
 import { CLIMATE_SCENARIOS } from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
+import { isAtmosphereVacuum } from '../../physics/climateEngine';
 import { getEarthRotationPeriodHours } from '../../physics/orbitalMath';
 import {
   CameraMode,
@@ -54,7 +55,7 @@ function syncActionToggleButton(
 export function syncEarthProtectionButtons(state: SimulationState): void {
   const atmoBtn = requireElement<HTMLButtonElement>('btn-toggle-atmo');
   const atmoPill = requireElement('atmo-toggle-pill');
-  const isAirless = !state.atmosphereEnabled || state.climate.atmosphere < 0.08;
+  const isAirless = isAtmosphereVacuum(state);
   const isEroding =
     !isAirless &&
     (!state.magneticFieldEnabled ||

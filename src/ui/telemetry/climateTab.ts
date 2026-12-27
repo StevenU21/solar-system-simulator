@@ -1,4 +1,5 @@
 import { ClimateScenario, OrbitStatus, SolarPhase } from '../../config/enums';
+import { isAtmosphereVacuum } from '../../physics/climateEngine';
 import { renderClimateChart } from '../../rendering/climateChart';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
 import { requireElement } from '../dom';
@@ -63,7 +64,7 @@ export function renderClimateTab(
   ) {
     climateLabel = 'Radiación Solar Directa';
     climateClass = 'font-medium text-red-300';
-  } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
+  } else if (isAtmosphereVacuum(state)) {
     climateLabel = 'Vacío Sin Atmósfera';
     climateClass = 'font-medium text-red-300';
   } else if (c.waterInventory >= 1.55 && c.liquidWater >= 0.85) {
@@ -158,7 +159,7 @@ export function renderClimateTab(
   const windEquivEl = requireElement('clim-wind-equiv');
   if (state.solar.engulfed) {
     windEquivEl.textContent = 'Interior solar';
-  } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
+  } else if (isAtmosphereVacuum(state)) {
     windEquivEl.textContent = 'Sin fluido atmosférico';
   } else if (Math.abs(c.atmosphere - 1.0) > 0.35) {
     windEquivEl.textContent = `Fuerza equiv. ${Math.round(wind.equivalentSpeedKmH)} km/h`;
@@ -239,7 +240,7 @@ export function renderClimateTab(
   ) {
     summary =
       'Impacto solar directo sin campo magnético: la eyección de plasma arranca la atmósfera, aumenta la radiación superficial y reduce bruscamente la habitabilidad.';
-  } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
+  } else if (isAtmosphereVacuum(state)) {
     summary =
       'Sin atmósfera protectora la presión cae al vacío: los océanos hierven o se subliman al espacio dejando roca árida y 0% de habitabilidad.';
   } else if (c.waterInventory >= 1.55 && c.liquidWater >= 0.85) {

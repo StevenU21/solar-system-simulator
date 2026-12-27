@@ -9,12 +9,17 @@ import '@fontsource/jetbrains-mono/700.css';
 import './styles/main.css';
 import * as THREE from 'three';
 import { createSimulationCoordinator } from './app/simulationCoordinator';
+import {
+  advanceBinaryHillStep,
+  advanceOrbitalAndClimateStep,
+  createEmptyStepOutcome,
+  dispatchStepOutcome
+} from './app/simulationStepper';
 import { TIME_SCALES } from './config/catalogs';
 import { PHYSICS_CONSTANTS } from './config/constants';
 import {
   CameraMode,
   ClimateScenario,
-  OrbitStatus,
   TimeScale,
   ToastVariant
 } from './config/enums';
@@ -24,17 +29,8 @@ import {
   stepAsteroidBelt
 } from './physics/asteroidBelt';
 import { stepAsteroidImpact } from './physics/asteroidImpact';
-import {
-  applySecularTidalCircularization,
-  stepBinaryHillRK4
-} from './physics/binaryOrbit';
-import { stepClimateAndLife, stepIceComet } from './physics/climateEngine';
-import { stepCometRK4 } from './physics/comet';
-import { stepIntruderStarRK4 } from './physics/intruderStar';
+import { isAtmosphereVacuum, stepIceComet } from './physics/climateEngine';
 import { computeTelemetrySnapshot } from './physics/orbitalMath';
-import { stepSolarEvolution } from './physics/solarEvolution';
-import { stepSolarOrbitRK4 } from './physics/solarOrbit';
-import { stepSolarPlanetsPhysics } from './physics/solarPlanetsPhysics';
 import { stepSolarStorm } from './physics/solarStorm';
 import { stepSupernova } from './physics/supernova';
 import { createAsteroidImpactVisuals } from './rendering/asteroidImpactVisuals';
@@ -70,7 +66,6 @@ import {
   syncBloomButton,
   syncClimateButtons,
   syncEventButtons,
-  syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
   syncMoonMassUI,
@@ -146,7 +141,6 @@ function bootstrap(): () => void {
     state,
     sceneCtx,
     visuals,
-    triggerIceCometVisual: iceCometVisuals.triggerImpact,
     resetAsteroids: () => {
       resetAsteroidBelt(asteroidBelt);
       asteroidsVisual.sync(asteroidBelt);
@@ -180,64 +174,25 @@ function bootstrap(): () => void {
       const dtDays = scaleConfig.baseDaysPerSecond * state.speedMultiplier * dtSec;
       state.daysElapsed += dtDays;
 
-      const sunResult = stepSolarEvolution(state, dtDays);
-      if (sunResult.phaseChangedTo) {
-        coordinator.announceSolarPhase(sunResult.phaseChangedTo);
-      }
+      const outcome = createEmptyStepOutcome();
+      advanceOrbitalAndClimateStep(
+        state,
+        dtDays,
+        scaleConfig.isFastForward,
+        simDtSec,
+        outcome
+      );
+      dispatchStepOutcome(state, outcome, coordinator);
 
-      const intrResult = stepIntruderStarRK4(state, dtDays);
-      if (intrResult.perihelionNow) {
-        showToast(
-          `La estrella intrusa alcanzó su perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA del Sol.`,
-          ToastVariant.Danger
-        );
-      }
-      if (intrResult.departedNow) {
-        syncIntruderButton(false);
-        showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
-      }
-
-      const solarResult = stepSolarOrbitRK4(state, dtDays);
-      if (solarResult.engulfedNow) {
-        coordinator.handleEarthEngulfed();
-      } else if (solarResult.escapedNow) {
-        showToast(
-          'La Tierra salió de la órbita solar y se aleja al espacio interestelar.',
-          ToastVariant.Danger
-        );
-      }
-
-      stepClimateAndLife(state, dtDays, scaleConfig.isFastForward, simDtSec);
-      const cometRes = stepCometRK4(state, dtDays);
-      if (cometRes.perihelionNow) {
-        showToast(
-          `El cometa alcanzó su perihelio (${state.comet.minSunDistanceAU.toFixed(2)} UA): su cola azul apunta contra el Sol, no hacia atrás.`,
-          ToastVariant.Info
-        );
-      }
-      if (cometRes.meteorShowerNow) {
-        showToast(
-          'Lluvia de meteoros activa: abre la pestaña Cielo para ver los fragmentos cruzar la atmósfera.',
-          ToastVariant.Info
-        );
-      }
-      coordinator.announcePlanetEvents(stepSolarPlanetsPhysics(state, dtDays));
-
-      if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
-        applySecularTidalCircularization(
-          state,
-          dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS
-        );
-        const hillDt = scaleConfig.isFastForward
-          ? Math.min(dtDays, 480 * dtSec)
-          : dtDays;
-        const hillResult = stepBinaryHillRK4(state, hillDt);
-        if (hillResult.collided) {
-          coordinator.handleCollision(hillResult.impactVelocityKmPerDay);
-        } else if (hillResult.rupturedNow) {
-          showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
-        }
-      }
+      const hillDt = scaleConfig.isFastForward
+        ? Math.min(dtDays, 480 * dtSec)
+        : dtDays;
+      advanceBinaryHillStep(
+        state,
+        hillDt,
+        dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS,
+        coordinator.handleCollision
+      );
 
       sceneCtx.earthMesh.getWorldPosition(earthWorldScratch);
       const moonPos = sceneCtx.moonMesh.visible
@@ -307,7 +262,7 @@ function bootstrap(): () => void {
       syncEarthClimateVisuals(sceneCtx, state, true);
       coordinator.refreshTelemetry();
       const inv = state.climate.waterInventory;
-      if (!state.atmosphereEnabled || state.climate.atmosphere < 0.08) {
+      if (isAtmosphereVacuum(state)) {
         showToast(
           'Cometa de hielo impactó (+agua), pero sin atmósfera se sublimará al vacío.',
           ToastVariant.Warn,
@@ -338,7 +293,13 @@ function bootstrap(): () => void {
     perfMonitor.beginGpuPass();
     postProcessing.render();
     perfMonitor.endGpuPass();
-    updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, asteroidVisuals, state);
+    updateLabelsOverlay(
+      labelsOverlay,
+      sceneCtx,
+      collisionEffects,
+      visuals.byId.asteroidImpact,
+      state
+    );
 
     uiAccumSec += dtSec;
     skyAccumSec += dtSec;
@@ -395,7 +356,7 @@ function bootstrap(): () => void {
     clearCollisionDebris(sceneCtx, collisionEffects, state);
     labelsOverlay.container.innerHTML = '';
     postProcessing.dispose();
-    sceneCtx.renderer.dispose();
+    sceneCtx.dispose();
     container.innerHTML = '';
   };
 }

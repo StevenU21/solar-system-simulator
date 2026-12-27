@@ -4,24 +4,14 @@ import {
   CameraMode,
   ClimateScenario,
   OrbitStatus,
-  SolarPhase,
   ToastVariant
 } from '../config/enums';
 import {
   stepAsteroidImpact,
   triggerAsteroidImpactNow
 } from '../physics/asteroidImpact';
-import {
-  applySecularTidalCircularization,
-  stepBinaryHillRK4
-} from '../physics/binaryOrbit';
-import { completeIceCometNow, stepClimateAndLife } from '../physics/climateEngine';
-import { stepCometRK4 } from '../physics/comet';
-import { stepIntruderStarRK4 } from '../physics/intruderStar';
+import { completeIceCometNow } from '../physics/climateEngine';
 import { getBinaryMuKm3PerDay2 } from '../physics/orbitalMath';
-import { stepSolarEvolution } from '../physics/solarEvolution';
-import { stepSolarOrbitRK4 } from '../physics/solarOrbit';
-import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { completeSolarStormNow } from '../physics/solarStorm';
 import { completeSupernovaShockwaveNow } from '../physics/supernova';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
@@ -34,12 +24,11 @@ import {
 } from '../rendering/sceneSetup';
 import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
 import { resetSimulationState } from '../state/simulationState';
-import { ExperimentId } from '../types/simulation';
+import { ExperimentId, PlanetEncounterEvent } from '../types/simulation';
 import {
   syncActiveExperiment,
   syncClimateButtons,
   syncEventButtons,
-  syncIntruderButton,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
@@ -52,6 +41,12 @@ import {
 } from '../ui/controlsBinder';
 import { showToast } from '../ui/toast';
 import { CoordinatorCore, ScenarioHandlers } from './scenarioHandlers';
+import {
+  advanceBinaryHillStep,
+  advanceOrbitalAndClimateStep,
+  createEmptyStepOutcome,
+  dispatchStepOutcome
+} from './simulationStepper';
 
 export interface TimeJumpAndReset {
   jumpDecade: () => void;
@@ -106,89 +101,21 @@ export function createTimeJumpAndReset(
       }
     }
 
-    const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
-    let lastPhaseChange: SolarPhase | null = null;
-    let earthEngulfedNow = false;
-    let earthEscapedNow = false;
-    let intrPerihelion = false;
-    let intrDeparted = false;
-    let cometPerihelion = false;
-    let cometMeteorShower = false;
+    const outcome = createEmptyStepOutcome();
+    const encountered = new Map<string, PlanetEncounterEvent['type']>();
     for (let i = 0; i < steps; i++) {
-      const sunRes = stepSolarEvolution(state, stepDays);
-      if (sunRes.phaseChangedTo) {
-        lastPhaseChange = sunRes.phaseChangedTo;
-      }
-      const intrRes = stepIntruderStarRK4(state, stepDays);
-      if (intrRes.perihelionNow) {
-        intrPerihelion = true;
-      }
-      if (intrRes.departedNow) {
-        intrDeparted = true;
-      }
-      const solRes = stepSolarOrbitRK4(state, stepDays);
-      if (solRes.engulfedNow) {
-        earthEngulfedNow = true;
-      } else if (solRes.escapedNow) {
-        earthEscapedNow = true;
-      }
-      const cometRes = stepCometRK4(state, stepDays);
-      if (cometRes.perihelionNow) {
-        cometPerihelion = true;
-      }
-      if (cometRes.meteorShowerNow) {
-        cometMeteorShower = true;
-      }
-      const events = stepSolarPlanetsPhysics(state, stepDays);
-      for (const ev of events) {
-        if (ev.type === 'engulfed' || ev.type === 'ejected' || !encountered.has(ev.planetName)) {
-          encountered.set(ev.planetName, ev.type);
-        }
-      }
-      stepClimateAndLife(state, stepDays, true);
+      advanceOrbitalAndClimateStep(state, stepDays, true, undefined, outcome, encountered);
       if (state.asteroidImpact.active && state.asteroidImpact.impacted) {
         stepAsteroidImpact(state, 0.05, stepDays);
       }
     }
-    if (lastPhaseChange) {
-      scenarios.announceSolarPhase(lastPhaseChange);
-    }
-    if (intrPerihelion) {
-      showToast(
-        `La estrella intrusa alcanzó su perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA del Sol.`,
-        ToastVariant.Danger
-      );
-    }
-    if (intrDeparted) {
-      syncIntruderButton(false);
-      showToast('La estrella intrusa abandonó el Sistema Solar.', ToastVariant.Info);
-    }
-    if (cometPerihelion) {
-      showToast(
-        `El cometa alcanzó su perihelio (${state.comet.minSunDistanceAU.toFixed(2)} UA): su cola azul apunta contra el Sol, no hacia atrás.`,
-        ToastVariant.Info
-      );
-    }
-    if (cometMeteorShower) {
-      showToast(
-        'Lluvia de meteoros activa: abre la pestaña Cielo para ver los fragmentos cruzar la atmósfera.',
-        ToastVariant.Info
-      );
-    }
-    if (earthEngulfedNow) {
-      scenarios.handleEarthEngulfed();
-    } else if (earthEscapedNow) {
-      showToast(
-        'La Tierra salió de la órbita solar y se aleja al espacio interestelar.',
-        ToastVariant.Danger
-      );
-    }
-    scenarios.announcePlanetEvents(
-      Array.from(encountered, ([planetName, type]) => ({ planetName, type }))
-    );
+    outcome.planetEvents = Array.from(encountered, ([planetName, type]) => ({
+      planetName,
+      type
+    }));
+    dispatchStepOutcome(state, outcome, scenarios);
 
     if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
-      applySecularTidalCircularization(state, jumpYears);
       const muVal = getBinaryMuKm3PerDay2(state);
       const rRef = Math.max(
         PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.25,
@@ -199,12 +126,7 @@ export function createTimeJumpAndReset(
         state.status === OrbitStatus.Ruptured
           ? 24
           : Math.min(30, totalJumpDays % Math.max(5, orbPeriod));
-      const hillResult = stepBinaryHillRK4(state, hillAdvanceDays);
-      if (hillResult.collided) {
-        scenarios.handleCollision(hillResult.impactVelocityKmPerDay);
-      } else if (hillResult.rupturedNow) {
-        showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
-      }
+      advanceBinaryHillStep(state, hillAdvanceDays, jumpYears, scenarios.handleCollision);
     }
 
     clearHelioTrail(sceneCtx);

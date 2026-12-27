@@ -1,8 +1,141 @@
 import { ClimateScenario, OrbitStatus, SolarPhase } from '../../config/enums';
-import { ICE_COMET_IMPACT_SEC } from '../../physics/climateEngine';
+import {
+  ICE_COMET_IMPACT_SEC,
+  isAtmosphereVacuum
+} from '../../physics/climateEngine';
 import { renderSkyPreview } from '../../rendering/skyCanvas';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
 import { requireElement } from '../dom';
+
+interface SkyDescContext {
+  state: SimulationState;
+  telemetry: TelemetrySnapshot;
+  isAsteroidEntering: boolean;
+  isFreshAsteroidBlast: boolean;
+  isIceCometEntering: boolean;
+  isIceCometImpact: boolean;
+  isAsteroidWinter: boolean;
+  isUnshieldedStorm: boolean;
+  noSunlight: boolean;
+  intruderEarthDist: number;
+}
+
+interface SkyDescRule {
+  readonly when: (ctx: SkyDescContext) => boolean;
+  readonly render: (ctx: SkyDescContext) => string;
+}
+
+const SKY_DESC_RULES: readonly SkyDescRule[] = Object.freeze([
+  {
+    when: (ctx) => ctx.isAsteroidEntering,
+    render: () =>
+      'Un asteroide de 10 km atraviesa la atmósfera como una bola de fuego cegadora en rumbo directo hacia el horizonte.'
+  },
+  {
+    when: (ctx) => ctx.isFreshAsteroidBlast,
+    render: () =>
+      'Destello de impacto y columna de eyecta: el choque proyecta polvo y hollín incandescentes hacia la estratosfera.'
+  },
+  {
+    when: (ctx) => ctx.isIceCometEntering,
+    render: () =>
+      'Un cometa de hielo entra a gran velocidad ionizando la atmósfera en tonos cian antes de liberar su reserva de agua.'
+  },
+  {
+    when: (ctx) => ctx.isIceCometImpact,
+    render: () =>
+      'Impacto glacial en el horizonte: una onda de choque y una enorme columna de vapor alimentan la hidrosfera terrestre.'
+  },
+  {
+    when: (ctx) => ctx.isAsteroidWinter,
+    render: () =>
+      'Cielo cubierto por un denso velo de hollín y ceniza: las estrellas desaparecen y la luz lunar se atenúa durante décadas.'
+  },
+  {
+    when: (ctx) => ctx.state.comet.meteorShowerIntensity > 0.12 && !ctx.state.solar.engulfed,
+    render: () =>
+      'Cometa Gigante y lluvia de meteoros visibles en el cielo: distingue su doble cola mientras los granos de polvo se vaporizan en la atmósfera.'
+  },
+  {
+    when: (ctx) =>
+      ctx.state.comet.active &&
+      ctx.state.comet.activity > 0.12 &&
+      ctx.state.comet.earthDistanceAU < 1.8 &&
+      !ctx.state.solar.engulfed,
+    render: () =>
+      'Cometa Gigante visible a simple vista: su cola recta azul de iones apunta contra el Sol y su abanico dorado curvo brilla en la noche.'
+  },
+  {
+    when: (ctx) =>
+      ctx.state.intruder.active && !ctx.state.solar.engulfed && ctx.intruderEarthDist < 4.8,
+    render: () =>
+      'Estrella intrusa (0.50 M☉) visible como un segundo sol naranja en el cielo nocturno mientras deforma las órbitas del sistema.'
+  },
+  {
+    when: (ctx) =>
+      ctx.state.status !== OrbitStatus.Collided &&
+      ctx.state.status !== OrbitStatus.Ruptured &&
+      ctx.telemetry.currentDistanceDL < 0.2,
+    render: () =>
+      'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'
+  },
+  {
+    when: (ctx) => ctx.state.solarStorm.auroraIntensity > 0.12 && !ctx.state.solar.engulfed,
+    render: (ctx) =>
+      ctx.isUnshieldedStorm
+        ? 'Impacto directo de plasma solar sin campo magnético: la radiación ioniza el cielo en rojo carmesí y erosiona la atmósfera.'
+        : 'Tormenta geomagnética (G5): la magnetosfera desvía el viento solar hacia los polos, encendiendo auroras boreales verdes y violetas en el cielo.'
+  },
+  {
+    when: (ctx) => isAtmosphereVacuum(ctx.state) && !ctx.noSunlight,
+    render: () =>
+      'Sin atmósfera no hay dispersión ni protección: las estrellas brillan incluso de día con sombras negras absolutas.'
+  },
+  {
+    when: (ctx) => ctx.state.sun.phase === SolarPhase.BlackHole,
+    render: () =>
+      'Sin luz solar que reflejar, la Luna no tiene fases y queda en negro absoluto, visible solo al ocultar estrellas.'
+  },
+  {
+    when: (ctx) => ctx.state.solar.escaped && ctx.state.solar.rAU > 10,
+    render: () =>
+      'Lejos del Sol en el espacio interestelar, la Luna no recibe luz y solo se distingue al ocultar estrellas.'
+  },
+  {
+    when: (ctx) => ctx.state.sun.phase === SolarPhase.RedGiant,
+    render: () =>
+      'La Gigante Roja tiñe el cielo de carmesí y multiplica el brillo reflejado sobre la Luna.'
+  },
+  {
+    when: (ctx) => ctx.state.sun.phase === SolarPhase.WhiteDwarf,
+    render: () =>
+      'Bajo la tenue Enana Blanca, incluso la Luna llena se vuelve casi invisible en una noche perpetua.'
+  },
+  {
+    when: (ctx) => ctx.state.status === OrbitStatus.Collided,
+    render: (ctx) =>
+      `Anillo residual (${Math.round(ctx.state.collision.ringRemaining * 100)}%) y Proto-Luna en fase ${ctx.telemetry.phase.name.toLowerCase()} (${ctx.telemetry.phase.illumPct}%), ocupando ${ctx.telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`
+  },
+  {
+    when: (ctx) => ctx.state.status === OrbitStatus.Ruptured,
+    render: () =>
+      'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
+  },
+  {
+    when: (ctx) => ctx.telemetry.phase.isSolarEclipse,
+    render: () =>
+      'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
+  }
+]);
+
+function resolveSkyDescription(ctx: SkyDescContext): string {
+  const matched = SKY_DESC_RULES.find((rule) => rule.when(ctx));
+  if (matched) {
+    return matched.render(ctx);
+  }
+  const { phase, currentDistanceDL, angularSizeDegrees } = ctx.telemetry;
+  return `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${angularSizeDegrees.toFixed(2)}° en el cielo.`;
+}
 
 export function renderSkyTab(
   state: SimulationState,
@@ -151,54 +284,18 @@ export function renderSkyTab(
       requireElement('sky-bright-max').textContent =
         `Máx. llena: ${fullBright >= 100 ? Math.round(fullBright) : fullBright.toFixed(1)}×`;
 
-      const desc =
-        isAsteroidEntering
-          ? 'Un asteroide de 10 km atraviesa la atmósfera como una bola de fuego cegadora en rumbo directo hacia el horizonte.'
-          : isFreshAsteroidBlast
-            ? 'Destello de impacto y columna de eyecta: el choque proyecta polvo y hollín incandescentes hacia la estratosfera.'
-            : isIceCometEntering
-              ? 'Un cometa de hielo entra a gran velocidad ionizando la atmósfera en tonos cian antes de liberar su reserva de agua.'
-              : isIceCometImpact
-                ? 'Impacto glacial en el horizonte: una onda de choque y una enorme columna de vapor alimentan la hidrosfera terrestre.'
-                : isAsteroidWinter
-              ? 'Cielo cubierto por un denso velo de hollín y ceniza: las estrellas desaparecen y la luz lunar se atenúa durante décadas.'
-              : state.comet.meteorShowerIntensity > 0.12 && !state.solar.engulfed
-                ? 'Cometa Gigante y lluvia de meteoros visibles en el cielo: distingue su doble cola mientras los granos de polvo se vaporizan en la atmósfera.'
-                : state.comet.active &&
-                    state.comet.activity > 0.12 &&
-                    state.comet.earthDistanceAU < 1.8 &&
-                    !state.solar.engulfed
-                  ? 'Cometa Gigante visible a simple vista: su cola recta azul de iones apunta contra el Sol y su abanico dorado curvo brilla en la noche.'
-                  : state.intruder.active &&
-                      !state.solar.engulfed &&
-                      intruderEarthDist < 4.8
-                    ? 'Estrella intrusa (0.50 M☉) visible como un segundo sol naranja en el cielo nocturno mientras deforma las órbitas del sistema.'
-                    : state.status !== OrbitStatus.Collided &&
-        state.status !== OrbitStatus.Ruptured &&
-        telemetry.currentDistanceDL < 0.2
-          ? 'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'
-          : state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed
-          ? isUnshieldedStorm
-            ? 'Impacto directo de plasma solar sin campo magnético: la radiación ioniza el cielo en rojo carmesí y erosiona la atmósfera.'
-            : 'Tormenta geomagnética (G5): la magnetosfera desvía el viento solar hacia los polos, encendiendo auroras boreales verdes y violetas en el cielo.'
-          : state.climate.atmosphere < 0.08 && !noSunlight
-            ? 'Sin atmósfera no hay dispersión ni protección: las estrellas brillan incluso de día con sombras negras absolutas.'
-          : state.sun.phase === SolarPhase.BlackHole
-          ? 'Sin luz solar que reflejar, la Luna no tiene fases y queda en negro absoluto, visible solo al ocultar estrellas.'
-          : state.solar.escaped && state.solar.rAU > 10
-            ? 'Lejos del Sol en el espacio interestelar, la Luna no recibe luz y solo se distingue al ocultar estrellas.'
-            : state.sun.phase === SolarPhase.RedGiant
-          ? 'La Gigante Roja tiñe el cielo de carmesí y multiplica el brillo reflejado sobre la Luna.'
-          : state.sun.phase === SolarPhase.WhiteDwarf
-            ? 'Bajo la tenue Enana Blanca, incluso la Luna llena se vuelve casi invisible en una noche perpetua.'
-            : state.status === OrbitStatus.Collided
-              ? `Anillo residual (${Math.round(state.collision.ringRemaining * 100)}%) y Proto-Luna en fase ${phase.name.toLowerCase()} (${phase.illumPct}%), ocupando ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`
-              : state.status === OrbitStatus.Ruptured
-                ? 'Al escapar de la órbita, la Luna se encoge lentamente hasta volverse un punto brillante errante en el cielo.'
-                : phase.isSolarEclipse
-                  ? 'Alineación directa con el Sol: la Luna produce un eclipse solar desde nuestra perspectiva.'
-                  : `Fase ${phase.name.toLowerCase()} (${phase.illumPct}%): la Luna a ${telemetry.currentDistanceDL.toFixed(2)}× su distancia actual ocupa ${telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
-      requireElement('sky-desc').textContent = desc;
+      requireElement('sky-desc').textContent = resolveSkyDescription({
+        state,
+        telemetry,
+        isAsteroidEntering,
+        isFreshAsteroidBlast,
+        isIceCometEntering,
+        isIceCometImpact,
+        isAsteroidWinter,
+        isUnshieldedStorm,
+        noSunlight,
+        intruderEarthDist
+      });
     }
   }
 

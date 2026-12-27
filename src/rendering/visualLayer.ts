@@ -7,25 +7,20 @@ export interface VisualLayer {
   dispose: () => void;
 }
 
-export type VisualLayerId =
-  | 'asteroidImpact'
-  | 'solarStorm'
-  | 'supernova'
-  | 'comet'
-  | 'iceComet';
-
-export interface VisualLayerRegistry {
+export interface VisualLayerRegistry<
+  T extends Record<string, VisualLayer> = Record<string, VisualLayer>
+> {
   readonly layers: readonly VisualLayer[];
-  readonly byId: Readonly<Record<VisualLayerId, VisualLayer>>;
+  readonly byId: Readonly<T>;
   clearAll: () => void;
   updateAll: (state: SimulationState, dtSec: number) => void;
   disposeAll: () => void;
 }
 
-export function createVisualLayerRegistry(
-  byId: Record<VisualLayerId, VisualLayer>
-): VisualLayerRegistry {
-  const frozenById = Object.freeze({ ...byId });
+export function createVisualLayerRegistry<T extends Record<string, VisualLayer>>(
+  byId: T
+): VisualLayerRegistry<T> {
+  const frozenById = Object.freeze({ ...byId }) as Readonly<T>;
   const layers: readonly VisualLayer[] = Object.freeze(Object.values(frozenById));
 
   return {

@@ -20,14 +20,16 @@ import { setSolarEventMode } from '../physics/solarEvolution';
 import { applySolarEscapeImpulse } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { launchSolarStorm } from '../physics/solarStorm';
+import { AsteroidImpactVisuals } from '../rendering/asteroidImpactVisuals';
 import {
   CollisionEffectsState,
   spawnCollisionDebris
 } from '../rendering/collisionEffects';
+import { IceCometVisualLayer } from '../rendering/iceCometVisuals';
 import { PostProcessingContext } from '../rendering/postProcessing';
 import { clearIntruderTrail, SceneContext } from '../rendering/sceneSetup';
 import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
-import { VisualLayerRegistry } from '../rendering/visualLayer';
+import { VisualLayer, VisualLayerRegistry } from '../rendering/visualLayer';
 import {
   ExperimentConfig,
   ExperimentTrigger,
@@ -46,11 +48,18 @@ import {
 import { PerfMonitor } from '../ui/perfMonitor';
 import { showToast } from '../ui/toast';
 
+export interface AppVisualLayers extends Record<string, VisualLayer> {
+  asteroidImpact: AsteroidImpactVisuals;
+  solarStorm: VisualLayer;
+  supernova: VisualLayer;
+  comet: VisualLayer;
+  iceComet: IceCometVisualLayer;
+}
+
 export interface CoordinatorDeps {
   state: SimulationState;
   sceneCtx: SceneContext;
-  visuals: VisualLayerRegistry;
-  triggerIceCometVisual: () => void;
+  visuals: VisualLayerRegistry<AppVisualLayers>;
   resetAsteroids: () => void;
   collisionEffects: CollisionEffectsState;
   perfMonitor: PerfMonitor;

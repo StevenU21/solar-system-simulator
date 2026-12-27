@@ -11,7 +11,6 @@ Object.freeze({
   name: 'Planeta X',
   category: 'Gigante helado',
   au: 5.2,
-  realDistanceAU: 19.2,
   periodDays: 30688.5,
   visualRadius: 2.2,
   colorHex: 0x67e8f9,
@@ -77,7 +76,7 @@ Object.freeze({
 ## Checklist antes de fusionar cambios
 
 - Ejecutar `npm run typecheck` y confirmar cero errores.
-- Ejecutar `npm run test:physics` y confirmar que las 16 suites de regresión pasan.
+- Ejecutar `npm run test:physics` y confirmar que las 20 suites de regresión pasan.
 - Ejecutar `npm run build` y confirmar que `dist/` se genera limpio.
 - No añadir imports de `three` ni accesos al DOM dentro de `src/physics/`.
 - No escribir comentarios en archivos de código; si una ecuación o regla de negocio requiere contexto, documentarla aquí en `docs/`.

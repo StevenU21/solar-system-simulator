@@ -176,6 +176,13 @@ export function initializePostCollisionClimate(state: SimulationState): void {
   recordClimateHistoryPoint(state, true);
 }
 
+export function isAtmosphereVacuum(state: SimulationState): boolean {
+  return (
+    !state.atmosphereEnabled ||
+    state.climate.atmosphere < PHYSICS_CONSTANTS.ATMO_VACUUM_THRESHOLD
+  );
+}
+
 export function getTargetBaseAtmosphereAtm(state: SimulationState): number {
   const earthGravityRel = state.earthMass / (state.earthRadius * state.earthRadius);
   if (earthGravityRel < 0.45) {

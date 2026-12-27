@@ -34,7 +34,6 @@ export interface IntruderStarState {
   vzAU: number;
   minSunDistanceAU: number;
   minEarthDistanceAU: number;
-  elapsedYears: number;
   perihelionPassed: boolean;
   departed: boolean;
 }
@@ -56,8 +55,6 @@ export interface AsteroidImpactState {
   craterU: number;
   craterV: number;
   impactEarthRotY: number;
-  minTempC: number;
-  minLifeProb: number;
 }
 
 export interface AsteroidImpactStepResult {
@@ -95,7 +92,6 @@ export interface CometState {
   rAU: number;
   earthDistanceAU: number;
   minSunDistanceAU: number;
-  minEarthDistanceAU: number;
   activity: number;
   meteorShowerIntensity: number;
   passedPerihelion: boolean;
@@ -255,8 +251,6 @@ export interface SolarPlanetBodyState {
   vzAU: number;
   angle: number;
   initialAU: number;
-  minAU: number;
-  maxAU: number;
   eccentricity: number;
   closeEncounters: number;
   encounterCooldownDays: number;
@@ -289,7 +283,6 @@ export interface SupernovaState {
   flashIntensity: number;
   remnantIntensity: number;
   detonated: boolean;
-  vaporizedPlanets: string[];
   earthHit: boolean;
   transitionedToPulsar: boolean;
 }
@@ -365,7 +358,6 @@ export interface SolarPlanetConfig {
   readonly perturbsInnerPlanets: boolean;
   readonly surfaceStyle: PlanetSurfaceStyle;
   readonly category: string;
-  readonly realDistanceAU: number;
   readonly radiusEarthUnits: number;
   readonly surfaceGravityG: number;
   readonly rotationPeriodHours: number;

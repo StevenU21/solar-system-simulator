@@ -20,9 +20,7 @@ export function createInitialAsteroidImpactState(): AsteroidImpactState {
     impactNormalZ: 0.94,
     craterU: 0.25,
     craterV: 0.38,
-    impactEarthRotY: 0,
-    minTempC: 14.8,
-    minLifeProb: 96
+    impactEarthRotY: 0
   };
 }
 
@@ -48,9 +46,7 @@ export function launchChicxulubAsteroid(state: SimulationState): void {
     impactNormalZ: nz / len,
     craterU: 0.25,
     craterV: 0.38,
-    impactEarthRotY: 0,
-    minTempC: state.climate.tempC,
-    minLifeProb: state.climate.lifeProb
+    impactEarthRotY: 0
   };
 }
 
@@ -59,8 +55,6 @@ export function triggerAsteroidImpactNow(state: SimulationState): void {
   state.asteroidImpact.progress = 1;
   state.asteroidImpact.flashTimer = 0;
   state.asteroidImpact.yearsSinceImpact = 0;
-  state.asteroidImpact.minTempC = state.climate.tempC;
-  state.asteroidImpact.minLifeProb = state.climate.lifeProb;
   state.climate.event = ClimateScenario.Winter;
   state.climate.eventAgeYears = 0;
   state.collision.shake = Math.max(state.collision.shake, 0.65);
@@ -87,7 +81,5 @@ export function stepAsteroidImpact(
 
   impact.flashTimer += Math.max(0, dtSec);
   impact.yearsSinceImpact += Math.max(0, dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
-  impact.minTempC = Math.min(impact.minTempC, state.climate.tempC);
-  impact.minLifeProb = Math.min(impact.minLifeProb, state.climate.lifeProb);
   return { impactedNow: false };
 }

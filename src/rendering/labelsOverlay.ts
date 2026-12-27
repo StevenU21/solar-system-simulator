@@ -2,10 +2,17 @@ import * as THREE from 'three';
 import { SOLAR_PLANETS } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
+import { isAtmosphereVacuum } from '../physics/climateEngine';
 import { SimulationState } from '../types/simulation';
 import { AsteroidImpactVisuals } from './asteroidImpactVisuals';
 import { CollisionEffectsState } from './collisionEffects';
 import { SceneContext } from './sceneSetup';
+
+export interface PlanetLabelRefs {
+  root: HTMLDivElement;
+  textSpan: HTMLSpanElement;
+  selected: boolean;
+}
 
 export interface LabelsOverlay {
   container: HTMLElement;
@@ -14,6 +21,7 @@ export interface LabelsOverlay {
   earth: HTMLDivElement;
   earthText: HTMLSpanElement;
   moon: HTMLDivElement;
+  moonText: HTMLSpanElement;
   protoMoon: HTMLDivElement;
   kuiper: HTMLDivElement;
   oort: HTMLDivElement;
@@ -22,7 +30,7 @@ export interface LabelsOverlay {
   dinoAsteroid: HTMLDivElement;
   cme: HTMLDivElement;
   comet: HTMLDivElement;
-  planets: Map<string, HTMLDivElement>;
+  planets: Map<string, PlanetLabelRefs>;
 }
 
 const projectedVec = new THREE.Vector3();
@@ -144,7 +152,7 @@ export function createLabelsOverlay(
   );
   container.appendChild(comet.root);
 
-  const planets = new Map<string, HTMLDivElement>();
+  const planets = new Map<string, PlanetLabelRefs>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
       config.name,
@@ -153,7 +161,11 @@ export function createLabelsOverlay(
       onSelectBody ? () => onSelectBody(config.name) : undefined
     );
     container.appendChild(label.root);
-    planets.set(config.name, label.root);
+    planets.set(config.name, {
+      root: label.root,
+      textSpan: label.textSpan,
+      selected: false
+    });
   }
 
   return {
@@ -163,6 +175,7 @@ export function createLabelsOverlay(
     earth: earth.root,
     earthText: earth.textSpan,
     moon: moon.root,
+    moonText: moon.textSpan,
     protoMoon: protoMoon.root,
     kuiper: kuiper.root,
     oort: oort.root,
@@ -276,7 +289,7 @@ export function updateLabelsOverlay(
       state.solarStorm.unshieldedImpact
     ) {
       overlay.earthText.textContent = 'Tierra · Radiación CME';
-    } else if (!state.atmosphereEnabled || state.climate.atmosphere < 0.05) {
+    } else if (isAtmosphereVacuum(state)) {
       overlay.earthText.textContent = 'Tierra · Sin atmósfera';
     } else if (state.climate.solarAtmoRetention < 0.15) {
       overlay.earthText.textContent = 'Tierra · Roca estéril';
@@ -313,10 +326,7 @@ export function updateLabelsOverlay(
     positionLabel(overlay.earth, worldPosScratch, ctx.camera, width, height, earthOffset);
 
     if (state.cameraMode === CameraMode.Earth && state.status !== OrbitStatus.Collided) {
-      const moonSpan = overlay.moon.querySelector('span:last-child');
-      if (moonSpan) {
-        moonSpan.textContent = state.moonMassMultiplier >= 3.0 ? 'Súper-Luna' : 'Luna';
-      }
+      overlay.moonText.textContent = state.moonMassMultiplier >= 3.0 ? 'Súper-Luna' : 'Luna';
       ctx.moonMesh.getWorldPosition(worldPosScratch);
       positionLabel(
         overlay.moon,
@@ -347,24 +357,24 @@ export function updateLabelsOverlay(
   for (let i = 0; i < ctx.planets.length; i++) {
     const planet = ctx.planets[i];
     const body = state.solarPlanets[i];
-    const el = overlay.planets.get(planet.config.name);
-    if (!el) {
+    const entry = overlay.planets.get(planet.config.name);
+    if (!entry) {
       continue;
     }
     const isSelected = state.selectedPlanetName === planet.config.name;
-    const textSpan = el.querySelector('span:last-child');
-    if (textSpan) {
-      textSpan.className = isSelected
+    if (entry.selected !== isSelected) {
+      entry.selected = isSelected;
+      entry.textSpan.className = isSelected
         ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
         : 'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase';
     }
     if ((!showSolarLabels && !isSelected) || body.engulfed) {
-      el.style.display = 'none';
+      entry.root.style.display = 'none';
       continue;
     }
     planet.mesh.getWorldPosition(worldPosScratch);
     positionLabel(
-      el,
+      entry.root,
       worldPosScratch,
       ctx.camera,
       width,

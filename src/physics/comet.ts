@@ -56,7 +56,6 @@ export function createInitialCometState(): CometState {
     rAU: 0,
     earthDistanceAU: 99,
     minSunDistanceAU: 99,
-    minEarthDistanceAU: 99,
     activity: 0,
     meteorShowerIntensity: 0,
     passedPerihelion: false,
@@ -139,7 +138,6 @@ export function launchGiantComet(state: SimulationState): void {
     rAU: r0,
     earthDistanceAU: earthDist,
     minSunDistanceAU: r0,
-    minEarthDistanceAU: earthDist,
     activity,
     meteorShowerIntensity: 0,
     passedPerihelion: false,
@@ -230,9 +228,6 @@ export function stepCometRK4(
     ? 99
     : Math.hypot(x - state.solar.xAU, y, z - state.solar.zAU);
   comet.earthDistanceAU = earthDist;
-  if (earthDist < comet.minEarthDistanceAU) {
-    comet.minEarthDistanceAU = earthDist;
-  }
 
   const sunLit =
     state.sun.phase !== SolarPhase.BlackHole &&

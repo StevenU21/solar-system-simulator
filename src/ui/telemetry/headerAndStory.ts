@@ -1,6 +1,7 @@
 import { CLIMATE_SCENARIOS } from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
 import { ClimateScenario, OrbitStatus, SolarPhase } from '../../config/enums';
+import { isAtmosphereVacuum } from '../../physics/climateEngine';
 import { getSolarPhaseLabel } from '../../physics/solarEvolution';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
 import { requireElement } from '../dom';
@@ -52,7 +53,7 @@ const STATUS_BADGE_RULES: readonly StatusBadgeRule[] = Object.freeze([
   { when: (s) => s.solarStorm.active && !s.solarStorm.hitEarth, text: 'TORMENTA SOLAR', dotColor: 'bg-cyan-300', textColor: 'text-cyan-200' },
   { when: (s) => s.solarStorm.active && s.solarStorm.hitEarth && s.solarStorm.unshieldedImpact, text: 'RADIACIÓN · CME', dotColor: 'bg-red-400', textColor: 'text-red-300' },
   { when: (s) => s.solarStorm.active && s.solarStorm.hitEarth && s.solarStorm.auroraIntensity > 0.08, text: 'AURORAS · G5', dotColor: 'bg-emerald-400', textColor: 'text-emerald-300' },
-  { when: (s) => !s.atmosphereEnabled || s.climate.atmosphere < 0.05, text: 'SIN ATMÓSFERA', dotColor: 'bg-red-400', textColor: 'text-red-300' },
+  { when: (s) => isAtmosphereVacuum(s), text: 'SIN ATMÓSFERA', dotColor: 'bg-red-400', textColor: 'text-red-300' },
   { when: (s) => s.comet.meteorShowerIntensity > 0.15, text: 'LLUVIA METEOROS', dotColor: 'bg-sky-300', textColor: 'text-sky-200' },
   { when: (s) => s.comet.active, text: 'COMETA', dotColor: 'bg-sky-400', textColor: 'text-sky-200' },
   { when: (s) => s.status === OrbitStatus.Collided && s.climate.tempC > 525, text: 'COLISIÓN', dotColor: 'bg-red-400', textColor: 'text-red-300' },
@@ -299,7 +300,7 @@ const STORY_RULES: readonly StoryRule[] = Object.freeze([
     })
   },
   {
-    when: (s) => !s.atmosphereEnabled || s.climate.atmosphere < 0.05,
+    when: (s) => isAtmosphereVacuum(s),
     render: () => ({
       title: 'Tierra sin atmósfera',
       text: 'En vacío superficial los océanos hierven o se subliman al espacio, la vida cae a 0% y el cielo es negro con estrellas.',

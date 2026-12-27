@@ -328,6 +328,8 @@ runTest('Impacto asteroide Chicxulub 10 km (80 años)', () => {
   triggerAsteroidImpactNow(state);
   const dtDays = 5;
   const totalSteps = Math.round((80 * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS) / dtDays);
+  let minTempC = state.climate.tempC;
+  let minLifeProb = state.climate.lifeProb;
   let y65Temp = 0;
   let y65Life = 0;
   let y65Ice = 0;
@@ -337,6 +339,8 @@ runTest('Impacto asteroide Chicxulub 10 km (80 años)', () => {
     stepSolarOrbitRK4(state, dtDays);
     stepClimateAndLife(state, dtDays, true);
     stepAsteroidImpact(state, 0.016, dtDays);
+    minTempC = Math.min(minTempC, state.climate.tempC);
+    minLifeProb = Math.min(minLifeProb, state.climate.lifeProb);
     assertFinite(state.climate.tempC, 'tempC Chicxulub');
     const yr = Math.floor(state.asteroidImpact.yearsSinceImpact);
     if (yr === 65 && y65Life === 0) {
@@ -347,12 +351,12 @@ runTest('Impacto asteroide Chicxulub 10 km (80 años)', () => {
   }
 
   assert(
-    state.asteroidImpact.minTempC >= -15 && state.asteroidImpact.minTempC <= -5,
-    `Mínimo térmico esperado en [-15, -5] °C, obtenido ${state.asteroidImpact.minTempC.toFixed(2)}`
+    minTempC >= -15 && minTempC <= -5,
+    `Mínimo térmico esperado en [-15, -5] °C, obtenido ${minTempC.toFixed(2)}`
   );
   assert(
-    state.asteroidImpact.minLifeProb >= 20 && state.asteroidImpact.minLifeProb <= 36,
-    `Extinción parcial esperada en [20, 36]%, obtenida ${state.asteroidImpact.minLifeProb.toFixed(2)}%`
+    minLifeProb >= 20 && minLifeProb <= 36,
+    `Extinción parcial esperada en [20, 36]%, obtenida ${minLifeProb.toFixed(2)}%`
   );
   assert(y65Temp > 12, `Recuperación térmica año 65 esperada > 12 °C, obtenida ${y65Temp.toFixed(2)}`);
   assert(y65Life >= 85, `Recuperación biológica año 65 esperada >= 85%, obtenida ${y65Life.toFixed(2)}%`);

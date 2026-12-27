@@ -56,7 +56,6 @@ export enum SolarPhase {
 }
 
 export enum SolarEventMode {
-  Normal = 'normal',
   SolarDeath = 'solar_death',
   BlackHole = 'black_hole',
   Supernova = 'supernova'

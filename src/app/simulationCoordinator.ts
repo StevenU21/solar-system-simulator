@@ -8,7 +8,6 @@ import {
   CameraMode,
   OrbitStatus,
   SolarPhase,
-  TelemetryTab,
   ToastVariant
 } from '../config/enums';
 import {
@@ -18,6 +17,7 @@ import {
 import {
   completeIceCometNow,
   getTargetBaseAtmosphereAtm,
+  isAtmosphereVacuum,
   launchIceComet,
   recordClimateHistoryPoint
 } from '../physics/climateEngine';
@@ -36,7 +36,6 @@ import {
   setSolarPlanetMassMultiplier,
   stepSolarPlanetsPhysics
 } from '../physics/solarPlanetsPhysics';
-import { renderClimateChart } from '../rendering/climateChart';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
 import {
   clearBinaryTrails,
@@ -48,7 +47,6 @@ import {
   invalidateEarthTextureCache,
   syncEarthClimateVisuals
 } from '../rendering/sceneSync';
-import { renderSkyPreview } from '../rendering/skyCanvas';
 import {
   ControlActions,
   syncActiveExperiment,
@@ -66,7 +64,6 @@ import {
   syncSunDistanceUI,
   syncSunLockButton
 } from '../ui/controlsBinder';
-import { requireElement } from '../ui/dom';
 import { syncPlanetInspectorControls } from '../ui/telemetry/planetInspector';
 import { renderTelemetry, syncSimulationStatusBadge } from '../ui/telemetryView';
 import { showToast } from '../ui/toast';
@@ -102,7 +99,7 @@ export function createSimulationCoordinator(
   const {
     state,
     sceneCtx,
-    triggerIceCometVisual,
+    visuals,
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -238,320 +235,298 @@ export function createSimulationCoordinator(
   };
 
   const controlActions: ControlActions = {
-    onRunExperiment: lifecycle.runExperiment,
-
-    onChangeMoonDistance: (distanceDL) => {
-      clearExperimentHighlight();
-      state.initialDistanceDL = distanceDL;
-      syncMoonDistanceUI(distanceDL);
-      rebuildBinaryOrbit();
-      refreshTelemetry();
+    experiments: {
+      run: lifecycle.runExperiment
     },
 
-    onChangeMoonMass: (massMultiplier) => {
-      clearExperimentHighlight();
-      state.moonMassMultiplier = massMultiplier;
-      state.moonRadiusMultiplier = Math.pow(massMultiplier, 0.305);
-      syncMoonMassUI(massMultiplier);
-      syncPhysicsSliders(state);
-      syncEarthScale(sceneCtx, state);
-      checkImmediateMoonCollision();
-      refreshTelemetry();
-    },
-
-    onLaunchCollisionCourse: () => {
-      clearExperimentHighlight();
-      if (state.status === OrbitStatus.Collided) {
+    moon: {
+      changeDistance: (distanceDL) => {
+        clearExperimentHighlight();
+        state.initialDistanceDL = distanceDL;
+        syncMoonDistanceUI(distanceDL);
         rebuildBinaryOrbit();
-      }
-      setCollisionCourseVelocity(state);
-      state.paused = false;
-      syncPlayPauseButton(false);
-      syncSimulationStatusBadge(state);
-      showToast(
-        'Rumbo de colisión activado: la Tierra y la Luna en trayectoria de impacto.',
-        ToastVariant.Danger
-      );
-    },
-
-    onChangeBodyMass: (mass) => {
-      clearExperimentHighlight();
-      state.earthMass = mass;
-      syncPhysicsSliders(state);
-      refreshTelemetry();
-    },
-
-    onChangeBodyRadius: (radius) => {
-      clearExperimentHighlight();
-      state.earthRadius = radius;
-      syncPhysicsSliders(state);
-      syncEarthScale(sceneCtx, state);
-      checkImmediateMoonCollision();
-      refreshTelemetry();
-    },
-
-    onChangeEarthRotation: (multiplier) => {
-      clearExperimentHighlight();
-      state.earthRotationMultiplier = multiplier;
-      syncPhysicsSliders(state);
-      syncEarthScale(sceneCtx, state);
-      refreshTelemetry();
-    },
-
-    onToggleAtmosphere: () => {
-      if (state.solar.engulfed) {
-        showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
-        return;
-      }
-      clearExperimentHighlight();
-      const isCurrentlyAirless =
-        !state.atmosphereEnabled || state.climate.atmosphere < 0.08;
-      if (isCurrentlyAirless) {
-        state.atmosphereEnabled = true;
-        state.climate.solarAtmoRetention = 1.0;
-        state.climate.atmosphere = getTargetBaseAtmosphereAtm(state);
-        recordClimateHistoryPoint(state, true);
-        showToast(
-          state.magneticFieldEnabled
-            ? 'Atmósfera restaurada al 100%: la presión vuelve y el clima comienza a estabilizarse.'
-            : 'Atmósfera restaurada al 100%: sin campo magnético el viento solar volverá a erosionarla.',
-          ToastVariant.Info
-        );
-      } else {
-        state.atmosphereEnabled = false;
-        state.climate.atmosphere = 0;
-        recordClimateHistoryPoint(state, true);
-        showToast(
-          'Atmósfera arrancada a 0.00 atm: observa cómo se enfría el planeta y desaparecen los océanos.',
-          ToastVariant.Warn
-        );
-      }
-      syncEarthProtectionButtons(state);
-      syncEarthClimateVisuals(sceneCtx, state, true);
-      refreshTelemetry();
-    },
-
-    onToggleMagneticField: () => {
-      clearExperimentHighlight();
-      state.magneticFieldEnabled = !state.magneticFieldEnabled;
-      syncEarthProtectionButtons(state);
-      refreshTelemetry();
-      showToast(
-        state.magneticFieldEnabled
-          ? 'Campo magnético reactivado: la magnetosfera vuelve a proteger la Tierra.'
-          : 'Campo magnético desactivado: el viento solar erosiona la atmósfera y las tormentas solares impactarán directo.',
-        state.magneticFieldEnabled ? ToastVariant.Info : ToastVariant.Warn
-      );
-    },
-
-    onLaunchIceComet: () => {
-      if (state.solar.engulfed) {
-        showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
-        return;
-      }
-      clearExperimentHighlight();
-      if (state.iceComet.active && !state.iceComet.impacted) {
-        completeIceCometNow(state);
-      }
-      launchIceComet(state);
-      triggerIceCometVisual();
-      syncEarthClimateVisuals(sceneCtx, state, true);
-      refreshTelemetry();
-      showToast(
-        'Cometa de hielo en rumbo de impacto (+agua): observa el choque en 3D y en la pestaña Cielo.',
-        ToastVariant.Info,
-        'ice_comet'
-      );
-    },
-
-    onApplyBodyPreset: (presetId) => {
-      clearExperimentHighlight();
-      const preset = BODY_PRESETS[presetId];
-      state.earthMass = preset.mass;
-      state.earthRadius = preset.radius;
-      syncPhysicsSliders(state);
-      syncEarthScale(sceneCtx, state);
-      checkImmediateMoonCollision();
-      refreshTelemetry();
-    },
-
-    onChangeSunDistance: (au) => {
-      clearExperimentHighlight();
-      state.sunInitialDistanceAU = au;
-      syncSunDistanceUI(au);
-      rebuildSolarOrbit(au);
-      refreshTelemetry();
-    },
-
-    onEjectSolarOrbit: () => {
-      clearExperimentHighlight();
-      applySolarEscapeImpulse(state);
-      selectCameraMode(CameraMode.Inner);
-      showToast(
-        'Impulso hiperbólico aplicado: la Tierra abandona la órbita solar.',
-        ToastVariant.Danger
-      );
-    },
-
-    onStartSolarDeath: resolvedScenarios.startSolarDeath,
-    onTriggerSupernova: resolvedScenarios.triggerSupernova,
-    onLaunchIntruderStar: resolvedScenarios.launchIntruderStar,
-    onCollapseBlackHole: resolvedScenarios.collapseBlackHole,
-    onLaunchDinoAsteroid: resolvedScenarios.launchDinoAsteroid,
-    onLaunchSolarStorm: resolvedScenarios.launchSolarStorm,
-    onLaunchGiantComet: resolvedScenarios.launchGiantComet,
-
-    onSelectClimateScenario: (scenario) => {
-      clearExperimentHighlight();
-      state.climate.event = scenario;
-      state.climate.eventAgeYears = 0;
-      syncClimateButtons(scenario);
-      showToast(
-        `Escenario climático: ${CLIMATE_SCENARIOS[scenario].label}. Usa +10a o acelera el tiempo para ver su evolución.`,
-        ToastVariant.Info
-      );
-    },
-
-    onSelectCameraMode: selectCameraMode,
-    onToggleSunLock: handleToggleSunLock,
-
-    onTogglePlayPause: () => {
-      state.paused = !state.paused;
-      syncPlayPauseButton(state.paused);
-      syncSimulationStatusBadge(state);
-    },
-
-    onChangeTimeScale: (scale) => {
-      state.timeScale = scale;
-    },
-
-    onChangeSpeed: (speed) => {
-      state.speedMultiplier = speed;
-    },
-
-    onJumpDecade: lifecycle.jumpDecade,
-    onResetSimulation: lifecycle.resetSimulation,
-
-    onSelectTelemetryTab: (tab) => {
-      if (tab === TelemetryTab.Sky) {
-        const canvas = requireElement<HTMLCanvasElement>('sky-canvas');
-        renderSkyPreview(canvas, state, computeTelemetrySnapshot(state));
-      } else if (tab === TelemetryTab.Climate) {
-        const chartCanvas = requireElement<HTMLCanvasElement>('climate-chart');
-        renderClimateChart(chartCanvas, state);
-      }
-    },
-
-    onToggleLabels: () => {
-      state.showLabels = !state.showLabels;
-      syncLabelsButton(state.showLabels);
-    },
-
-    onToggleOrbitLines: () => {
-      const anyVisible =
-        state.orbitLines.earth ||
-        state.orbitLines.moon ||
-        state.orbitLines.planets ||
-        state.orbitLines.guides;
-      const next = !anyVisible;
-      state.orbitLines.earth = next;
-      state.orbitLines.moon = next;
-      state.orbitLines.planets = next;
-      state.orbitLines.guides = next;
-      syncOrbitLinesUI(state.orbitLines);
-      showToast(
-        next ? 'Todas las líneas orbitales visibles.' : 'Todas las líneas orbitales ocultas.',
-        ToastVariant.Info
-      );
-    },
-
-    onToggleOrbitLineGroup: (group) => {
-      state.orbitLines[group] = !state.orbitLines[group];
-      syncOrbitLinesUI(state.orbitLines);
-    },
-
-    onToggleCleanFastTrails: () => {
-      state.orbitLines.cleanFastTrails = !state.orbitLines.cleanFastTrails;
-      syncOrbitLinesUI(state.orbitLines);
-      showToast(
-        state.orbitLines.cleanFastTrails
-          ? 'Corrección de estelas en cámara rápida activada.'
-          : 'Estelas sin filtro en cámara rápida.',
-        ToastVariant.Info
-      );
-    },
-
-    onSelectPlanet: selectPlanet,
-
-    onChangePlanetDistance: (au) => {
-      const name = state.selectedPlanetName;
-      if (!name) {
-        return;
-      }
-      if (repositionSolarPlanet(state, name, au)) {
-        const entity = sceneCtx.planets.find((item) => item.config.name === name);
-        if (entity?.trail) {
-          clearTrailBuffer(entity.trail);
+        refreshTelemetry();
+      },
+      changeMass: (massMultiplier) => {
+        clearExperimentHighlight();
+        state.moonMassMultiplier = massMultiplier;
+        state.moonRadiusMultiplier = Math.pow(massMultiplier, 0.305);
+        syncMoonMassUI(massMultiplier);
+        syncPhysicsSliders(state);
+        syncEarthScale(sceneCtx, state);
+        checkImmediateMoonCollision();
+        refreshTelemetry();
+      },
+      launchCollisionCourse: () => {
+        clearExperimentHighlight();
+        if (state.status === OrbitStatus.Collided) {
+          rebuildBinaryOrbit();
         }
-        refreshTelemetry();
-      }
-    },
-
-    onChangePlanetMass: (multiplier) => {
-      const name = state.selectedPlanetName;
-      if (!name) {
-        return;
-      }
-      if (setSolarPlanetMassMultiplier(state, name, multiplier)) {
-        refreshTelemetry();
-      }
-    },
-
-    onEjectSelectedPlanet: () => {
-      const name = state.selectedPlanetName;
-      if (!name) {
-        return;
-      }
-      if (ejectSolarPlanet(state, name)) {
-        refreshTelemetry();
+        setCollisionCourseVelocity(state);
+        state.paused = false;
+        syncPlayPauseButton(false);
+        syncSimulationStatusBadge(state);
         showToast(
-          `Impulso hiperbólico aplicado: ${name} abandona el Sistema Solar.`,
+          'Rumbo de colisión activado: la Tierra y la Luna en trayectoria de impacto.',
           ToastVariant.Danger
         );
       }
     },
 
-    onResetSelectedPlanet: () => {
-      const name = state.selectedPlanetName;
-      if (!name) {
-        return;
-      }
-      if (resetSingleSolarPlanet(state, name)) {
-        const entity = sceneCtx.planets.find((item) => item.config.name === name);
-        if (entity?.trail) {
-          clearTrailBuffer(entity.trail);
-        }
-        syncPlanetInspectorControls(state);
+    earth: {
+      changeMass: (mass) => {
+        clearExperimentHighlight();
+        state.earthMass = mass;
+        syncPhysicsSliders(state);
         refreshTelemetry();
-        showToast(`${name} restaurado a su órbita original.`, ToastVariant.Info);
+      },
+      changeRadius: (radius) => {
+        clearExperimentHighlight();
+        state.earthRadius = radius;
+        syncPhysicsSliders(state);
+        syncEarthScale(sceneCtx, state);
+        checkImmediateMoonCollision();
+        refreshTelemetry();
+      },
+      changeRotation: (multiplier) => {
+        clearExperimentHighlight();
+        state.earthRotationMultiplier = multiplier;
+        syncPhysicsSliders(state);
+        syncEarthScale(sceneCtx, state);
+        refreshTelemetry();
+      },
+      toggleAtmosphere: () => {
+        if (state.solar.engulfed) {
+          showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
+          return;
+        }
+        clearExperimentHighlight();
+        if (isAtmosphereVacuum(state)) {
+          state.atmosphereEnabled = true;
+          state.climate.solarAtmoRetention = 1.0;
+          state.climate.atmosphere = getTargetBaseAtmosphereAtm(state);
+          recordClimateHistoryPoint(state, true);
+          showToast(
+            state.magneticFieldEnabled
+              ? 'Atmósfera restaurada al 100%: la presión vuelve y el clima comienza a estabilizarse.'
+              : 'Atmósfera restaurada al 100%: sin campo magnético el viento solar volverá a erosionarla.',
+            ToastVariant.Info
+          );
+        } else {
+          state.atmosphereEnabled = false;
+          state.climate.atmosphere = 0;
+          recordClimateHistoryPoint(state, true);
+          showToast(
+            'Atmósfera arrancada a 0.00 atm: observa cómo se enfría el planeta y desaparecen los océanos.',
+            ToastVariant.Warn
+          );
+        }
+        syncEarthProtectionButtons(state);
+        syncEarthClimateVisuals(sceneCtx, state, true);
+        refreshTelemetry();
+      },
+      toggleMagneticField: () => {
+        clearExperimentHighlight();
+        state.magneticFieldEnabled = !state.magneticFieldEnabled;
+        syncEarthProtectionButtons(state);
+        refreshTelemetry();
+        showToast(
+          state.magneticFieldEnabled
+            ? 'Campo magnético reactivado: la magnetosfera vuelve a proteger la Tierra.'
+            : 'Campo magnético desactivado: el viento solar erosiona la atmósfera y las tormentas solares impactarán directo.',
+          state.magneticFieldEnabled ? ToastVariant.Info : ToastVariant.Warn
+        );
+      },
+      launchIceComet: () => {
+        if (state.solar.engulfed) {
+          showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
+          return;
+        }
+        clearExperimentHighlight();
+        if (state.iceComet.active && !state.iceComet.impacted) {
+          completeIceCometNow(state);
+        }
+        launchIceComet(state);
+        visuals.byId.iceComet.triggerImpact();
+        syncEarthClimateVisuals(sceneCtx, state, true);
+        refreshTelemetry();
+        showToast(
+          'Cometa de hielo en rumbo de impacto (+agua): observa el choque en 3D y en la pestaña Cielo.',
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      },
+      applyPreset: (presetId) => {
+        clearExperimentHighlight();
+        const preset = BODY_PRESETS[presetId];
+        state.earthMass = preset.mass;
+        state.earthRadius = preset.radius;
+        syncPhysicsSliders(state);
+        syncEarthScale(sceneCtx, state);
+        checkImmediateMoonCollision();
+        refreshTelemetry();
+      },
+      changeSunDistance: (au) => {
+        clearExperimentHighlight();
+        state.sunInitialDistanceAU = au;
+        syncSunDistanceUI(au);
+        rebuildSolarOrbit(au);
+        refreshTelemetry();
+      },
+      ejectSolarOrbit: () => {
+        clearExperimentHighlight();
+        applySolarEscapeImpulse(state);
+        selectCameraMode(CameraMode.Inner);
+        showToast(
+          'Impulso hiperbólico aplicado: la Tierra abandona la órbita solar.',
+          ToastVariant.Danger
+        );
+      },
+      selectClimateScenario: (scenario) => {
+        clearExperimentHighlight();
+        state.climate.event = scenario;
+        state.climate.eventAgeYears = 0;
+        syncClimateButtons(scenario);
+        showToast(
+          `Escenario climático: ${CLIMATE_SCENARIOS[scenario].label}. Usa +10a o acelera el tiempo para ver su evolución.`,
+          ToastVariant.Info
+        );
       }
     },
 
-    onTogglePerf: () => {
-      const next = !getShowPerf();
-      setShowPerf(next);
-      perfMonitor.setVisible(next);
-      syncPerfButton(next);
+    events: {
+      startSolarDeath: resolvedScenarios.startSolarDeath,
+      triggerSupernova: resolvedScenarios.triggerSupernova,
+      launchIntruderStar: resolvedScenarios.launchIntruderStar,
+      collapseBlackHole: resolvedScenarios.collapseBlackHole,
+      launchDinoAsteroid: resolvedScenarios.launchDinoAsteroid,
+      launchSolarStorm: resolvedScenarios.launchSolarStorm,
+      launchGiantComet: resolvedScenarios.launchGiantComet
     },
 
-    onToggleBloom: () => {
-      const next = !postProcessing.isEnabled();
-      postProcessing.setEnabled(next);
-      syncBloomButton(next);
-      showToast(
-        next ? 'Bloom cinematográfico activado.' : 'Bloom desactivado (modo ligero).',
-        ToastVariant.Info
-      );
+    viewport: {
+      selectCameraMode,
+      toggleSunLock: handleToggleSunLock,
+      togglePlayPause: () => {
+        state.paused = !state.paused;
+        syncPlayPauseButton(state.paused);
+        syncSimulationStatusBadge(state);
+      },
+      changeTimeScale: (scale) => {
+        state.timeScale = scale;
+      },
+      changeSpeed: (speed) => {
+        state.speedMultiplier = speed;
+      },
+      jumpDecade: lifecycle.jumpDecade,
+      resetSimulation: lifecycle.resetSimulation,
+      selectTelemetryTab: () => {
+        refreshTelemetry();
+      },
+      toggleLabels: () => {
+        state.showLabels = !state.showLabels;
+        syncLabelsButton(state.showLabels);
+      },
+      toggleOrbitLines: () => {
+        const anyVisible =
+          state.orbitLines.earth ||
+          state.orbitLines.moon ||
+          state.orbitLines.planets ||
+          state.orbitLines.guides;
+        const next = !anyVisible;
+        state.orbitLines.earth = next;
+        state.orbitLines.moon = next;
+        state.orbitLines.planets = next;
+        state.orbitLines.guides = next;
+        syncOrbitLinesUI(state.orbitLines);
+        showToast(
+          next ? 'Todas las líneas orbitales visibles.' : 'Todas las líneas orbitales ocultas.',
+          ToastVariant.Info
+        );
+      },
+      toggleOrbitLineGroup: (group) => {
+        state.orbitLines[group] = !state.orbitLines[group];
+        syncOrbitLinesUI(state.orbitLines);
+      },
+      toggleCleanFastTrails: () => {
+        state.orbitLines.cleanFastTrails = !state.orbitLines.cleanFastTrails;
+        syncOrbitLinesUI(state.orbitLines);
+        showToast(
+          state.orbitLines.cleanFastTrails
+            ? 'Corrección de estelas en cámara rápida activada.'
+            : 'Estelas sin filtro en cámara rápida.',
+          ToastVariant.Info
+        );
+      },
+      togglePerf: () => {
+        const next = !getShowPerf();
+        setShowPerf(next);
+        perfMonitor.setVisible(next);
+        syncPerfButton(next);
+      },
+      toggleBloom: () => {
+        const next = !postProcessing.isEnabled();
+        postProcessing.setEnabled(next);
+        syncBloomButton(next);
+        showToast(
+          next ? 'Bloom cinematográfico activado.' : 'Bloom desactivado (modo ligero).',
+          ToastVariant.Info
+        );
+      }
+    },
+
+    planetInspector: {
+      select: selectPlanet,
+      changeDistance: (au) => {
+        const name = state.selectedPlanetName;
+        if (!name) {
+          return;
+        }
+        if (repositionSolarPlanet(state, name, au)) {
+          const entity = sceneCtx.planets.find((item) => item.config.name === name);
+          if (entity?.trail) {
+            clearTrailBuffer(entity.trail);
+          }
+          refreshTelemetry();
+        }
+      },
+      changeMass: (multiplier) => {
+        const name = state.selectedPlanetName;
+        if (!name) {
+          return;
+        }
+        if (setSolarPlanetMassMultiplier(state, name, multiplier)) {
+          refreshTelemetry();
+        }
+      },
+      eject: () => {
+        const name = state.selectedPlanetName;
+        if (!name) {
+          return;
+        }
+        if (ejectSolarPlanet(state, name)) {
+          refreshTelemetry();
+          showToast(
+            `Impulso hiperbólico aplicado: ${name} abandona el Sistema Solar.`,
+            ToastVariant.Danger
+          );
+        }
+      },
+      reset: () => {
+        const name = state.selectedPlanetName;
+        if (!name) {
+          return;
+        }
+        if (resetSingleSolarPlanet(state, name)) {
+          const entity = sceneCtx.planets.find((item) => item.config.name === name);
+          if (entity?.trail) {
+            clearTrailBuffer(entity.trail);
+          }
+          syncPlanetInspectorControls(state);
+          refreshTelemetry();
+          showToast(`${name} restaurado a su órbita original.`, ToastVariant.Info);
+        }
+      }
     }
   };
 

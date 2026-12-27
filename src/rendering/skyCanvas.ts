@@ -1,6 +1,9 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { ClimateScenario, OrbitStatus, SolarPhase } from '../config/enums';
-import { ICE_COMET_IMPACT_SEC } from '../physics/climateEngine';
+import {
+  ICE_COMET_IMPACT_SEC,
+  isAtmosphereVacuum
+} from '../physics/climateEngine';
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import {
@@ -180,7 +183,7 @@ export function renderSkyPreview(
     skyGrad.addColorStop(0, '#2a0f14');
     skyGrad.addColorStop(0.68, '#5c1f16');
     skyGrad.addColorStop(1, '#8c3119');
-  } else if (state.climate.atmosphere < 0.08) {
+  } else if (isAtmosphereVacuum(state)) {
     skyGrad.addColorStop(0, '#03060f');
     skyGrad.addColorStop(0.7, '#050a16');
     skyGrad.addColorStop(1, '#070d1c');
@@ -213,7 +216,7 @@ export function renderSkyPreview(
   }
 
   const randStar = createSeededRandom(777);
-  const isVacuumSky = state.climate.atmosphere < 0.08;
+  const isVacuumSky = isAtmosphereVacuum(state);
   const baseStarAlpha = noSunlight || isVacuumSky ? 0.92 : Math.max(0.28, 0.85 - phase.illum * 0.45);
   const starVisibility = Math.max(
     0,
@@ -244,7 +247,7 @@ export function renderSkyPreview(
       );
     } else if (
       !unshieldedStorm &&
-      state.climate.atmosphere >= 0.08 &&
+      !isAtmosphereVacuum(state) &&
       magmaIntensity < 0.55 &&
       asteroidSootIntensity <= 0.65
     ) {

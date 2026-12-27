@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { TIME_SCALES } from '../config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
-import { computeClimateVisualFactors } from '../physics/climateEngine';
+import {
+  computeClimateVisualFactors,
+  isAtmosphereVacuum
+} from '../physics/climateEngine';
 import {
   computePlanetaryWind,
   computeTidalMultiplier,
@@ -193,7 +196,7 @@ export function syncEarthClimateVisuals(
         c.lifeProb
       );
       const postCloudFactor =
-        magmaFactor > 0.05 || c.atmosphere < 0.08
+        magmaFactor > 0.05 || isAtmosphereVacuum(state)
           ? 0
           : Math.min(1.3, (c.atmosphere / 0.85) * Math.max(0.25, c.liquidWater * 1.4 + c.iceCover * 0.3));
       renderEarthCloudTexture(
@@ -215,7 +218,7 @@ export function syncEarthClimateVisuals(
     }
 
     ctx.earthCloudMesh.visible =
-      !state.solar.engulfed && magmaFactor <= 0.05 && c.atmosphere >= 0.08;
+      !state.solar.engulfed && magmaFactor <= 0.05 && !isAtmosphereVacuum(state);
     const oblatePost = Math.min(0.14, Math.max(0, (state.earthRotationMultiplier - 1.2) * 0.018));
     ctx.earthCloudMesh.scale.set(
       state.earthRadius * (1 + oblatePost),
@@ -281,7 +284,7 @@ export function syncEarthClimateVisuals(
     )
   );
   const cloudFactor =
-    c.atmosphere < 0.05
+    isAtmosphereVacuum(state)
       ? 0
       : wind.dustTint > 0.35
         ? Math.max(effectiveDust * atmoCloudBase, Math.min(0.68, c.atmosphere * 0.52))
@@ -348,8 +351,9 @@ export function syncEarthClimateVisuals(
     cache.craterV = impact.craterV;
   }
 
-  ctx.earthAtmoMesh.visible = c.atmosphere >= 0.05 || magmaFactor > 0.05;
-  ctx.earthCloudMesh.visible = !state.solar.engulfed && cloudFactor > 0.03 && c.atmosphere >= 0.05;
+  ctx.earthAtmoMesh.visible = !isAtmosphereVacuum(state) || magmaFactor > 0.05;
+  ctx.earthCloudMesh.visible =
+    !state.solar.engulfed && cloudFactor > 0.03 && !isAtmosphereVacuum(state);
   const oblate = Math.min(0.14, Math.max(0, (state.earthRotationMultiplier - 1.2) * 0.018));
   ctx.earthCloudMesh.scale.set(
     state.earthRadius * (1 + oblate),
@@ -374,7 +378,7 @@ export function syncEarthClimateVisuals(
       Math.min(0.9, 0.32 + magmaFactor * 0.52),
       1.0
     );
-  } else if (waterPresence === 0 && heatFactor > 0.25 && c.atmosphere >= 0.05) {
+  } else if (waterPresence === 0 && heatFactor > 0.25 && !isAtmosphereVacuum(state)) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0xd97706,

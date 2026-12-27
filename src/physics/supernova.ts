@@ -18,7 +18,6 @@ export function createInitialSupernovaState(): SupernovaState {
     flashIntensity: 0,
     remnantIntensity: 0,
     detonated: false,
-    vaporizedPlanets: [],
     earthHit: false,
     transitionedToPulsar: false
   };
@@ -45,7 +44,6 @@ export function activateSupernova(state: SimulationState): void {
     flashIntensity: 0,
     remnantIntensity: 0,
     detonated: false,
-    vaporizedPlanets: [],
     earthHit: false,
     transitionedToPulsar: false
   };
@@ -106,7 +104,6 @@ export function stepSupernova(
     const rNow = Math.hypot(body.xAU, body.zAU);
     if (config.isInnerNBody && body.initialAU <= 0.55 && sn.shockwaveRadiusAU >= rNow) {
       body.engulfed = true;
-      sn.vaporizedPlanets.push(config.name);
       vaporizedPlanetsNow.push(config.name);
       continue;
     }

@@ -22,7 +22,6 @@ export function createInitialIntruderState(): IntruderStarState {
     vzAU: 0,
     minSunDistanceAU: 99,
     minEarthDistanceAU: 99,
-    elapsedYears: 0,
     perihelionPassed: false,
     departed: false
   };
@@ -62,7 +61,6 @@ export function launchIntruderStar(
     vzAU: vr * uz + vt * tz,
     minSunDistanceAU: r0,
     minEarthDistanceAU: Math.hypot(xAU - state.solar.xAU, zAU - state.solar.zAU),
-    elapsedYears: 0,
     perihelionPassed: false,
     departed: false
   };
@@ -144,7 +142,6 @@ export function stepIntruderStarRK4(
   intr.zAU = z;
   intr.vxAU = vx;
   intr.vzAU = vz;
-  intr.elapsedYears += dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
 
   const rNow = Math.hypot(x, z);
   if (rNow < intr.minSunDistanceAU) {

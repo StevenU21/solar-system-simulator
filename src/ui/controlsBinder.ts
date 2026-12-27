@@ -16,46 +16,58 @@ import { requireElement } from './dom';
 export * from './controls/controlsSync';
 
 export interface ControlActions {
-  onRunExperiment: (experimentId: ExperimentId) => void;
-  onChangeMoonDistance: (distanceDL: number) => void;
-  onChangeMoonMass: (massMultiplier: number) => void;
-  onLaunchCollisionCourse: () => void;
-  onChangeBodyMass: (mass: number) => void;
-  onChangeBodyRadius: (radius: number) => void;
-  onChangeEarthRotation: (multiplier: number) => void;
-  onToggleAtmosphere: () => void;
-  onToggleMagneticField: () => void;
-  onLaunchIceComet: () => void;
-  onApplyBodyPreset: (presetId: BodyPresetId) => void;
-  onChangeSunDistance: (au: number) => void;
-  onEjectSolarOrbit: () => void;
-  onStartSolarDeath: () => void;
-  onTriggerSupernova: () => void;
-  onLaunchIntruderStar: () => void;
-  onCollapseBlackHole: () => void;
-  onLaunchDinoAsteroid: () => void;
-  onLaunchSolarStorm: () => void;
-  onLaunchGiantComet: () => void;
-  onSelectClimateScenario: (scenario: ClimateScenario) => void;
-  onSelectCameraMode: (mode: CameraMode) => void;
-  onToggleSunLock: () => void;
-  onTogglePlayPause: () => void;
-  onChangeTimeScale: (scale: TimeScale) => void;
-  onChangeSpeed: (speed: number) => void;
-  onJumpDecade: () => void;
-  onResetSimulation: () => void;
-  onSelectTelemetryTab: (tab: TelemetryTab) => void;
-  onToggleLabels: () => void;
-  onToggleOrbitLines: () => void;
-  onToggleOrbitLineGroup: (group: OrbitLineGroup) => void;
-  onToggleCleanFastTrails: () => void;
-  onSelectPlanet: (planetName: string | null) => void;
-  onChangePlanetDistance: (au: number) => void;
-  onChangePlanetMass: (multiplier: number) => void;
-  onEjectSelectedPlanet: () => void;
-  onResetSelectedPlanet: () => void;
-  onTogglePerf: () => void;
-  onToggleBloom: () => void;
+  experiments: {
+    run: (experimentId: ExperimentId) => void;
+  };
+  moon: {
+    changeDistance: (distanceDL: number) => void;
+    changeMass: (massMultiplier: number) => void;
+    launchCollisionCourse: () => void;
+  };
+  earth: {
+    changeMass: (mass: number) => void;
+    changeRadius: (radius: number) => void;
+    changeRotation: (multiplier: number) => void;
+    toggleAtmosphere: () => void;
+    toggleMagneticField: () => void;
+    launchIceComet: () => void;
+    applyPreset: (presetId: BodyPresetId) => void;
+    changeSunDistance: (au: number) => void;
+    ejectSolarOrbit: () => void;
+    selectClimateScenario: (scenario: ClimateScenario) => void;
+  };
+  events: {
+    startSolarDeath: () => void;
+    triggerSupernova: () => void;
+    launchIntruderStar: () => void;
+    collapseBlackHole: () => void;
+    launchDinoAsteroid: () => void;
+    launchSolarStorm: () => void;
+    launchGiantComet: () => void;
+  };
+  viewport: {
+    selectCameraMode: (mode: CameraMode) => void;
+    toggleSunLock: () => void;
+    togglePlayPause: () => void;
+    changeTimeScale: (scale: TimeScale) => void;
+    changeSpeed: (speed: number) => void;
+    jumpDecade: () => void;
+    resetSimulation: () => void;
+    selectTelemetryTab: (tab: TelemetryTab) => void;
+    toggleLabels: () => void;
+    toggleOrbitLines: () => void;
+    toggleOrbitLineGroup: (group: OrbitLineGroup) => void;
+    toggleCleanFastTrails: () => void;
+    togglePerf: () => void;
+    toggleBloom: () => void;
+  };
+  planetInspector: {
+    select: (planetName: string | null) => void;
+    changeDistance: (au: number) => void;
+    changeMass: (multiplier: number) => void;
+    eject: () => void;
+    reset: () => void;
+  };
 }
 
 function renderExperimentCards(actions: ControlActions, signal: AbortSignal): void {
@@ -99,7 +111,7 @@ function renderExperimentCards(actions: ControlActions, signal: AbortSignal): vo
     card.addEventListener(
       'click',
       () => {
-        actions.onRunExperiment(experiment.id);
+        actions.experiments.run(experiment.id);
       },
       { signal }
     );
@@ -181,7 +193,7 @@ function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSigna
   earthBtn.className =
     'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-[#bae6fd] bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/22 border border-[#5eb8ff]/35 transition';
   earthBtn.textContent = 'Tierra';
-  earthBtn.addEventListener('click', () => actions.onSelectPlanet(null), { signal });
+  earthBtn.addEventListener('click', () => actions.planetInspector.select(null), { signal });
   container.appendChild(earthBtn);
 
   for (const planet of SOLAR_PLANETS) {
@@ -191,7 +203,7 @@ function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSigna
     btn.className =
       'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition';
     btn.textContent = planet.name;
-    btn.addEventListener('click', () => actions.onSelectPlanet(planet.name), { signal });
+    btn.addEventListener('click', () => actions.planetInspector.select(planet.name), { signal });
     container.appendChild(btn);
   }
 }
@@ -261,7 +273,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-toggle-perf').addEventListener(
     'click',
     () => {
-      actions.onTogglePerf();
+      actions.viewport.togglePerf();
     },
     { signal }
   );
@@ -269,7 +281,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-toggle-bloom').addEventListener(
     'click',
     () => {
-      actions.onToggleBloom();
+      actions.viewport.toggleBloom();
     },
     { signal }
   );
@@ -277,7 +289,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-toggle-labels').addEventListener(
     'click',
     () => {
-      actions.onToggleLabels();
+      actions.viewport.toggleLabels();
     },
     { signal }
   );
@@ -285,7 +297,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-toggle-clean-trails').addEventListener(
     'click',
     () => {
-      actions.onToggleCleanFastTrails();
+      actions.viewport.toggleCleanFastTrails();
     },
     { signal }
   );
@@ -293,7 +305,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-toggle-orbits').addEventListener(
     'click',
     () => {
-      actions.onToggleOrbitLines();
+      actions.viewport.toggleOrbitLines();
     },
     { signal }
   );
@@ -304,7 +316,7 @@ export function bindControls(actions: ControlActions): () => void {
       () => {
         const group = btn.dataset.orbitLine as OrbitLineGroup | undefined;
         if (group) {
-          actions.onToggleOrbitLineGroup(group);
+          actions.viewport.toggleOrbitLineGroup(group);
         }
       },
       { signal }
@@ -328,27 +340,27 @@ export function bindControls(actions: ControlActions): () => void {
       const key = event.key.toLowerCase();
       if (event.code === 'Space') {
         event.preventDefault();
-        actions.onTogglePlayPause();
+        actions.viewport.togglePlayPause();
       } else if (key === '1') {
-        actions.onSelectCameraMode(CameraMode.Earth);
+        actions.viewport.selectCameraMode(CameraMode.Earth);
       } else if (key === '2') {
-        actions.onSelectCameraMode(CameraMode.Inner);
+        actions.viewport.selectCameraMode(CameraMode.Inner);
       } else if (key === '3') {
-        actions.onSelectCameraMode(CameraMode.Solar);
+        actions.viewport.selectCameraMode(CameraMode.Solar);
       } else if (key === 'f') {
-        actions.onToggleSunLock();
+        actions.viewport.toggleSunLock();
       } else if (key === 'l') {
-        actions.onToggleLabels();
+        actions.viewport.toggleLabels();
       } else if (key === 'o') {
-        actions.onToggleOrbitLines();
+        actions.viewport.toggleOrbitLines();
       } else if (key === 'p') {
-        actions.onTogglePerf();
+        actions.viewport.togglePerf();
       } else if (key === 'b') {
-        actions.onToggleBloom();
+        actions.viewport.toggleBloom();
       } else if (key === 'h') {
         toggleCleanHud();
       } else if (key === 'r') {
-        actions.onResetSimulation();
+        actions.viewport.resetSimulation();
       }
     },
     { signal }
@@ -358,7 +370,7 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeMoonDistance(value);
+      actions.moon.changeDistance(value);
     },
     { signal }
   );
@@ -367,7 +379,7 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeMoonMass(value);
+      actions.moon.changeMass(value);
     },
     { signal }
   );
@@ -377,7 +389,7 @@ export function bindControls(actions: ControlActions): () => void {
       'click',
       () => {
         const value = parseFloat(btn.dataset.dist ?? '1.0');
-        actions.onChangeMoonDistance(value);
+        actions.moon.changeDistance(value);
       },
       { signal }
     );
@@ -385,7 +397,7 @@ export function bindControls(actions: ControlActions): () => void {
 
   requireElement('btn-collision-course').addEventListener(
     'click',
-    () => actions.onLaunchCollisionCourse(),
+    () => actions.moon.launchCollisionCourse(),
     { signal }
   );
 
@@ -393,7 +405,7 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeBodyMass(value);
+      actions.earth.changeMass(value);
     },
     { signal }
   );
@@ -402,7 +414,7 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeBodyRadius(value);
+      actions.earth.changeRadius(value);
     },
     { signal }
   );
@@ -411,24 +423,24 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeEarthRotation(value);
+      actions.earth.changeRotation(value);
     },
     { signal }
   );
 
-  requireElement('btn-toggle-atmo').addEventListener('click', () => actions.onToggleAtmosphere(), {
+  requireElement('btn-toggle-atmo').addEventListener('click', () => actions.earth.toggleAtmosphere(), {
     signal
   });
 
   requireElement('btn-toggle-mag').addEventListener(
     'click',
-    () => actions.onToggleMagneticField(),
+    () => actions.earth.toggleMagneticField(),
     { signal }
   );
 
   requireElement('btn-ice-comet').addEventListener(
     'click',
-    () => actions.onLaunchIceComet(),
+    () => actions.earth.launchIceComet(),
     { signal }
   );
 
@@ -438,14 +450,14 @@ export function bindControls(actions: ControlActions): () => void {
       () => {
         const presetId = btn.dataset.bodyPreset as BodyPresetId | undefined;
         if (presetId) {
-          actions.onApplyBodyPreset(presetId);
+          actions.earth.applyPreset(presetId);
         }
       },
       { signal }
     );
   });
 
-  requireElement('btn-reset-phys').addEventListener('click', () => actions.onResetSimulation(), {
+  requireElement('btn-reset-phys').addEventListener('click', () => actions.viewport.resetSimulation(), {
     signal
   });
 
@@ -453,7 +465,7 @@ export function bindControls(actions: ControlActions): () => void {
     'input',
     (event) => {
       const au = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeSunDistance(au);
+      actions.earth.changeSunDistance(au);
     },
     { signal }
   );
@@ -463,49 +475,49 @@ export function bindControls(actions: ControlActions): () => void {
       'click',
       () => {
         const au = parseFloat(btn.dataset.au ?? '1.0');
-        actions.onChangeSunDistance(au);
+        actions.earth.changeSunDistance(au);
       },
       { signal }
     );
   });
 
-  requireElement('btn-eject-solar').addEventListener('click', () => actions.onEjectSolarOrbit(), {
+  requireElement('btn-eject-solar').addEventListener('click', () => actions.earth.ejectSolarOrbit(), {
     signal
   });
 
-  requireElement('btn-wd-hz').addEventListener('click', () => actions.onChangeSunDistance(0.06), {
+  requireElement('btn-wd-hz').addEventListener('click', () => actions.earth.changeSunDistance(0.06), {
     signal
   });
 
-  requireElement('btn-dying-sun').addEventListener('click', () => actions.onStartSolarDeath(), {
+  requireElement('btn-dying-sun').addEventListener('click', () => actions.events.startSolarDeath(), {
     signal
   });
 
-  requireElement('btn-supernova').addEventListener('click', () => actions.onTriggerSupernova(), {
+  requireElement('btn-supernova').addEventListener('click', () => actions.events.triggerSupernova(), {
     signal
   });
 
   requireElement('btn-intruder-star').addEventListener(
     'click',
-    () => actions.onLaunchIntruderStar(),
+    () => actions.events.launchIntruderStar(),
     { signal }
   );
 
-  requireElement('btn-black-hole').addEventListener('click', () => actions.onCollapseBlackHole(), {
+  requireElement('btn-black-hole').addEventListener('click', () => actions.events.collapseBlackHole(), {
     signal
   });
 
   requireElement('btn-dino-asteroid').addEventListener(
     'click',
-    () => actions.onLaunchDinoAsteroid(),
+    () => actions.events.launchDinoAsteroid(),
     { signal }
   );
 
-  requireElement('btn-solar-storm').addEventListener('click', () => actions.onLaunchSolarStorm(), {
+  requireElement('btn-solar-storm').addEventListener('click', () => actions.events.launchSolarStorm(), {
     signal
   });
 
-  requireElement('btn-giant-comet').addEventListener('click', () => actions.onLaunchGiantComet(), {
+  requireElement('btn-giant-comet').addEventListener('click', () => actions.events.launchGiantComet(), {
     signal
   });
 
@@ -515,7 +527,7 @@ export function bindControls(actions: ControlActions): () => void {
       () => {
         const scenario = btn.dataset.event as ClimateScenario | undefined;
         if (scenario) {
-          actions.onSelectClimateScenario(scenario);
+          actions.earth.selectClimateScenario(scenario);
         }
       },
       { signal }
@@ -528,18 +540,18 @@ export function bindControls(actions: ControlActions): () => void {
       () => {
         const mode = btn.dataset.cam as CameraMode | undefined;
         if (mode) {
-          actions.onSelectCameraMode(mode);
+          actions.viewport.selectCameraMode(mode);
         }
       },
       { signal }
     );
   });
 
-  requireElement('btn-lock-sun').addEventListener('click', () => actions.onToggleSunLock(), {
+  requireElement('btn-lock-sun').addEventListener('click', () => actions.viewport.toggleSunLock(), {
     signal
   });
 
-  requireElement('btn-play-pause').addEventListener('click', () => actions.onTogglePlayPause(), {
+  requireElement('btn-play-pause').addEventListener('click', () => actions.viewport.togglePlayPause(), {
     signal
   });
 
@@ -547,7 +559,7 @@ export function bindControls(actions: ControlActions): () => void {
     'change',
     (event) => {
       const scale = (event.currentTarget as HTMLSelectElement).value as TimeScale;
-      actions.onChangeTimeScale(scale);
+      actions.viewport.changeTimeScale(scale);
     },
     { signal }
   );
@@ -557,16 +569,16 @@ export function bindControls(actions: ControlActions): () => void {
     (event) => {
       const speed = parseFloat((event.currentTarget as HTMLInputElement).value);
       requireElement('speed-val').textContent = `${speed.toFixed(1)}×`;
-      actions.onChangeSpeed(speed);
+      actions.viewport.changeSpeed(speed);
     },
     { signal }
   );
 
-  requireElement('btn-jump-decade').addEventListener('click', () => actions.onJumpDecade(), {
+  requireElement('btn-jump-decade').addEventListener('click', () => actions.viewport.jumpDecade(), {
     signal
   });
 
-  requireElement('btn-reset').addEventListener('click', () => actions.onResetSimulation(), {
+  requireElement('btn-reset').addEventListener('click', () => actions.viewport.resetSimulation(), {
     signal
   });
 
@@ -579,7 +591,7 @@ export function bindControls(actions: ControlActions): () => void {
           return;
         }
         selectTelemetryTabUI(tab);
-        actions.onSelectTelemetryTab(tab);
+        actions.viewport.selectTelemetryTab(tab);
       },
       { signal }
     );
@@ -588,7 +600,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-pi-back-earth').addEventListener(
     'click',
     () => {
-      actions.onSelectPlanet(null);
+      actions.planetInspector.select(null);
     },
     { signal }
   );
@@ -598,7 +610,7 @@ export function bindControls(actions: ControlActions): () => void {
     (event) => {
       const au = parseFloat((event.currentTarget as HTMLInputElement).value);
       requireElement('pi-dist-slider-val').textContent = `${au.toFixed(2)} UA`;
-      actions.onChangePlanetDistance(au);
+      actions.planetInspector.changeDistance(au);
     },
     { signal }
   );
@@ -608,7 +620,7 @@ export function bindControls(actions: ControlActions): () => void {
     (event) => {
       const mult = parseFloat((event.currentTarget as HTMLInputElement).value);
       requireElement('pi-mass-val').textContent = `${mult.toFixed(2)}×`;
-      actions.onChangePlanetMass(mult);
+      actions.planetInspector.changeMass(mult);
     },
     { signal }
   );
@@ -616,7 +628,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-pi-eject').addEventListener(
     'click',
     () => {
-      actions.onEjectSelectedPlanet();
+      actions.planetInspector.eject();
     },
     { signal }
   );
@@ -624,7 +636,7 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-pi-reset-planet').addEventListener(
     'click',
     () => {
-      actions.onResetSelectedPlanet();
+      actions.planetInspector.reset();
     },
     { signal }
   );

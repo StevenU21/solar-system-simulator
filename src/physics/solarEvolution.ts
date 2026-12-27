@@ -94,9 +94,6 @@ export function setSolarEventMode(
 ): void {
   state.supernova = createInitialSupernovaState();
   switch (mode) {
-    case SolarEventMode.Normal:
-      state.sun = createInitialSolarEvolutionState();
-      break;
     case SolarEventMode.SolarDeath:
       state.sun = createInitialSolarEvolutionState();
       state.sun.active = true;

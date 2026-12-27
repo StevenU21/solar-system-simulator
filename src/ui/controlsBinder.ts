@@ -414,6 +414,12 @@ export function bindControls(actions: ControlActions): ControlsHandle {
   window.addEventListener(
     'keydown',
     (event) => {
+      if (
+        document.body.classList.contains('title-screen-active') ||
+        document.body.classList.contains('exit-modal-open')
+      ) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (
         target &&

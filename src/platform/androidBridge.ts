@@ -4,12 +4,18 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 export interface AndroidBridgeHandlers {
-  isMobileSheetOpen: () => boolean;
-  closeMobileSheets: () => void;
-  hasSelectedBody: () => boolean;
-  returnToEarth: () => void;
+  onBackButton: () => void;
   onBackground: () => void;
   onForeground: () => void;
+}
+
+export function requestMobileAppQuit(): boolean {
+  if (Capacitor.isNativePlatform()) {
+    void App.exitApp();
+    return true;
+  }
+  window.close();
+  return false;
 }
 
 export function triggerHapticLight(): void {
@@ -49,15 +55,7 @@ export function bindAndroidNativeBridge(
   let appStateHandle: PluginListenerHandle | null = null;
 
   void App.addListener('backButton', () => {
-    if (handlers.isMobileSheetOpen()) {
-      handlers.closeMobileSheets();
-      return;
-    }
-    if (handlers.hasSelectedBody()) {
-      handlers.returnToEarth();
-      return;
-    }
-    void App.exitApp();
+    handlers.onBackButton();
   }).then((handle) => {
     if (disposed) {
       void handle.remove();

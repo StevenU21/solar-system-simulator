@@ -85,8 +85,10 @@ import {
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
+import { createExitConfirmModal } from './ui/exitConfirmModal';
 import { createOnboardingTour } from './ui/onboardingTour';
 import { createPerfMonitor } from './ui/perfMonitor';
+import { createTitleScreen } from './ui/titleScreen';
 import { showToast } from './ui/toast';
 
 function bootstrap(): () => void {
@@ -217,19 +219,33 @@ function bootstrap(): () => void {
     beforeStart: () => {
       controlsHandle.closeMobileSheets();
       controlsHandle.ensureMobileChromeVisible();
+    },
+    autoStart: false
+  });
+  const titleScreen = createTitleScreen({
+    onStart: () => {
+      tour.startIfFirstVisit();
     }
   });
+  const exitConfirmModal = createExitConfirmModal();
   const unbindAndroidNative = bindAndroidNativeBridge({
-    isMobileSheetOpen: () => tour.isOpen() || controlsHandle.isMobileSheetOpen(),
-    closeMobileSheets: () => {
-      if (tour.isOpen()) {
+    onBackButton: () => {
+      if (exitConfirmModal.isOpen()) {
+        exitConfirmModal.close();
+      } else if (titleScreen.isIntro()) {
+        titleScreen.skipIntro();
+      } else if (titleScreen.isOpen()) {
+        exitConfirmModal.open();
+      } else if (tour.isOpen()) {
         tour.close();
-        return;
+      } else if (controlsHandle.isMobileSheetOpen()) {
+        controlsHandle.closeMobileSheets();
+      } else if (state.selectedPlanetName !== null) {
+        coordinator.selectPlanet(null);
+      } else {
+        exitConfirmModal.open();
       }
-      controlsHandle.closeMobileSheets();
     },
-    hasSelectedBody: () => state.selectedPlanetName !== null,
-    returnToEarth: () => coordinator.selectPlanet(null),
     onBackground: suspendLoop,
     onForeground: resumeLoop
   });
@@ -331,6 +347,9 @@ function bootstrap(): () => void {
       triggerHapticHeavy();
     }
     visuals.updateAll(state, simDtSec);
+    if (titleScreen.isOpen()) {
+      state.cam.yaw += dtSec * 0.06;
+    }
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     postProcessing.render();
@@ -393,6 +412,8 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    exitConfirmModal.dispose();
+    titleScreen.dispose();
     tour.dispose();
     unbindAndroidNative();
     controlsHandle.dispose();

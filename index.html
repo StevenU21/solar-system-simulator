@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Sistema Tierra — Simulador Orbital y Climático</title>
 </head>
-<body class="overflow-hidden">
+<body class="overflow-hidden title-screen-active">
     <div id="canvas-container"></div>
     <div id="labels-overlay" class="fixed inset-0 z-10 pointer-events-none overflow-hidden"></div>
 
@@ -1040,6 +1040,83 @@
                     <button id="tour-next" type="button" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-[#08111f] bg-[#5eb8ff] hover:bg-[#7cc7ff] transition">Siguiente →</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div id="title-screen" class="fixed inset-0 z-[70] flex flex-col items-center justify-center px-6 select-none">
+        <div id="title-vignette" class="fixed inset-0 pointer-events-none"></div>
+
+        <div id="intro-splash" class="relative z-10 flex flex-col items-center text-center gap-3 max-w-lg px-4 cursor-pointer">
+            <div class="w-12 h-px bg-gradient-to-r from-transparent via-[#5eb8ff]/80 to-transparent"></div>
+            <p class="text-[10px] font-mono-tech uppercase tracking-[0.34em] text-[#5eb8ff]/85">Una experiencia interactiva</p>
+            <p class="text-xl sm:text-2xl font-semibold tracking-wide text-slate-100">Deifhelt Steven Ulloa Gutierrez</p>
+            <p class="text-[11px] uppercase tracking-[0.28em] text-slate-400">presenta</p>
+            <div class="w-12 h-px bg-gradient-to-r from-transparent via-[#5eb8ff]/80 to-transparent"></div>
+        </div>
+
+        <div id="title-menu" class="relative z-10 hidden opacity-0 flex-col items-center text-center max-w-xl w-full px-4">
+            <div class="title-badge inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#5eb8ff]/30 bg-[#0b1528]/65 backdrop-blur-md mb-4">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="text-[10px] font-mono-tech uppercase tracking-[0.26em] text-[#bae6fd]">Simulador Astrofísico 3D</span>
+            </div>
+
+            <h1 class="title-heading text-4xl sm:text-6xl font-bold tracking-[0.16em] uppercase text-white">
+                Sistema Tierra
+            </h1>
+
+            <div class="title-divider w-36 h-px my-4 bg-gradient-to-r from-transparent via-[#5eb8ff]/75 to-transparent"></div>
+
+            <p class="title-subtitle text-xs sm:text-sm text-slate-300/90 tracking-wide max-w-md mb-8">
+                Simulador Orbital y Climático · Tierra, Luna y Estrellas Vecinas
+            </p>
+
+            <div class="title-actions flex flex-col gap-3 w-full max-w-[240px]">
+                <button id="btn-title-start" type="button" class="title-btn-primary w-full py-3 px-6 rounded-xl text-xs sm:text-sm font-semibold uppercase tracking-[0.22em] text-[#06101f] bg-[#5eb8ff] hover:bg-[#7cc7ff] active:scale-[0.98] transition flex items-center justify-center gap-2.5 cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                    </svg>
+                    <span>Iniciar</span>
+                </button>
+                <button id="btn-title-exit" type="button" class="w-full py-2.5 px-6 rounded-xl text-xs sm:text-sm font-medium uppercase tracking-[0.22em] text-slate-200 hover:text-red-200 bg-[#0c162b]/70 hover:bg-red-500/15 border border-blue-200/20 hover:border-red-400/45 backdrop-blur-md active:scale-[0.98] transition cursor-pointer">
+                    Salir
+                </button>
+            </div>
+
+            <p id="title-exit-hint" class="hidden mt-3 text-[11px] font-mono-tech text-slate-300/80"></p>
+        </div>
+
+        <footer id="title-footer" class="fixed inset-x-0 z-10 hidden opacity-0 flex flex-col items-center gap-1 px-4 text-center pointer-events-none" style="bottom: calc(1.1rem + env(safe-area-inset-bottom));">
+            <p class="text-[11px] tracking-wider text-slate-300/90">
+                Creado por <span class="font-semibold text-slate-100">Deifhelt Steven Ulloa Gutierrez</span>
+            </p>
+            <span class="text-[9.5px] font-mono-tech uppercase tracking-[0.24em] text-slate-400/80">Edición Móvil · v1.0</span>
+        </footer>
+    </div>
+
+    <div id="exit-confirm-modal" class="hidden fixed inset-0 z-[80] items-center justify-center p-4 select-none" role="dialog" aria-modal="true" aria-labelledby="exit-modal-title">
+        <div id="exit-modal-backdrop" class="fixed inset-0 bg-[#040814]/76 backdrop-blur-sm"></div>
+        <div id="exit-modal-card" class="instrument-panel relative z-10 w-full max-w-[340px] rounded-2xl p-5 space-y-4">
+            <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#5eb8ff]"></span>
+                    <span class="text-[10px] font-mono-tech uppercase tracking-[0.24em] text-[#5eb8ff]/85">Sistema Tierra</span>
+                </div>
+                <h2 id="exit-modal-title" class="text-base font-semibold text-slate-100">¿Quieres salir?</h2>
+                <p class="text-xs text-slate-300/85 leading-relaxed">
+                    Se cerrará la aplicación. Puedes continuar explorando si eliges No.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+                <button id="btn-exit-no" type="button" class="py-2.5 px-3 rounded-xl text-xs font-medium text-slate-100 bg-blue-300/[0.10] hover:bg-blue-300/[0.18] active:bg-blue-300/[0.24] border border-blue-200/20 transition cursor-pointer">
+                    No
+                </button>
+                <button id="btn-exit-yes" type="button" class="py-2.5 px-3 rounded-xl text-xs font-semibold text-red-200 bg-red-500/20 hover:bg-red-500/32 active:bg-red-500/40 border border-red-400/45 transition cursor-pointer">
+                    Sí
+                </button>
+            </div>
+
+            <p id="exit-modal-hint" class="hidden text-[11px] font-mono-tech text-slate-300/80 text-center"></p>
         </div>
     </div>
 

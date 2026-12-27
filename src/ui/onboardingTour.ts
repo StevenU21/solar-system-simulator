@@ -17,10 +17,12 @@ interface TourStep {
 
 export interface OnboardingTourOptions {
   beforeStart: () => void;
+  autoStart?: boolean;
 }
 
 export interface OnboardingTourHandle {
   start: () => void;
+  startIfFirstVisit: () => void;
   close: () => void;
   isOpen: () => boolean;
   dispose: () => void;
@@ -292,14 +294,23 @@ export function createOnboardingTour(
   window.addEventListener('resize', handleViewportChange, { signal });
   window.addEventListener('orientationchange', handleViewportChange, { signal });
 
-  if (!hasCompletedTour()) {
+  const startIfFirstVisit = (): void => {
+    if (hasCompletedTour() || active) {
+      return;
+    }
+    window.clearTimeout(autoStartTimer);
     autoStartTimer = window.setTimeout(() => {
       start();
     }, 450);
+  };
+
+  if (options.autoStart !== false) {
+    startIfFirstVisit();
   }
 
   return {
     start,
+    startIfFirstVisit,
     close,
     isOpen: () => active,
     dispose: () => {

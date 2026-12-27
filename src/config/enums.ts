@@ -60,3 +60,10 @@ export enum SolarEventMode {
   BlackHole = 'black_hole',
   Supernova = 'supernova'
 }
+
+export enum CollisionRegime {
+  RegionalMelt = 'regional_melt',
+  GlobalMagma = 'global_magma',
+  GiantSynestia = 'giant_synestia',
+  CatastrophicDisruption = 'catastrophic_disruption'
+}

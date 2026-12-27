@@ -1,6 +1,11 @@
 import { CLIMATE_SCENARIOS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { ClimateScenario, OrbitStatus, SolarPhase } from '../config/enums';
+import {
+  ClimateScenario,
+  CollisionRegime,
+  OrbitStatus,
+  SolarPhase
+} from '../config/enums';
 import {
   ClimateFactors,
   ClimateState,
@@ -156,23 +161,48 @@ export function recordClimateHistoryPoint(
   }
 }
 
+function getPostCollisionAxialBase(regime: CollisionRegime): number {
+  if (regime === CollisionRegime.RegionalMelt) {
+    return 0.42;
+  }
+  if (
+    regime === CollisionRegime.GiantSynestia ||
+    regime === CollisionRegime.CatastrophicDisruption
+  ) {
+    return 0.1;
+  }
+  return 0.18;
+}
+
 export function initializePostCollisionClimate(state: SimulationState): void {
   const c = state.climate;
+  const coll = state.collision;
   const retention = computePostCollisionAtmosphericRetention(state);
-  c.tempC = 2250;
-  c.targetTempC = 2250;
+  const baseTargetAtmo = Math.max(1.85, getTargetBaseAtmosphereAtm(state) * 0.85);
+  c.tempC = coll.initialTempC;
+  c.targetTempC = coll.initialTempC;
   c.seasonalWaveC = 0;
   c.iceCover = 0;
   c.liquidWater = 0;
-  c.atmosphere = Math.min(2.2, 1.85 * retention);
-  c.axialStability = 0.18;
+  if (coll.waterSurvivalFactor < 1.0) {
+    c.waterInventory = Math.min(c.waterInventory, coll.waterSurvivalFactor);
+  }
+  c.atmosphere = state.atmosphereEnabled
+    ? Math.min(6.0, baseTargetAtmo * retention * coll.atmoRetentionFactor)
+    : 0;
+  c.axialStability = getPostCollisionAxialBase(coll.regime);
   c.lifeProb = 0;
-  c.factors = { temp: 0, grav: 100, tides: 0, axial: 57 };
-  state.collision.postCollisionYears = 0;
-  state.collision.protoMoonProgress = 0;
-  state.collision.protoMoonAngleRad = -1.15;
-  state.collision.ringRemaining = 1.0;
-  state.collision.bioRecovery = 0;
+  c.factors = {
+    temp: 0,
+    grav: 100,
+    tides: 0,
+    axial: Math.round((0.48 + 0.52 * c.axialStability) * 100)
+  };
+  coll.postCollisionYears = 0;
+  coll.protoMoonProgress = 0;
+  coll.protoMoonAngleRad = -1.15;
+  coll.ringRemaining = 1.0;
+  coll.bioRecovery = 0;
   recordClimateHistoryPoint(state, true);
 }
 
@@ -325,13 +355,27 @@ export function stepClimateAndLife(
   }
 
   if (state.status === OrbitStatus.Collided) {
-    state.collision.postCollisionYears += dtYears;
-    const age = state.collision.postCollisionYears;
-    state.collision.protoMoonProgress = Math.max(0, Math.min(1, (age - 120) / 420));
-    state.collision.ringRemaining =
-      age <= 1000 ? 1.0 : Math.max(0.03, Math.exp(-(age - 1000) / 3400));
+    const coll = state.collision;
+    coll.postCollisionYears += dtYears;
+    const age = coll.postCollisionYears;
+    const ringScaleSqrt = Math.sqrt(Math.max(0.25, coll.debrisMassScale));
+    const coolScale = Math.max(0.25, coll.coolingScale);
+    const magmaScale = Math.max(0.2, (coll.initialTempC - 80) / 2170);
 
-    if (state.collision.protoMoonProgress > 0.02) {
+    coll.protoMoonProgress =
+      coll.protoMoonMassRatio >= 0.04
+        ? Math.max(0, Math.min(1, (age - 120) / 420))
+        : 0;
+    const ringPlateauYears = 1000 * ringScaleSqrt;
+    coll.ringRemaining =
+      age <= ringPlateauYears
+        ? 1.0
+        : Math.max(
+            0.03,
+            Math.exp(-(age - ringPlateauYears) / (3400 * ringScaleSqrt))
+          );
+
+    if (coll.protoMoonProgress > 0.02) {
       const protoDistKm = getProtoMoonDistanceKm(state);
       const protoMass = getProtoMoonMassEarthUnits(state);
       const mu = (m1 + protoMass) * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
@@ -342,14 +386,19 @@ export function stepClimateAndLife(
       const maxProtoVisualDays =
         dtSec !== undefined ? 6.0 * Math.max(0, dtSec) * periodDays : 0.35 * periodDays;
       const visualStepDays = isFastForward ? Math.min(dtDays, maxProtoVisualDays) : dtDays;
-      state.collision.protoMoonAngleRad =
-        (state.collision.protoMoonAngleRad + (2 * Math.PI * visualStepDays) / periodDays) %
+      coll.protoMoonAngleRad =
+        (coll.protoMoonAngleRad + (2 * Math.PI * visualStepDays) / periodDays) %
         (Math.PI * 2);
     }
 
     const retention = computePostCollisionAtmosphericRetention(state);
+    const postBaseAtmo = Math.max(
+      0.92 + 0.93 * Math.exp(-age / (240 * coolScale)),
+      getTargetBaseAtmosphereAtm(state) * 0.82
+    );
     const targetAtmo = state.atmosphereEnabled
-      ? Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention) * c.solarAtmoRetention
+      ? Math.min(6.0, postBaseAtmo * retention * coll.atmoRetentionFactor) *
+        c.solarAtmoRetention
       : 0;
     const postAtmoTau = state.atmosphereEnabled ? 18.0 : 1.2;
     c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / postAtmoTau));
@@ -363,24 +412,28 @@ export function stepClimateAndLife(
 
     const baseAlbedo = Math.min(
       0.84,
-      Math.max(0.14, 0.16 + 0.58 * c.iceCover + 0.12 * Math.exp(-age / 80))
+      Math.max(0.14, 0.16 + 0.58 * c.iceCover + 0.12 * Math.exp(-age / (80 * coolScale)))
     );
     const bareTempK =
       PHYSICS_CONSTANTS.BASELINE_BARE_TEMP_K *
       Math.pow((solarFlux * (1 - baseAlbedo)) / PHYSICS_CONSTANTS.BASELINE_SOLAR_ABSORBED_FRACTION, 0.25);
     const greenhouseK =
       33.0 * Math.pow(Math.max(0.01, c.atmosphere), 0.68) +
-      45.0 * Math.exp(-age / 220) * Math.min(1, c.atmosphere);
-    const magmaHeatK = 1520 * Math.exp(-age / 26) + 650 * Math.exp(-age / 190);
+      45.0 * Math.exp(-age / (220 * coolScale)) * Math.min(1, c.atmosphere);
+    const magmaHeatK =
+      (1520 * Math.exp(-age / (26 * coolScale)) +
+        650 * Math.exp(-age / (190 * coolScale))) *
+      magmaScale;
 
     c.targetTempC = Math.max(
       -245,
-      Math.min(2400, bareTempK + greenhouseK + magmaHeatK + tidalHeatK - 273.15)
+      Math.min(4400, bareTempK + greenhouseK + magmaHeatK + tidalHeatK - 273.15)
     );
     c.tempC += (c.targetTempC - c.tempC) * (1 - Math.exp(-dtYears / 3.0));
     c.seasonalWaveC = 0;
 
     const vaporAvailability = Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.35));
+    const waterCeiling = 0.78 * Math.max(0.02, Math.min(1.0, coll.waterSurvivalFactor));
     let targetIce = 0;
     if (c.tempC <= -28) {
       targetIce = 1.0;
@@ -389,7 +442,7 @@ export function stepClimateAndLife(
     } else {
       targetIce = 1 / (1 + Math.exp((c.tempC - 1.0) / 6.5));
     }
-    targetIce *= vaporAvailability;
+    targetIce *= vaporAvailability * Math.max(0.02, Math.min(1.0, coll.waterSurvivalFactor));
     c.iceCover += (targetIce - c.iceCover) * (1 - Math.exp(-dtYears / 24.0));
 
     const boilStartC = 75 + Math.min(45, c.atmosphere * 24);
@@ -400,12 +453,18 @@ export function stepClimateAndLife(
         : 1.0;
     const targetWater = Math.max(
       0,
-      Math.min(0.78, (1 - c.iceCover * 0.96) * unboiled * vaporAvailability * 0.78)
+      Math.min(
+        waterCeiling,
+        (1 - c.iceCover * 0.96) * unboiled * vaporAvailability * waterCeiling
+      )
     );
     c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / 28.0));
     c.waterInventory = Math.max(c.waterInventory, Math.min(1, c.liquidWater + c.iceCover));
 
-    c.axialStability = 0.18 + 0.56 * state.collision.protoMoonProgress;
+    c.axialStability = Math.min(
+      0.98,
+      getPostCollisionAxialBase(coll.regime) + 0.56 * coll.protoMoonProgress
+    );
 
     const habitability = evaluateHabitability(
       c.tempC,
@@ -424,13 +483,13 @@ export function stepClimateAndLife(
       c.liquidWater >= 0.12 &&
       c.tempC < 85
     ) {
-      state.collision.bioRecovery +=
-        (1 - state.collision.bioRecovery) * (1 - Math.exp(-dtYears / 1600));
+      coll.bioRecovery +=
+        (1 - coll.bioRecovery) * (1 - Math.exp(-dtYears / 1600));
     } else if (c.tempC > 105 || c.liquidWater < 0.04) {
-      state.collision.bioRecovery *= Math.exp(-dtYears / 120);
+      coll.bioRecovery *= Math.exp(-dtYears / 120);
     }
 
-    const targetLife = habitability.potentialLife * state.collision.bioRecovery;
+    const targetLife = habitability.potentialLife * coll.bioRecovery;
     const lifeTau = isFastForward ? 18.0 : 24.0;
     c.lifeProb +=
       (targetLife - c.lifeProb) * (1 - Math.exp(-Math.max(dtYears, minLifeStepYears) / lifeTau));

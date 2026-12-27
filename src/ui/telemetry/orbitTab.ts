@@ -1,7 +1,14 @@
 import { PHYSICS_CONSTANTS } from '../../config/constants';
-import { OrbitStatus } from '../../config/enums';
+import { CollisionRegime, OrbitStatus } from '../../config/enums';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
 import { requireElement } from '../dom';
+
+const REGIME_LABELS: Readonly<Record<CollisionRegime, string>> = Object.freeze({
+  [CollisionRegime.RegionalMelt]: 'Fusión Regional (Absorbido)',
+  [CollisionRegime.GlobalMagma]: 'Impacto Lunar · Magma Global',
+  [CollisionRegime.GiantSynestia]: 'Impacto Gigante (Tipo Theia)',
+  [CollisionRegime.CatastrophicDisruption]: 'Disrupción Catastrófica'
+});
 
 export function renderOrbitTab(
   state: SimulationState,
@@ -18,11 +25,15 @@ export function renderOrbitTab(
     statusBadge.textContent = 'Engullida por el Sol';
     statusBadge.className = 'text-[11px] font-medium text-red-300';
   } else if (isCollided) {
-    const proto = state.collision.protoMoonProgress;
+    const coll = state.collision;
+    const proto = coll.protoMoonProgress;
+    const hasProtoTarget = coll.protoMoonMassRatio >= 0.04;
     const isHot = state.climate.tempC > 525;
     statusBadge.textContent =
       state.climate.lifeProb >= 15
-        ? 'Renacida + Proto-Luna'
+        ? hasSatellite
+          ? 'Renacida + Proto-Luna'
+          : 'Renacida + Anillo'
         : hasSatellite
           ? 'Tierra + Proto-Luna'
           : 'Tierra + Anillo';
@@ -35,21 +46,46 @@ export function renderOrbitTab(
     collisionCard.className = isHot
       ? 'px-3.5 py-3 bg-red-500/10 border-l-2 border-red-400 space-y-1'
       : 'px-3.5 py-3 bg-blue-300/[0.06] border-l-2 border-[#f4b860] space-y-1';
+    requireElement('coll-regime').textContent = REGIME_LABELS[coll.regime];
     requireElement('coll-vel').textContent =
-      `Velocidad: ${state.collision.impactVelocityKmS.toFixed(1)} km/s`;
+      `Velocidad: ${coll.impactVelocityKmS.toFixed(1)} km/s · Oblicuidad: ${Math.round(coll.impactObliquity * 100)}%`;
     requireElement('coll-energy').textContent =
-      `Energía: ${state.collision.energyJoules.toExponential(2)} J (${state.collision.chicxulubEquivalent.toExponential(1)}× Chicxulub)`;
+      `Energía: ${coll.energyJoules.toExponential(2)} J (${coll.chicxulubEquivalent.toExponential(1)}× Chicxulub)`;
+    requireElement('coll-effects').textContent =
+      `E/U_g: ${coll.energyToBindingRatio.toFixed(3)} · +${coll.accretedMassEarth.toFixed(3)} M⊕ · Día: ${telemetry.earthRotationPeriodHours.toFixed(1)} h · d_R: ${Math.round(coll.rocheLimitKm).toLocaleString('es')} km`;
     requireElement('coll-age').textContent =
-      proto >= 0.02
-        ? `Tras impacto: ${Math.round(state.collision.postCollisionYears).toLocaleString('es')} a · Proto-Luna ${Math.round(proto * 100)}%`
-        : `Tras el impacto: ${state.collision.postCollisionYears.toFixed(1)} años`;
-    collDesc.textContent = isHot
-      ? 'La Tierra sigue en su órbita solar como océano de magma bajo un anillo caliente recién formado.'
-      : state.climate.lifeProb >= 15
+      hasProtoTarget && proto >= 0.02
+        ? `Tras impacto: ${Math.round(coll.postCollisionYears).toLocaleString('es')} a · Proto-Luna ${Math.round(proto * 100)}%`
+        : `Tras el impacto: ${coll.postCollisionYears.toFixed(1)} años`;
+
+    if (isHot) {
+      if (coll.regime === CollisionRegime.RegionalMelt) {
+        collDesc.textContent =
+          'El pozo gravitacional absorbió el impacto: fusión intensa pero enfriamiento más rápido, alta retención atmosférica y un anillo tenue.';
+      } else if (coll.regime === CollisionRegime.GiantSynestia) {
+        collDesc.textContent =
+          'Un impacto masivo tipo Theia creó una sinestia caliente de larga duración, aceleró la rotación y lanzó un disco enorme.';
+      } else if (coll.regime === CollisionRegime.CatastrophicDisruption) {
+        collDesc.textContent =
+          'La energía rivaliza con el enlace gravitacional: gran fracción de masa y volátiles escapa al espacio en una nube caótica.';
+      } else {
+        collDesc.textContent =
+          'La Tierra sigue en su órbita solar como océano de magma bajo un anillo caliente recién formado.';
+      }
+    } else if (state.climate.lifeProb >= 15) {
+      collDesc.textContent = hasSatellite
         ? 'El anillo residual se disipa lentamente mientras la Proto-Luna se aleja por fricción de marea y estabiliza el eje.'
-        : hasSatellite
-          ? 'La Proto-Luna ya orbita fuera del límite de Roche generando mareas reales y alejándose gradualmente.'
-          : 'La corteza ya se enfrió bajo 525 °C; los restos lunares orbitan como anillo rocoso cada vez más plano.';
+        : 'La superficie enfrió y recuperó su biosfera bajo un anillo fino sin satélite principal.';
+    } else if (hasSatellite) {
+      collDesc.textContent =
+        coll.protoMoonMassRatio >= 0.45
+          ? 'Una gran Proto-Luna se consolidó fuera del límite de Roche generando mareas extremas y estabilizando el planeta.'
+          : 'La Proto-Luna ya orbita fuera del límite de Roche generando mareas reales y alejándose gradualmente.';
+    } else {
+      collDesc.textContent = hasProtoTarget
+        ? 'La corteza ya se enfrió bajo 525 °C; los restos lunares orbitan como anillo rocoso cada vez más plano.'
+        : 'El anillo fue demasiado tenue para aglutinar una Proto-Luna: solo persisten restos rocosos dispersos.';
+    }
   } else {
     collisionCard.classList.add('hidden');
     if (state.status === OrbitStatus.Ruptured) {

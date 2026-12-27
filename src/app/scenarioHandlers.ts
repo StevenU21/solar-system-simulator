@@ -1,6 +1,7 @@
 import { ALPHA_CEN_A_BODY_NAME } from '../config/catalogs';
 import {
   CameraMode,
+  CollisionRegime,
   OrbitStatus,
   SolarEventMode,
   SolarPhase,
@@ -14,7 +15,10 @@ import {
   setCollisionCourseVelocity
 } from '../physics/binaryOrbit';
 import { initializePostCollisionClimate } from '../physics/climateEngine';
-import { calculateCollisionMetrics } from '../physics/collisionPhysics';
+import {
+  applyPostCollisionBodyChanges,
+  calculateCollisionMetrics
+} from '../physics/collisionPhysics';
 import { launchGiantComet } from '../physics/comet';
 import { launchIntruderStar } from '../physics/intruderStar';
 import {
@@ -31,7 +35,11 @@ import {
 } from '../rendering/collisionEffects';
 import { IceCometVisualLayer } from '../rendering/iceCometVisuals';
 import { PostProcessingContext } from '../rendering/postProcessing';
-import { clearIntruderTrail, SceneContext } from '../rendering/sceneSetup';
+import {
+  clearIntruderTrail,
+  SceneContext,
+  syncEarthScale
+} from '../rendering/sceneSetup';
 import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
 import { VisualLayer, VisualLayerRegistry } from '../rendering/visualLayer';
 import {
@@ -43,6 +51,7 @@ import {
 import {
   selectTelemetryTabUI,
   syncEventButtons,
+  syncPhysicsSliders,
   syncPlayPauseButton,
   syncSolarDistanceBounds,
   syncSolarStormButton,
@@ -58,6 +67,7 @@ export interface AppVisualLayers extends Record<string, VisualLayer> {
   supernova: VisualLayer;
   comet: VisualLayer;
   iceComet: IceCometVisualLayer;
+  rocheTidal: VisualLayer;
 }
 
 export interface CoordinatorDeps {
@@ -255,15 +265,27 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       return;
     }
     state.status = OrbitStatus.Collided;
-    state.collision = calculateCollisionMetrics(state, impactVelocityKmPerDay);
+    const metrics = calculateCollisionMetrics(state, impactVelocityKmPerDay);
+    state.collision = metrics;
+    applyPostCollisionBodyChanges(state, metrics);
+    visuals.byId.rocheTidal.clear();
     initializePostCollisionClimate(state);
-    spawnCollisionDebris(sceneCtx, collisionEffects, state.earthRadius);
+    syncPhysicsSliders(state);
+    syncEarthScale(sceneCtx, state);
+    spawnCollisionDebris(sceneCtx, collisionEffects, state);
     syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
-    showToast(
-      'Impacto lunar: nace una Tierra de magma rodeada por un anillo de escombros.',
-      ToastVariant.Danger
-    );
+    const toastByRegime: Record<CollisionRegime, string> = {
+      [CollisionRegime.RegionalMelt]:
+        'Impacto absorbido: la gran gravedad retuvo la atmósfera y dejó solo un anillo tenue.',
+      [CollisionRegime.GlobalMagma]:
+        'Impacto lunar: nace una Tierra de magma rodeada por un anillo de escombros.',
+      [CollisionRegime.GiantSynestia]:
+        'Impacto gigante tipo Theia: sinestia incandescente, giro acelerado y disco masivo para una gran Proto-Luna.',
+      [CollisionRegime.CatastrophicDisruption]:
+        'Disrupción catastrófica: la masa lunar supera el enlace gravitacional, expulsa escombros y arranca volátiles.'
+    };
+    showToast(toastByRegime[metrics.regime], ToastVariant.Danger);
   };
 
   const handleSupernovaStepResult = (res: SupernovaStepResult): void => {

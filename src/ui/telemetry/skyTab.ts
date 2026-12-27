@@ -94,6 +94,14 @@ const SKY_DESC_RULES: readonly SkyDescRule[] = Object.freeze([
     when: (ctx) =>
       ctx.state.status !== OrbitStatus.Collided &&
       ctx.state.status !== OrbitStatus.Ruptured &&
+      ctx.telemetry.rocheDisruptionIntensity > 0.08,
+    render: (ctx) =>
+      `Límite de Roche superado (${Math.round(ctx.telemetry.rocheDisruptionIntensity * 100)}%): las fuerzas de marea están desgarrando la Luna en chorros de escombros antes del impacto.`
+  },
+  {
+    when: (ctx) =>
+      ctx.state.status !== OrbitStatus.Collided &&
+      ctx.state.status !== OrbitStatus.Ruptured &&
       ctx.telemetry.currentDistanceDL < 0.2,
     render: () =>
       'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'
@@ -132,8 +140,14 @@ const SKY_DESC_RULES: readonly SkyDescRule[] = Object.freeze([
   },
   {
     when: (ctx) => ctx.state.status === OrbitStatus.Collided,
-    render: (ctx) =>
-      `Anillo residual (${Math.round(ctx.state.collision.ringRemaining * 100)}%) y Proto-Luna en fase ${ctx.telemetry.phase.name.toLowerCase()} (${ctx.telemetry.phase.illumPct}%), ocupando ${ctx.telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`
+    render: (ctx) => {
+      if (!ctx.telemetry.hasActiveSatellite) {
+        return ctx.state.collision.protoMoonMassRatio < 0.04
+          ? `Anillo residual tenue (${Math.round(ctx.state.collision.ringRemaining * 100)}%): la gravedad absorbió el impacto sin masa suficiente para formar otra luna.`
+          : `Anillo residual (${Math.round(ctx.state.collision.ringRemaining * 100)}%) sobre un planeta en enfriamiento post-impacto.`;
+      }
+      return `Anillo residual (${Math.round(ctx.state.collision.ringRemaining * 100)}%) y ${ctx.state.collision.protoMoonMassRatio >= 0.45 ? 'gran ' : ''}Proto-Luna en fase ${ctx.telemetry.phase.name.toLowerCase()} (${ctx.telemetry.phase.illumPct}%), ocupando ${ctx.telemetry.angularSizeDegrees.toFixed(2)}° en el cielo.`;
+    }
   },
   {
     when: (ctx) => ctx.state.status === OrbitStatus.Ruptured,

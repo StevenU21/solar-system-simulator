@@ -4,20 +4,7 @@ import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
 import { createGlowSpriteTexture, createStarDotTexture } from './textures/effectsTextures';
-
-export interface SupernovaVisuals {
-  rootGroup: THREE.Group;
-  flashSprite: THREE.Sprite;
-  shockwaveShell: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  shockwaveRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  ejectaPoints: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  ejectaDirections: Float32Array;
-  ejectaSpeeds: Float32Array;
-  pulsarGroup: THREE.Group;
-  pulsarHalo: THREE.Sprite;
-  remnantInner: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  remnantOuter: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-}
+import { disposeObjectTree, VisualLayer } from './visualLayer';
 
 const SHOCK_VERTEX_SHADER = `
 varying vec3 vNormalView;
@@ -70,7 +57,10 @@ void main() {
 }
 `;
 
-export function createSupernovaVisuals(ctx: SceneContext): SupernovaVisuals {
+export function createSupernovaVisuals(
+  ctx: SceneContext,
+  signal: AbortSignal
+): VisualLayer {
   const rootGroup = new THREE.Group();
   rootGroup.visible = false;
   ctx.scene.add(rootGroup);
@@ -247,135 +237,132 @@ export function createSupernovaVisuals(ctx: SceneContext): SupernovaVisuals {
   );
   rootGroup.add(remnantOuter);
 
-  ctx.renderer.domElement.addEventListener('webglcontextrestored', () => {
-    const oldFlash = flashTexture;
-    const oldParticle = particleTexture;
-    flashTexture = createGlowSpriteTexture(
-      'rgba(255, 255, 255, 1)',
-      'rgba(186, 230, 253, 0.52)'
-    );
-    particleTexture = createStarDotTexture();
-    flashSprite.material.map = flashTexture;
-    flashSprite.material.needsUpdate = true;
-    pulsarHalo.material.map = flashTexture;
-    pulsarHalo.material.needsUpdate = true;
-    ejectaPoints.material.map = particleTexture;
-    ejectaPoints.material.needsUpdate = true;
-    oldFlash.dispose();
-    oldParticle.dispose();
-  });
+  ctx.renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    () => {
+      const oldFlash = flashTexture;
+      const oldParticle = particleTexture;
+      flashTexture = createGlowSpriteTexture(
+        'rgba(255, 255, 255, 1)',
+        'rgba(186, 230, 253, 0.52)'
+      );
+      particleTexture = createStarDotTexture();
+      flashSprite.material.map = flashTexture;
+      flashSprite.material.needsUpdate = true;
+      pulsarHalo.material.map = flashTexture;
+      pulsarHalo.material.needsUpdate = true;
+      ejectaPoints.material.map = particleTexture;
+      ejectaPoints.material.needsUpdate = true;
+      oldFlash.dispose();
+      oldParticle.dispose();
+    },
+    { signal }
+  );
+
+  const clear = (): void => {
+    rootGroup.visible = false;
+    flashSprite.material.opacity = 0;
+    shockwaveShell.visible = false;
+    shockwaveRing.visible = false;
+    ejectaPoints.visible = false;
+    pulsarGroup.visible = false;
+    remnantInner.visible = false;
+    remnantOuter.visible = false;
+  };
+
+  const update = (state: SimulationState, dtSec: number): void => {
+    const sn = state.supernova;
+    if (!sn.active) {
+      if (rootGroup.visible) {
+        clear();
+      }
+      return;
+    }
+
+    rootGroup.visible = true;
+
+    if (!sn.detonated) {
+      const pulse = 0.7 + 0.3 * Math.sin(sn.elapsedSec * 28);
+      flashSprite.visible = true;
+      flashSprite.scale.setScalar(26 + pulse * 14);
+      flashSprite.material.opacity = 0.35 + (sn.elapsedSec / 1.2) * 0.45;
+      shockwaveShell.visible = false;
+      shockwaveRing.visible = false;
+      ejectaPoints.visible = false;
+      pulsarGroup.visible = false;
+      remnantInner.visible = false;
+      remnantOuter.visible = false;
+      return;
+    }
+
+    const shockUnits = Math.max(1.0, sn.shockwaveRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+    const shockFade = Math.max(0, 1 - Math.max(0, sn.shockwaveRadiusAU - 7.5) / 5.0);
+
+    flashSprite.visible = sn.flashIntensity > 0.01;
+    if (flashSprite.visible) {
+      const fScale = Math.min(195, 42 + (1 - sn.flashIntensity) * 140);
+      flashSprite.scale.setScalar(fScale);
+      flashSprite.material.opacity = Math.min(0.95, sn.flashIntensity * 1.15);
+    }
+
+    shockwaveShell.visible = shockFade > 0.01;
+    if (shockwaveShell.visible) {
+      shockwaveShell.scale.setScalar(shockUnits);
+      shockwaveShell.material.uniforms.uOpacity.value = 0.85 * shockFade;
+      shockwaveShell.material.uniforms.uTime.value = sn.elapsedSec;
+    }
+
+    shockwaveRing.visible = shockFade > 0.01;
+    if (shockwaveRing.visible) {
+      shockwaveRing.scale.setScalar(shockUnits);
+      shockwaveRing.material.opacity = 0.62 * shockFade;
+    }
+
+    ejectaPoints.visible = true;
+    const ejectaPosAttr = ejectaPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = ejectaPosAttr.array as Float32Array;
+    const baseR = Math.min(shockUnits, 680);
+    for (let i = 0; i < ejectaSpeeds.length; i++) {
+      const r = baseR * ejectaSpeeds[i];
+      arr[i * 3] = ejectaDirections[i * 3] * r;
+      arr[i * 3 + 1] = ejectaDirections[i * 3 + 1] * r;
+      arr[i * 3 + 2] = ejectaDirections[i * 3 + 2] * r;
+    }
+    ejectaPosAttr.needsUpdate = true;
+    ejectaPoints.material.opacity = Math.max(0.18, 0.9 * shockFade);
+
+    const showPulsar = sn.elapsedSec >= 3.2;
+    pulsarGroup.visible = showPulsar;
+    if (showPulsar) {
+      const pulsarFade = Math.min(1, (sn.elapsedSec - 3.2) / 2.2);
+      pulsarGroup.scale.setScalar(0.6 + 0.4 * pulsarFade);
+      pulsarHalo.material.opacity = 0.88 * pulsarFade;
+      pulsarGroup.rotation.y += dtSec * 5.2;
+    }
+
+    const showRemnant = sn.remnantIntensity > 0.01;
+    remnantInner.visible = showRemnant;
+    remnantOuter.visible = showRemnant;
+    if (showRemnant) {
+      const remInnerR = 16 + Math.min(180, shockUnits * 0.24);
+      const remOuterR = 26 + Math.min(280, shockUnits * 0.36);
+      remnantInner.scale.set(remInnerR, remInnerR * 0.82, remInnerR);
+      remnantOuter.scale.set(remOuterR, remOuterR * 0.9, remOuterR);
+      remnantInner.material.opacity = 0.14 * sn.remnantIntensity;
+      remnantOuter.material.opacity = 0.1 * sn.remnantIntensity;
+      remnantInner.rotation.y += dtSec * 0.14;
+      remnantOuter.rotation.y -= dtSec * 0.09;
+    }
+  };
 
   return {
-    rootGroup,
-    flashSprite,
-    shockwaveShell,
-    shockwaveRing,
-    ejectaPoints,
-    ejectaDirections,
-    ejectaSpeeds,
-    pulsarGroup,
-    pulsarHalo,
-    remnantInner,
-    remnantOuter
-  };
-}
-
-export function clearSupernovaVisuals(visuals: SupernovaVisuals): void {
-  visuals.rootGroup.visible = false;
-  visuals.flashSprite.material.opacity = 0;
-  visuals.shockwaveShell.visible = false;
-  visuals.shockwaveRing.visible = false;
-  visuals.ejectaPoints.visible = false;
-  visuals.pulsarGroup.visible = false;
-  visuals.remnantInner.visible = false;
-  visuals.remnantOuter.visible = false;
-}
-
-export function updateSupernovaVisuals(
-  visuals: SupernovaVisuals,
-  state: SimulationState,
-  dtSec: number
-): void {
-  const sn = state.supernova;
-  if (!sn.active) {
-    if (visuals.rootGroup.visible) {
-      clearSupernovaVisuals(visuals);
+    update,
+    clear,
+    dispose: () => {
+      clear();
+      flashTexture.dispose();
+      particleTexture.dispose();
+      disposeObjectTree(rootGroup);
     }
-    return;
-  }
-
-  visuals.rootGroup.visible = true;
-
-  if (!sn.detonated) {
-    const pulse = 0.7 + 0.3 * Math.sin(sn.elapsedSec * 28);
-    visuals.flashSprite.visible = true;
-    visuals.flashSprite.scale.setScalar(26 + pulse * 14);
-    visuals.flashSprite.material.opacity = 0.35 + (sn.elapsedSec / 1.2) * 0.45;
-    visuals.shockwaveShell.visible = false;
-    visuals.shockwaveRing.visible = false;
-    visuals.ejectaPoints.visible = false;
-    visuals.pulsarGroup.visible = false;
-    visuals.remnantInner.visible = false;
-    visuals.remnantOuter.visible = false;
-    return;
-  }
-
-  const shockUnits = Math.max(1.0, sn.shockwaveRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
-  const shockFade = Math.max(0, 1 - Math.max(0, sn.shockwaveRadiusAU - 7.5) / 5.0);
-
-  visuals.flashSprite.visible = sn.flashIntensity > 0.01;
-  if (visuals.flashSprite.visible) {
-    const fScale = Math.min(195, 42 + (1 - sn.flashIntensity) * 140);
-    visuals.flashSprite.scale.setScalar(fScale);
-    visuals.flashSprite.material.opacity = Math.min(0.95, sn.flashIntensity * 1.15);
-  }
-
-  visuals.shockwaveShell.visible = shockFade > 0.01;
-  if (visuals.shockwaveShell.visible) {
-    visuals.shockwaveShell.scale.setScalar(shockUnits);
-    visuals.shockwaveShell.material.uniforms.uOpacity.value = 0.85 * shockFade;
-    visuals.shockwaveShell.material.uniforms.uTime.value = sn.elapsedSec;
-  }
-
-  visuals.shockwaveRing.visible = shockFade > 0.01;
-  if (visuals.shockwaveRing.visible) {
-    visuals.shockwaveRing.scale.setScalar(shockUnits);
-    visuals.shockwaveRing.material.opacity = 0.62 * shockFade;
-  }
-
-  visuals.ejectaPoints.visible = true;
-  const posAttr = visuals.ejectaPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
-  const arr = posAttr.array as Float32Array;
-  const baseR = Math.min(shockUnits, 680);
-  for (let i = 0; i < visuals.ejectaSpeeds.length; i++) {
-    const r = baseR * visuals.ejectaSpeeds[i];
-    arr[i * 3] = visuals.ejectaDirections[i * 3] * r;
-    arr[i * 3 + 1] = visuals.ejectaDirections[i * 3 + 1] * r;
-    arr[i * 3 + 2] = visuals.ejectaDirections[i * 3 + 2] * r;
-  }
-  posAttr.needsUpdate = true;
-  visuals.ejectaPoints.material.opacity = Math.max(0.18, 0.9 * shockFade);
-
-  const showPulsar = sn.elapsedSec >= 3.2;
-  visuals.pulsarGroup.visible = showPulsar;
-  if (showPulsar) {
-    const pulsarFade = Math.min(1, (sn.elapsedSec - 3.2) / 2.2);
-    visuals.pulsarGroup.scale.setScalar(0.6 + 0.4 * pulsarFade);
-    visuals.pulsarHalo.material.opacity = 0.88 * pulsarFade;
-    visuals.pulsarGroup.rotation.y += dtSec * 5.2;
-  }
-
-  const showRemnant = sn.remnantIntensity > 0.01;
-  visuals.remnantInner.visible = showRemnant;
-  visuals.remnantOuter.visible = showRemnant;
-  if (showRemnant) {
-    const remInnerR = 16 + Math.min(180, shockUnits * 0.24);
-    const remOuterR = 26 + Math.min(280, shockUnits * 0.36);
-    visuals.remnantInner.scale.set(remInnerR, remInnerR * 0.82, remInnerR);
-    visuals.remnantOuter.scale.set(remOuterR, remOuterR * 0.9, remOuterR);
-    visuals.remnantInner.material.opacity = 0.14 * sn.remnantIntensity;
-    visuals.remnantOuter.material.opacity = 0.1 * sn.remnantIntensity;
-    visuals.remnantInner.rotation.y += dtSec * 0.14;
-    visuals.remnantOuter.rotation.y -= dtSec * 0.09;
-  }
+  };
 }

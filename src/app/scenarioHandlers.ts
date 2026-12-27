@@ -1,6 +1,7 @@
 import {
   CameraMode,
   OrbitStatus,
+  SolarEventMode,
   SolarPhase,
   TelemetryTab,
   TimeScale,
@@ -15,54 +16,30 @@ import { initializePostCollisionClimate } from '../physics/climateEngine';
 import { calculateCollisionMetrics } from '../physics/collisionPhysics';
 import { launchGiantComet } from '../physics/comet';
 import { launchIntruderStar } from '../physics/intruderStar';
-import {
-  activateBlackHoleSun,
-  SOLAR_DEATH_EPOCH_YEARS
-} from '../physics/solarEvolution';
+import { setSolarEventMode } from '../physics/solarEvolution';
 import { applySolarEscapeImpulse } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { launchSolarStorm } from '../physics/solarStorm';
-import { activateSupernova } from '../physics/supernova';
-import {
-  AsteroidImpactVisuals,
-  clearAsteroidImpactVisuals
-} from '../rendering/asteroidImpactVisuals';
 import {
   CollisionEffectsState,
   spawnCollisionDebris
 } from '../rendering/collisionEffects';
-import {
-  clearCometVisuals,
-  CometVisuals
-} from '../rendering/cometVisuals';
-import { IceCometVisuals } from '../rendering/iceCometVisuals';
 import { PostProcessingContext } from '../rendering/postProcessing';
-import {
-  clearIntruderTrail,
-  SceneContext
-} from '../rendering/sceneSetup';
+import { clearIntruderTrail, SceneContext } from '../rendering/sceneSetup';
 import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
+import { VisualLayerRegistry } from '../rendering/visualLayer';
 import {
-  clearSolarStormVisuals,
-  SolarStormVisuals
-} from '../rendering/solarStormVisuals';
-import {
-  clearSupernovaVisuals,
-  SupernovaVisuals
-} from '../rendering/supernovaVisuals';
-import { ExperimentConfig, SimulationState } from '../types/simulation';
+  ExperimentConfig,
+  ExperimentTrigger,
+  SimulationState
+} from '../types/simulation';
 import {
   selectTelemetryTabUI,
-  syncBlackHoleButton,
-  syncCometButton,
-  syncDinoAsteroidButton,
-  syncIntruderButton,
+  syncEventButtons,
   syncPlayPauseButton,
-  syncSolarDeathButton,
   syncSolarDistanceBounds,
   syncSolarStormButton,
   syncSunLockButton,
-  syncSupernovaButton,
   syncTimeControls
 } from '../ui/controlsBinder';
 import { PerfMonitor } from '../ui/perfMonitor';
@@ -71,11 +48,9 @@ import { showToast } from '../ui/toast';
 export interface CoordinatorDeps {
   state: SimulationState;
   sceneCtx: SceneContext;
-  asteroidVisuals: AsteroidImpactVisuals;
-  solarStormVisuals: SolarStormVisuals;
-  supernovaVisuals: SupernovaVisuals;
-  cometVisuals: CometVisuals;
-  iceCometVisuals: IceCometVisuals;
+  visuals: VisualLayerRegistry;
+  triggerIceCometVisual: () => void;
+  resetAsteroids: () => void;
   collisionEffects: CollisionEffectsState;
   perfMonitor: PerfMonitor;
   postProcessing: PostProcessingContext;
@@ -108,54 +83,51 @@ export interface ScenarioHandlers {
   launchGiantComet: () => void;
   applyExperimentTriggers: (config: ExperimentConfig) => void;
   applyExperimentPostCamera: (config: ExperimentConfig) => void;
+  getExperimentToastVariant: (config: ExperimentConfig) => ToastVariant;
 }
 
-interface ExperimentTriggerRule {
-  isActive: (config: ExperimentConfig) => boolean;
+interface ExperimentTriggerHandler {
   apply: (core: CoordinatorCore) => void;
   postCamera?: (scenarios: ScenarioHandlers) => void;
+  toastVariant?: ToastVariant;
 }
 
-const EXPERIMENT_TRIGGER_RULES: readonly ExperimentTriggerRule[] = Object.freeze([
-  {
-    isActive: (config) => Boolean(config.launchCollision),
+const EXPERIMENT_TRIGGER_HANDLERS: Readonly<
+  Record<ExperimentTrigger['type'], ExperimentTriggerHandler>
+> = Object.freeze({
+  moon_collision: {
     apply: (core) => {
       setCollisionCourseVelocity(core.deps.state);
-    }
+    },
+    toastVariant: ToastVariant.Warn
   },
-  {
-    isActive: (config) => Boolean(config.ejectSolar),
+  solar_escape: {
     apply: (core) => {
       applySolarEscapeImpulse(core.deps.state);
-    }
+    },
+    toastVariant: ToastVariant.Warn
   },
-  {
-    isActive: (config) => Boolean(config.startSolarDeath),
+  solar_death: {
     apply: (core) => {
-      core.deps.state.sun.active = true;
-      core.deps.state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
+      setSolarEventMode(core.deps.state, SolarEventMode.SolarDeath);
     }
   },
-  {
-    isActive: (config) => Boolean(config.launchIntruderStar),
+  intruder_star: {
     apply: (core) => {
       launchIntruderStar(core.deps.state);
     }
   },
-  {
-    isActive: (config) => Boolean(config.collapseToBlackHole),
+  black_hole_sun: {
     apply: (core) => {
-      activateBlackHoleSun(core.deps.state);
+      setSolarEventMode(core.deps.state, SolarEventMode.BlackHole);
     }
   },
-  {
-    isActive: (config) => Boolean(config.launchDinoAsteroid),
+  dino_asteroid: {
     apply: (core) => {
       launchChicxulubAsteroid(core.deps.state);
     }
   },
-  {
-    isActive: (config) => Boolean(config.launchSolarStorm),
+  solar_storm: {
     apply: (core) => {
       launchSolarStorm(core.deps.state);
     },
@@ -163,36 +135,25 @@ const EXPERIMENT_TRIGGER_RULES: readonly ExperimentTriggerRule[] = Object.freeze
       scenarios.applySolarStormView();
     }
   },
-  {
-    isActive: (config) => Boolean(config.launchGiantComet),
+  giant_comet: {
     apply: (core) => {
       launchGiantComet(core.deps.state);
     }
   },
-  {
-    isActive: (config) => Boolean(config.suddenMassIncrease),
+  sudden_mass_increase: {
     apply: (core) => {
       applyBaselineMoonVelocity(core.deps.state);
     }
   },
-  {
-    isActive: (config) => Boolean(config.triggerSupernova),
+  supernova: {
     apply: (core) => {
-      activateSupernova(core.deps.state);
+      setSolarEventMode(core.deps.state, SolarEventMode.Supernova);
     }
   }
-]);
+});
 
 export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers {
-  const {
-    state,
-    sceneCtx,
-    asteroidVisuals,
-    solarStormVisuals,
-    supernovaVisuals,
-    cometVisuals,
-    collisionEffects
-  } = core.deps;
+  const { state, sceneCtx, visuals, collisionEffects } = core.deps;
 
   const announceSolarPhase = (phase: SolarPhase): void => {
     if (phase === SolarPhase.Subgiant) {
@@ -289,8 +250,8 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       showToast('La evolución solar ya está en marcha.', ToastVariant.Info);
       return;
     }
-    state.sun.active = true;
-    state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
+    visuals.byId.supernova.clear();
+    setSolarEventMode(state, SolarEventMode.SolarDeath);
     state.paused = false;
     if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
       state.timeScale = TimeScale.Decades;
@@ -303,9 +264,8 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     }
     syncPlayPauseButton(false);
     syncTimeControls(state);
-    syncSolarDeathButton(true);
-    syncSupernovaButton(false);
-    syncBlackHoleButton(false);
+    syncEventButtons(state);
+    syncSolarDistanceBounds(false);
     core.refreshTelemetry();
     showToast(
       'Salto a +5,400 millones de años: el Sol agota su hidrógeno e inicia su fase final (500 a comprimidos).',
@@ -329,7 +289,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     }
     syncPlayPauseButton(false);
     syncTimeControls(state);
-    syncIntruderButton(true);
+    syncEventButtons(state);
     core.refreshTelemetry();
     showToast(
       'Estrella intrusa (0.50 M☉) entrando: deformará las órbitas en elipses y aparecerá como segundo sol en Cielo.',
@@ -343,7 +303,9 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       showToast('El Sol ya es un Agujero Negro de 1.00 M☉.', ToastVariant.Info);
       return;
     }
-    activateBlackHoleSun(state);
+    visuals.byId.supernova.clear();
+    visuals.byId.solarStorm.clear();
+    setSolarEventMode(state, SolarEventMode.BlackHole);
     state.paused = false;
     if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
       state.timeScale = TimeScale.Years;
@@ -356,12 +318,10 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     }
     syncPlayPauseButton(false);
     syncTimeControls(state);
-    syncSolarDeathButton(false);
-    syncSupernovaButton(false);
-    syncBlackHoleButton(true);
+    syncEventButtons(state);
     syncSolarDistanceBounds(false);
     syncSolarVisuals(sceneCtx, state);
-    syncEarthClimateVisuals(sceneCtx, state);
+    syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
     showToast(
       'Sol colapsado en Agujero Negro de 1.00 M☉: todas las órbitas siguen iguales, pero la luz se apaga.',
@@ -379,7 +339,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       return;
     }
     core.clearExperimentHighlight();
-    clearAsteroidImpactVisuals(asteroidVisuals);
+    visuals.byId.asteroidImpact.clear();
     launchChicxulubAsteroid(state);
     state.paused = false;
     state.timeScale = TimeScale.Days;
@@ -387,7 +347,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     core.selectCameraMode(CameraMode.Earth);
     syncPlayPauseButton(false);
     syncTimeControls(state);
-    syncDinoAsteroidButton(true);
+    syncEventButtons(state);
     core.refreshTelemetry();
     showToast(
       'Asteroide de 10 km (Chicxulub) detectado en rumbo directo a la Tierra.',
@@ -408,9 +368,10 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       return;
     }
     core.clearExperimentHighlight();
-    clearSolarStormVisuals(solarStormVisuals);
+    visuals.byId.solarStorm.clear();
     launchSolarStorm(state);
     applySolarStormView();
+    syncEventButtons(state);
     core.refreshTelemetry();
     if (!state.magneticFieldEnabled) {
       showToast(
@@ -427,7 +388,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
 
   const launchGiantCometAction = (): void => {
     core.clearExperimentHighlight();
-    clearCometVisuals(cometVisuals);
+    visuals.byId.comet.clear();
     launchGiantComet(state);
     state.paused = false;
     state.timeScale = TimeScale.Months;
@@ -437,7 +398,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     }
     syncPlayPauseButton(false);
     syncTimeControls(state);
-    syncCometButton(true);
+    syncEventButtons(state);
     core.refreshTelemetry();
     showToast(
       'Cometa Gigante (e = 0.88) en rumbo al perihelio: su cola azul iónica siempre apunta contra el Sol.',
@@ -451,19 +412,16 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
       return;
     }
     core.clearExperimentHighlight();
-    clearSupernovaVisuals(supernovaVisuals);
-    clearSolarStormVisuals(solarStormVisuals);
-    activateSupernova(state);
+    visuals.byId.supernova.clear();
+    visuals.byId.solarStorm.clear();
+    setSolarEventMode(state, SolarEventMode.Supernova);
     state.paused = false;
     state.timeScale = TimeScale.Months;
     state.speedMultiplier = 1.5;
     core.selectCameraMode(CameraMode.Inner);
     syncPlayPauseButton(false);
     syncTimeControls(state);
-    syncSolarDeathButton(false);
-    syncBlackHoleButton(false);
-    syncSolarStormButton(false);
-    syncSupernovaButton(true);
+    syncEventButtons(state);
     syncSolarDistanceBounds(false);
     syncSolarVisuals(sceneCtx, state);
     core.refreshTelemetry();
@@ -487,18 +445,22 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     launchSolarStorm: launchSolarStormAction,
     launchGiantComet: launchGiantCometAction,
     applyExperimentTriggers: (config) => {
-      for (const rule of EXPERIMENT_TRIGGER_RULES) {
-        if (rule.isActive(config)) {
-          rule.apply(core);
-        }
+      if (!config.trigger) {
+        return;
       }
+      EXPERIMENT_TRIGGER_HANDLERS[config.trigger.type].apply(core);
     },
     applyExperimentPostCamera: (config) => {
-      for (const rule of EXPERIMENT_TRIGGER_RULES) {
-        if (rule.isActive(config) && rule.postCamera) {
-          rule.postCamera(scenarios);
-        }
+      if (!config.trigger) {
+        return;
       }
+      EXPERIMENT_TRIGGER_HANDLERS[config.trigger.type].postCamera?.(scenarios);
+    },
+    getExperimentToastVariant: (config) => {
+      if (!config.trigger) {
+        return ToastVariant.Info;
+      }
+      return EXPERIMENT_TRIGGER_HANDLERS[config.trigger.type].toastVariant ?? ToastVariant.Info;
     }
   };
 

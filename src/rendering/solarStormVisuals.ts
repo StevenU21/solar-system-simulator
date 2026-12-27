@@ -4,22 +4,7 @@ import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
 import { createGlowSpriteTexture, createStarDotTexture } from './textures/effectsTextures';
-
-export interface SolarStormVisuals {
-  cmeGroup: THREE.Group;
-  flareSprite: THREE.Sprite;
-  cmeWaveMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  cmeParticles: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  cmeParticleDirs: Float32Array;
-  cmeParticleLag: Float32Array;
-  magGroup: THREE.Group;
-  bowShockMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  fieldLines: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
-  auroraNorthMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
-  auroraSouthMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
-  unshieldedGlowMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  atmoEscapeTailMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
-}
+import { disposeObjectTree, VisualLayer } from './visualLayer';
 
 const CME_VERTEX_SHADER = `
 varying vec2 vUv;
@@ -220,7 +205,10 @@ function buildDipoleFieldLines(baseRadius: number): THREE.BufferGeometry {
   return geometry;
 }
 
-export function createSolarStormVisuals(ctx: SceneContext): SolarStormVisuals {
+export function createSolarStormVisuals(
+  ctx: SceneContext,
+  signal: AbortSignal
+): VisualLayer {
   const cmeGroup = new THREE.Group();
   cmeGroup.visible = false;
   ctx.scene.add(cmeGroup);
@@ -418,159 +406,153 @@ export function createSolarStormVisuals(ctx: SceneContext): SolarStormVisuals {
   atmoEscapeTailMesh.visible = false;
   magGroup.add(atmoEscapeTailMesh);
 
-  ctx.renderer.domElement.addEventListener('webglcontextrestored', () => {
-    const oldFlare = flareTexture;
-    const oldParticle = particleTexture;
-    flareTexture = createGlowSpriteTexture(
-      'rgba(255, 252, 230, 1)',
-      'rgba(251, 146, 60, 0.55)'
-    );
-    particleTexture = createStarDotTexture();
-    flareSprite.material.map = flareTexture;
-    flareSprite.material.needsUpdate = true;
-    cmeParticles.material.map = particleTexture;
-    cmeParticles.material.needsUpdate = true;
-    oldFlare.dispose();
-    oldParticle.dispose();
-  });
+  ctx.renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    () => {
+      const oldFlare = flareTexture;
+      const oldParticle = particleTexture;
+      flareTexture = createGlowSpriteTexture(
+        'rgba(255, 252, 230, 1)',
+        'rgba(251, 146, 60, 0.55)'
+      );
+      particleTexture = createStarDotTexture();
+      flareSprite.material.map = flareTexture;
+      flareSprite.material.needsUpdate = true;
+      cmeParticles.material.map = particleTexture;
+      cmeParticles.material.needsUpdate = true;
+      oldFlare.dispose();
+      oldParticle.dispose();
+    },
+    { signal }
+  );
+
+  const clear = (): void => {
+    cmeGroup.visible = false;
+    magGroup.visible = false;
+    cmeWaveMesh.material.uniforms.uOpacity.value = 0;
+    bowShockMesh.material.uniforms.uIntensity.value = 0;
+    fieldLines.material.opacity = 0;
+    auroraNorthMesh.material.uniforms.uIntensity.value = 0;
+    auroraSouthMesh.material.uniforms.uIntensity.value = 0;
+    unshieldedGlowMesh.visible = false;
+    unshieldedGlowMesh.material.uniforms.uIntensity.value = 0;
+    atmoEscapeTailMesh.visible = false;
+    atmoEscapeTailMesh.material.uniforms.uIntensity.value = 0;
+  };
+
+  const update = (state: SimulationState): void => {
+    const storm = state.solarStorm;
+    if (!storm.active) {
+      cmeGroup.visible = false;
+      magGroup.visible = false;
+      return;
+    }
+
+    const cmeFade = Math.max(0, 1 - Math.max(0, storm.frontAU - 2.2) / 2.6);
+    cmeGroup.visible = cmeFade > 0.01;
+    if (cmeGroup.visible) {
+      const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+      const showFlare = storm.elapsedSec < 2.8;
+      flareSprite.visible = showFlare;
+      if (showFlare) {
+        const flareFade = Math.max(0, 1 - storm.elapsedSec / 2.8);
+        const pulse = 1.0 + 0.25 * Math.sin(storm.elapsedSec * 9.0);
+        flareSprite.position.set(
+          storm.dirX * sunUnits * 1.02,
+          0,
+          storm.dirZ * sunUnits * 1.02
+        );
+        const s = 18 + 18 * flareFade * pulse;
+        flareSprite.scale.set(s, s, 1);
+        flareSprite.material.opacity = flareFade * 0.95;
+      }
+
+      const waveRadius = storm.frontAU * VISUAL_SCALES.AU_TO_UNITS;
+      const waveYaw = Math.atan2(storm.dirZ, -storm.dirX);
+      cmeWaveMesh.scale.setScalar(waveRadius);
+      cmeWaveMesh.rotation.y = waveYaw;
+      cmeWaveMesh.material.uniforms.uTime.value = storm.elapsedSec;
+      cmeWaveMesh.material.uniforms.uOpacity.value = cmeFade * 0.9;
+
+      const posAttr = cmeParticles.geometry.attributes.position as THREE.BufferAttribute;
+      const posArr = posAttr.array as Float32Array;
+      const cosD = storm.dirX;
+      const sinD = storm.dirZ;
+
+      for (let i = 0; i < cmeParticleLag.length; i++) {
+        const rAU = Math.max(0.12, storm.frontAU - cmeParticleLag[i]);
+        const rUnits = rAU * VISUAL_SCALES.AU_TO_UNITS;
+        const lx = cmeParticleDirs[i * 3];
+        const ly = cmeParticleDirs[i * 3 + 1];
+        const lz = cmeParticleDirs[i * 3 + 2];
+        posArr[i * 3] = (lx * cosD - lz * sinD) * rUnits;
+        posArr[i * 3 + 1] = ly * rUnits;
+        posArr[i * 3 + 2] = (lx * sinD + lz * cosD) * rUnits;
+      }
+      posAttr.needsUpdate = true;
+      cmeParticles.material.opacity = cmeFade * 0.85;
+    }
+
+    const showMag =
+      !state.solar.engulfed &&
+      (storm.impactIntensity > 0.01 || storm.auroraIntensity > 0.01);
+    magGroup.visible = showMag;
+    if (showMag) {
+      magGroup.position.copy(ctx.earthMesh.position);
+      const magScale =
+        state.earthRadius *
+        Math.max(0.75, Math.min(1.25, Math.pow(state.earthMass, 0.25)));
+      magGroup.scale.setScalar(magScale);
+
+      const sunYaw = Math.atan2(-state.solar.xAU, -state.solar.zAU);
+      const isUnshielded = storm.unshieldedImpact || !state.magneticFieldEnabled;
+      if (isUnshielded) {
+        bowShockMesh.visible = false;
+        fieldLines.visible = false;
+        auroraNorthMesh.visible = false;
+        auroraSouthMesh.visible = false;
+        unshieldedGlowMesh.visible = true;
+        unshieldedGlowMesh.rotation.y = sunYaw;
+        unshieldedGlowMesh.material.uniforms.uTime.value = storm.elapsedSec;
+        unshieldedGlowMesh.material.uniforms.uIntensity.value = Math.max(
+          storm.impactIntensity,
+          storm.auroraIntensity
+        );
+        atmoEscapeTailMesh.visible = storm.auroraIntensity > 0.02;
+        atmoEscapeTailMesh.rotation.y = sunYaw;
+        atmoEscapeTailMesh.material.uniforms.uTime.value = storm.elapsedSec;
+        atmoEscapeTailMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+      } else {
+        unshieldedGlowMesh.visible = false;
+        atmoEscapeTailMesh.visible = false;
+        bowShockMesh.visible = true;
+        fieldLines.visible = true;
+        auroraNorthMesh.visible = true;
+        auroraSouthMesh.visible = true;
+        bowShockMesh.rotation.y = sunYaw;
+        bowShockMesh.material.uniforms.uTime.value = storm.elapsedSec;
+        bowShockMesh.material.uniforms.uIntensity.value = storm.impactIntensity;
+
+        fieldLines.rotation.y = sunYaw;
+        fieldLines.material.opacity = storm.impactIntensity * 0.56;
+
+        auroraNorthMesh.material.uniforms.uTime.value = storm.elapsedSec;
+        auroraNorthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+        auroraSouthMesh.material.uniforms.uTime.value = storm.elapsedSec;
+        auroraSouthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+      }
+    }
+  };
 
   return {
-    cmeGroup,
-    flareSprite,
-    cmeWaveMesh,
-    cmeParticles,
-    cmeParticleDirs,
-    cmeParticleLag,
-    magGroup,
-    bowShockMesh,
-    fieldLines,
-    auroraNorthMesh,
-    auroraSouthMesh,
-    unshieldedGlowMesh,
-    atmoEscapeTailMesh
+    update: (state, _dtSec) => update(state),
+    clear,
+    dispose: () => {
+      clear();
+      flareTexture.dispose();
+      particleTexture.dispose();
+      disposeObjectTree(cmeGroup);
+      disposeObjectTree(magGroup);
+    }
   };
-}
-
-export function clearSolarStormVisuals(visuals: SolarStormVisuals): void {
-  visuals.cmeGroup.visible = false;
-  visuals.magGroup.visible = false;
-  visuals.cmeWaveMesh.material.uniforms.uOpacity.value = 0;
-  visuals.bowShockMesh.material.uniforms.uIntensity.value = 0;
-  visuals.fieldLines.material.opacity = 0;
-  visuals.auroraNorthMesh.material.uniforms.uIntensity.value = 0;
-  visuals.auroraSouthMesh.material.uniforms.uIntensity.value = 0;
-  visuals.unshieldedGlowMesh.visible = false;
-  visuals.unshieldedGlowMesh.material.uniforms.uIntensity.value = 0;
-  visuals.atmoEscapeTailMesh.visible = false;
-  visuals.atmoEscapeTailMesh.material.uniforms.uIntensity.value = 0;
-}
-
-export function updateSolarStormVisuals(
-  visuals: SolarStormVisuals,
-  ctx: SceneContext,
-  state: SimulationState
-): void {
-  const storm = state.solarStorm;
-  if (!storm.active) {
-    visuals.cmeGroup.visible = false;
-    visuals.magGroup.visible = false;
-    return;
-  }
-
-  const cmeFade = Math.max(0, 1 - Math.max(0, storm.frontAU - 2.2) / 2.6);
-  visuals.cmeGroup.visible = cmeFade > 0.01;
-  if (visuals.cmeGroup.visible) {
-    const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
-    const showFlare = storm.elapsedSec < 2.8;
-    visuals.flareSprite.visible = showFlare;
-    if (showFlare) {
-      const flareFade = Math.max(0, 1 - storm.elapsedSec / 2.8);
-      const pulse = 1.0 + 0.25 * Math.sin(storm.elapsedSec * 9.0);
-      visuals.flareSprite.position.set(
-        storm.dirX * sunUnits * 1.02,
-        0,
-        storm.dirZ * sunUnits * 1.02
-      );
-      const s = 18 + 18 * flareFade * pulse;
-      visuals.flareSprite.scale.set(s, s, 1);
-      visuals.flareSprite.material.opacity = flareFade * 0.95;
-    }
-
-    const waveRadius = storm.frontAU * VISUAL_SCALES.AU_TO_UNITS;
-    const waveYaw = Math.atan2(storm.dirZ, -storm.dirX);
-    visuals.cmeWaveMesh.scale.setScalar(waveRadius);
-    visuals.cmeWaveMesh.rotation.y = waveYaw;
-    visuals.cmeWaveMesh.material.uniforms.uTime.value = storm.elapsedSec;
-    visuals.cmeWaveMesh.material.uniforms.uOpacity.value = cmeFade * 0.9;
-
-    const posAttr = visuals.cmeParticles.geometry.attributes.position as THREE.BufferAttribute;
-    const posArr = posAttr.array as Float32Array;
-    const dirs = visuals.cmeParticleDirs;
-    const lags = visuals.cmeParticleLag;
-    const cosD = storm.dirX;
-    const sinD = storm.dirZ;
-
-    for (let i = 0; i < lags.length; i++) {
-      const rAU = Math.max(0.12, storm.frontAU - lags[i]);
-      const rUnits = rAU * VISUAL_SCALES.AU_TO_UNITS;
-      const lx = dirs[i * 3];
-      const ly = dirs[i * 3 + 1];
-      const lz = dirs[i * 3 + 2];
-      posArr[i * 3] = (lx * cosD - lz * sinD) * rUnits;
-      posArr[i * 3 + 1] = ly * rUnits;
-      posArr[i * 3 + 2] = (lx * sinD + lz * cosD) * rUnits;
-    }
-    posAttr.needsUpdate = true;
-    visuals.cmeParticles.material.opacity = cmeFade * 0.85;
-  }
-
-  const showMag =
-    !state.solar.engulfed &&
-    (storm.impactIntensity > 0.01 || storm.auroraIntensity > 0.01);
-  visuals.magGroup.visible = showMag;
-  if (showMag) {
-    visuals.magGroup.position.copy(ctx.earthMesh.position);
-    const magScale =
-      state.earthRadius *
-      Math.max(0.75, Math.min(1.25, Math.pow(state.earthMass, 0.25)));
-    visuals.magGroup.scale.setScalar(magScale);
-
-    const sunYaw = Math.atan2(-state.solar.xAU, -state.solar.zAU);
-    const isUnshielded = storm.unshieldedImpact || !state.magneticFieldEnabled;
-    if (isUnshielded) {
-      visuals.bowShockMesh.visible = false;
-      visuals.fieldLines.visible = false;
-      visuals.auroraNorthMesh.visible = false;
-      visuals.auroraSouthMesh.visible = false;
-      visuals.unshieldedGlowMesh.visible = true;
-      visuals.unshieldedGlowMesh.rotation.y = sunYaw;
-      visuals.unshieldedGlowMesh.material.uniforms.uTime.value = storm.elapsedSec;
-      visuals.unshieldedGlowMesh.material.uniforms.uIntensity.value = Math.max(
-        storm.impactIntensity,
-        storm.auroraIntensity
-      );
-      visuals.atmoEscapeTailMesh.visible = storm.auroraIntensity > 0.02;
-      visuals.atmoEscapeTailMesh.rotation.y = sunYaw;
-      visuals.atmoEscapeTailMesh.material.uniforms.uTime.value = storm.elapsedSec;
-      visuals.atmoEscapeTailMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
-    } else {
-      visuals.unshieldedGlowMesh.visible = false;
-      visuals.atmoEscapeTailMesh.visible = false;
-      visuals.bowShockMesh.visible = true;
-      visuals.fieldLines.visible = true;
-      visuals.auroraNorthMesh.visible = true;
-      visuals.auroraSouthMesh.visible = true;
-      visuals.bowShockMesh.rotation.y = sunYaw;
-      visuals.bowShockMesh.material.uniforms.uTime.value = storm.elapsedSec;
-      visuals.bowShockMesh.material.uniforms.uIntensity.value = storm.impactIntensity;
-
-      visuals.fieldLines.rotation.y = sunYaw;
-      visuals.fieldLines.material.opacity = storm.impactIntensity * 0.56;
-
-      visuals.auroraNorthMesh.material.uniforms.uTime.value = storm.elapsedSec;
-      visuals.auroraNorthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
-      visuals.auroraSouthMesh.material.uniforms.uTime.value = storm.elapsedSec;
-      visuals.auroraSouthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
-    }
-  }
 }

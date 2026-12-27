@@ -51,11 +51,13 @@ the earth/
     ├── state/
     │   └── simulationState.ts
     ├── physics/
+    │   ├── asteroidBelt.ts
     │   ├── asteroidImpact.ts
     │   ├── binaryOrbit.ts
     │   ├── climateEngine.ts
     │   ├── collisionPhysics.ts
     │   ├── comet.ts
+    │   ├── integrators.ts
     │   ├── intruderStar.ts
     │   ├── orbitalMath.ts
     │   ├── solarEvolution.ts
@@ -85,6 +87,7 @@ the earth/
     │   │   └── skyPrimitives.ts
     │   ├── solarStormVisuals.ts
     │   ├── supernovaVisuals.ts
+    │   ├── visualLayer.ts
     │   └── textures/
     │       ├── celestialTextures.ts
     │       ├── earthTextures.ts
@@ -113,7 +116,7 @@ the earth/
 | --- | --- | --- |
 | Entrada | `src/main.ts` | Arranque mínimo, ciclo `requestAnimationFrame`, limpieza HMR/`pagehide`. |
 | Coordinación | `src/app/simulationCoordinator.ts` | Orquestador delgado que conecta `core`, handlers de escenarios, ciclo temporal y `ControlActions` para la UI. |
-| Coordinación | `src/app/scenarioHandlers.ts` | Handlers por escenario y tabla declarativa OCP (`EXPERIMENT_TRIGGER_RULES`) para activar eventos y vistas especiales. |
+| Coordinación | `src/app/scenarioHandlers.ts` | Handlers por escenario y mapa exhaustivo `EXPERIMENT_TRIGGER_HANDLERS` (unión discriminada `ExperimentTrigger`) para activar eventos y vistas especiales. |
 | Coordinación | `src/app/timeJumpAndReset.ts` | Ejecuta el salto de `+10a`, el reinicio total (`Restaurar`) y el arranque declarativo de experimentos. |
 | Configuración | `src/config/constants.ts` | Constantes físicas (`PHYSICS_CONSTANTS`) y escalas 3D (`VISUAL_SCALES`). |
 | Configuración | `src/config/enums.ts` | Enums explícitos para estados orbitales, fases solares, cámaras, escalas, escenarios climáticos, tabs y toasts. |
@@ -121,7 +124,9 @@ the earth/
 | Tipos | `src/types/simulation.ts` | Interfaces compartidas para el estado, configuración, resultados de física y snapshot de telemetría. |
 | Estado | `src/state/simulationState.ts` | Fábrica única del estado inicial y función de reinicio sin duplicar valores. |
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |
-| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, viento planetario (`computePlanetaryWind`), fase iluminada, rotación dinámica, velocidad de escape y `TelemetrySnapshot`. |
+| Física (pura) | `src/physics/asteroidBelt.ts` | Física pura de los 36 asteroides cercanos: sub-pasos anti-túnel, desvío por Tierra/Luna, reinserción segura y `resetAsteroidBelt`. |
+| Física (pura) | `src/physics/integrators.ts` | Integradores RK4 adaptativos reutilizables (`integrateRK42D` e `integrateRK43D`). |
+| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, viento planetario (`computePlanetaryWind`), fase iluminada, rotación dinámica, velocidad de escape, `TelemetrySnapshot` y `computePlanetInspectorTelemetry`. |
 | Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo con masa solar dinámica, escape hiperbólico y engullimiento. |
 | Física (pura) | `src/physics/solarPlanetsPhysics.ts` | Gravedad N-cuerpos (Sol, Tierra y Júpiter) para Mercurio, Venus y Marte, y RK4 con masa solar dinámica para gigantes exteriores. |
 | Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna), rumbo de colisión, captura elíptica súbita (`applyBaselineMoonVelocity`) y circularización por mareas seculares (`applySecularTidalCircularization`). |
@@ -133,6 +138,7 @@ the earth/
 | Física (pura) | `src/physics/asteroidImpact.ts` | Aproximación frontal del bólido de 10 km (Chicxulub), disparo de `ClimateScenario.Winter` y métricas mínimas post-impacto. |
 | Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
 | Física (pura) | `src/physics/supernova.ts` | Supernova hipotética (pérdida súbita `1.00 → 0.22 M☉`), onda expansiva, vaporización de Mercurio y transición a Púlsar. |
+| Renderizado | `src/rendering/visualLayer.ts` | Contrato `VisualLayer` (`update`, `clear`, `dispose`), `VisualLayerRegistry` y helper `disposeObjectTree` para gestionar todos los visualizadores con limpieza determinista. |
 | Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, capa independiente de nubes `createEarthCloudSurface`, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Esfera celeste GLSL 3D fBm sin costuras (Vía Láctea), campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
@@ -140,7 +146,7 @@ the earth/
 | Renderizado | `src/rendering/postProcessing.ts` | Overlay aditivo HDR selectivo de 3 octavas a un cuarto de resolución (tope `480×270`) con aislamiento de emisivos y MSAA nativo del backbuffer, conmutable con `B`. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
 | Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |
-| Renderizado | `src/rendering/asteroids.ts` | `InstancedMesh` de 36 asteroides cercanos con sub-pasos anti-túnel, desvío por honda gravitatoria y desintegración atmosférica. |
+| Renderizado | `src/rendering/asteroids.ts` | Renderer puro `InstancedMesh` que sincroniza matrices desde `AsteroidBeltState` (`src/physics/asteroidBelt.ts`). |
 | Renderizado | `src/rendering/asteroidImpactVisuals.ts` | Bólido de 10 km entrante, bola de fuego, onda expansiva, hotspot del cráter sincronizado con `rotation.y` y capa global de hollín. |
 | Renderizado | `src/rendering/solarStormVisuals.ts` | Arco de plasma CME con `280` partículas, bow-shock Fresnel cian/dorado, `10` líneas dipolares y cortinas polares de auroras 3D. |
 | Renderizado | `src/rendering/supernovaVisuals.ts` | Destello HDR, onda expansiva Fresnel 3D, `360` eyectas, nebulosa remanente y Púlsar giratorio con haces polares. |

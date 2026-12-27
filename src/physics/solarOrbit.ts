@@ -1,6 +1,7 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { SolarPhase } from '../config/enums';
 import { SimulationState, SolarStepResult } from '../types/simulation';
+import { integrateRK42D } from './integrators';
 import { computeIntruderHeliocentricAccel } from './intruderStar';
 
 export function resetSolarOrbit(state: SimulationState, auDistance: number): void {
@@ -34,48 +35,33 @@ export function stepSolarOrbitRK4(
   const muSun =
     state.sun.massSolar *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
-  let remaining = dtDays;
-  let { xAU: x, zAU: z, vxAU: vx, vzAU: vz } = state.solar;
 
-  const acceleration = (px: number, pz: number) => {
-    const r2 = px * px + pz * pz;
-    const r = Math.max(0.04, Math.sqrt(r2));
-    const invR3 = -muSun / (r * r * r);
-    const intr = computeIntruderHeliocentricAccel(state, px, pz);
-    return { ax: px * invR3 + intr.ax, az: pz * invR3 + intr.az };
-  };
-
-  let safetyIter = 0;
-  while (remaining > 1e-6 && safetyIter < 4000) {
-    safetyIter++;
-    const rCur = Math.max(0.04, Math.hypot(x, z));
-    const localPeriod =
-      2 * Math.PI * Math.sqrt((rCur * rCur * rCur) / Math.max(1e-9, muSun));
-    const hMax = Math.max(0.02, Math.min(2.5, localPeriod / 90));
-    const h = Math.min(remaining, hMax);
-
-    const k1 = acceleration(x, z);
-    const k2 = acceleration(x + 0.5 * h * vx, z + 0.5 * h * vz);
-    const k3 = acceleration(
-      x + 0.5 * h * (vx + 0.5 * h * k1.ax),
-      z + 0.5 * h * (vz + 0.5 * h * k1.az)
-    );
-    const k4 = acceleration(
-      x + h * (vx + 0.5 * h * k2.ax),
-      z + h * (vz + 0.5 * h * k2.az)
-    );
-
-    x +=
-      (h / 6) *
-      (vx + 2 * (vx + 0.5 * h * k1.ax) + 2 * (vx + 0.5 * h * k2.ax) + (vx + h * k3.ax));
-    z +=
-      (h / 6) *
-      (vz + 2 * (vz + 0.5 * h * k1.az) + 2 * (vz + 0.5 * h * k2.az) + (vz + h * k3.az));
-    vx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
-    vz += (h / 6) * (k1.az + 2 * k2.az + 2 * k3.az + k4.az);
-
-    remaining -= h;
-  }
+  const next = integrateRK42D(
+    {
+      x: state.solar.xAU,
+      z: state.solar.zAU,
+      vx: state.solar.vxAU,
+      vz: state.solar.vzAU
+    },
+    dtDays,
+    {
+      maxIterations: 4000,
+      getMaxStep: (px, pz) => {
+        const rCur = Math.max(0.04, Math.hypot(px, pz));
+        const localPeriod =
+          2 * Math.PI * Math.sqrt((rCur * rCur * rCur) / Math.max(1e-9, muSun));
+        return Math.max(0.02, Math.min(2.5, localPeriod / 90));
+      },
+      acceleration: (px, pz) => {
+        const r2 = px * px + pz * pz;
+        const r = Math.max(0.04, Math.sqrt(r2));
+        const invR3 = -muSun / (r * r * r);
+        const intr = computeIntruderHeliocentricAccel(state, px, pz);
+        return { ax: px * invR3 + intr.ax, az: pz * invR3 + intr.az };
+      }
+    }
+  );
+  let { x, z, vx, vz } = next;
 
   let rNow = Math.hypot(x, z);
   const v2 = vx * vx + vz * vz;

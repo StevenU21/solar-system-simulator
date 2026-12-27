@@ -216,6 +216,18 @@ export type ExperimentId =
   | 'super_moon'
   | 'super_earth';
 
+export type ExperimentTrigger =
+  | { readonly type: 'moon_collision' }
+  | { readonly type: 'solar_escape' }
+  | { readonly type: 'solar_death' }
+  | { readonly type: 'intruder_star' }
+  | { readonly type: 'black_hole_sun' }
+  | { readonly type: 'dino_asteroid' }
+  | { readonly type: 'solar_storm' }
+  | { readonly type: 'giant_comet' }
+  | { readonly type: 'sudden_mass_increase' }
+  | { readonly type: 'supernova' };
+
 export interface ExperimentConfig {
   readonly id: ExperimentId;
   readonly tag: string;
@@ -231,16 +243,7 @@ export interface ExperimentConfig {
   readonly earthRadius?: number;
   readonly sunDistanceAU?: number;
   readonly climateScenario?: ClimateScenario;
-  readonly launchCollision?: boolean;
-  readonly ejectSolar?: boolean;
-  readonly startSolarDeath?: boolean;
-  readonly launchIntruderStar?: boolean;
-  readonly collapseToBlackHole?: boolean;
-  readonly launchDinoAsteroid?: boolean;
-  readonly launchSolarStorm?: boolean;
-  readonly launchGiantComet?: boolean;
-  readonly suddenMassIncrease?: boolean;
-  readonly triggerSupernova?: boolean;
+  readonly trigger?: ExperimentTrigger;
 }
 
 export interface SolarPlanetBodyState {
@@ -406,6 +409,15 @@ export interface PlanetaryWindInfo {
   regime: string;
   bandingFactor: number;
   dustTint: number;
+}
+
+export interface PlanetInspectorTelemetry {
+  rAU: number;
+  realAU: number;
+  speedKmS: number;
+  realPeriodDays: number;
+  effectiveMassEarth: number;
+  effectiveGravityG: number;
 }
 
 export interface TelemetrySnapshot {

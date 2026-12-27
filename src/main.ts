@@ -18,6 +18,11 @@ import {
   TimeScale,
   ToastVariant
 } from './config/enums';
+import {
+  createInitialAsteroidBelt,
+  resetAsteroidBelt,
+  stepAsteroidBelt
+} from './physics/asteroidBelt';
 import { stepAsteroidImpact } from './physics/asteroidImpact';
 import {
   applySecularTidalCircularization,
@@ -32,12 +37,8 @@ import { stepSolarOrbitRK4 } from './physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from './physics/solarPlanetsPhysics';
 import { stepSolarStorm } from './physics/solarStorm';
 import { stepSupernova } from './physics/supernova';
-import {
-  clearAsteroidImpactVisuals,
-  createAsteroidImpactVisuals,
-  updateAsteroidImpactVisuals
-} from './rendering/asteroidImpactVisuals';
-import { createAsteroids, stepAsteroids } from './rendering/asteroids';
+import { createAsteroidImpactVisuals } from './rendering/asteroidImpactVisuals';
+import { createAsteroidsVisual } from './rendering/asteroids';
 import {
   bindCameraInputs,
   updateCameraTransform
@@ -47,16 +48,8 @@ import {
   createCollisionEffectsState,
   stepCollisionDebris
 } from './rendering/collisionEffects';
-import {
-  clearCometVisuals,
-  createCometVisuals,
-  updateCometVisuals
-} from './rendering/cometVisuals';
-import {
-  clearIceCometVisuals,
-  createIceCometVisuals,
-  updateIceCometVisuals
-} from './rendering/iceCometVisuals';
+import { createCometVisuals } from './rendering/cometVisuals';
+import { createIceCometVisuals } from './rendering/iceCometVisuals';
 import {
   createLabelsOverlay,
   updateLabelsOverlay
@@ -67,25 +60,16 @@ import {
   syncEarthClimateVisuals,
   updateSceneTransforms
 } from './rendering/sceneSync';
-import { renderSkyPreview } from './rendering/skyCanvas';
-import {
-  clearSolarStormVisuals,
-  createSolarStormVisuals,
-  updateSolarStormVisuals
-} from './rendering/solarStormVisuals';
-import {
-  clearSupernovaVisuals,
-  createSupernovaVisuals,
-  updateSupernovaVisuals
-} from './rendering/supernovaVisuals';
+import { needsFastSkyRefresh, renderSkyPreview } from './rendering/skyCanvas';
+import { createSolarStormVisuals } from './rendering/solarStormVisuals';
+import { createSupernovaVisuals } from './rendering/supernovaVisuals';
+import { createVisualLayerRegistry } from './rendering/visualLayer';
 import { createInitialSimulationState } from './state/simulationState';
 import {
   bindControls,
-  syncBlackHoleButton,
   syncBloomButton,
   syncClimateButtons,
-  syncCometButton,
-  syncDinoAsteroidButton,
+  syncEventButtons,
   syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
@@ -96,7 +80,6 @@ import {
   syncSolarDistanceBounds,
   syncSolarStormButton,
   syncSunLockButton,
-  syncSupernovaButton,
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
@@ -105,17 +88,45 @@ import { showToast } from './ui/toast';
 
 function bootstrap(): () => void {
   const container = requireElement('canvas-container');
+  const skyTabPanel = requireElement('tab-sky');
+  const skyCanvas = requireElement<HTMLCanvasElement>('sky-canvas');
   const state = createInitialSimulationState();
-  const sceneCtx = createSolarScene(container, state.climate.iceCover);
+  const visualAbortController = new AbortController();
+  const sceneCtx = createSolarScene(
+    container,
+    state.climate.iceCover,
+    visualAbortController.signal
+  );
   const labelsOverlay = createLabelsOverlay(requireElement('labels-overlay'), (name) =>
     coordinator.selectPlanet(name)
   );
-  const asteroids = createAsteroids(sceneCtx.scene);
-  const asteroidVisuals = createAsteroidImpactVisuals(sceneCtx);
-  const solarStormVisuals = createSolarStormVisuals(sceneCtx);
-  const supernovaVisuals = createSupernovaVisuals(sceneCtx);
-  const cometVisuals = createCometVisuals(sceneCtx);
-  const iceCometVisuals = createIceCometVisuals(sceneCtx);
+  const asteroidBelt = createInitialAsteroidBelt();
+  const asteroidsVisual = createAsteroidsVisual(
+    sceneCtx.scene,
+    asteroidBelt.bodies.length
+  );
+  asteroidsVisual.sync(asteroidBelt);
+  const asteroidVisuals = createAsteroidImpactVisuals(
+    sceneCtx,
+    visualAbortController.signal
+  );
+  const solarStormVisuals = createSolarStormVisuals(
+    sceneCtx,
+    visualAbortController.signal
+  );
+  const supernovaVisuals = createSupernovaVisuals(
+    sceneCtx,
+    visualAbortController.signal
+  );
+  const cometVisuals = createCometVisuals(sceneCtx, visualAbortController.signal);
+  const iceCometVisuals = createIceCometVisuals(sceneCtx, visualAbortController.signal);
+  const visuals = createVisualLayerRegistry({
+    asteroidImpact: asteroidVisuals,
+    solarStorm: solarStormVisuals,
+    supernova: supernovaVisuals,
+    comet: cometVisuals,
+    iceComet: iceCometVisuals
+  });
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
   const postProcessing = createPostProcessing(sceneCtx, true);
@@ -131,11 +142,12 @@ function bootstrap(): () => void {
   const coordinator = createSimulationCoordinator({
     state,
     sceneCtx,
-    asteroidVisuals,
-    solarStormVisuals,
-    supernovaVisuals,
-    cometVisuals,
-    iceCometVisuals,
+    visuals,
+    triggerIceCometVisual: iceCometVisuals.triggerImpact,
+    resetAsteroids: () => {
+      resetAsteroidBelt(asteroidBelt);
+      asteroidsVisual.sync(asteroidBelt);
+    },
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -225,13 +237,14 @@ function bootstrap(): () => void {
       const moonPos = sceneCtx.moonMesh.visible
         ? sceneCtx.moonMesh.getWorldPosition(moonWorldScratch)
         : null;
-      state.asteroidsDeflected += stepAsteroids(
-        asteroids,
+      state.asteroidsDeflected += stepAsteroidBelt(
+        asteroidBelt,
         state,
         dtDays,
         earthWorldScratch,
         moonPos
       );
+      asteroidsVisual.sync(asteroidBelt);
       const asteroidRes = stepAsteroidImpact(state, dtSec, dtDays);
       if (asteroidRes.impactedNow) {
         coordinator.syncCraterSurfaceCoords();
@@ -251,8 +264,9 @@ function bootstrap(): () => void {
       syncEarthClimateVisuals(sceneCtx, state);
     }
 
-    stepCollisionDebris(collisionEffects, state, dtSec);
-    const snRes = stepSupernova(state, state.paused ? 0 : dtSec);
+    const simDtSec = state.paused ? 0 : dtSec;
+    stepCollisionDebris(collisionEffects, state, simDtSec);
+    const snRes = stepSupernova(state, simDtSec);
     if (snRes.detonatedNow) {
       showToast(
         'Detonación: la masa solar cayó a 0.22 M☉ y los planetas sobrevivientes inician su escape hiperbólico.',
@@ -276,7 +290,7 @@ function bootstrap(): () => void {
         ToastVariant.Info
       );
     }
-    const stormRes = stepSolarStorm(state, state.paused ? 0 : dtSec);
+    const stormRes = stepSolarStorm(state, simDtSec);
     if (stormRes.hitEarthNow) {
       if (state.solarStorm.unshieldedImpact) {
         state.collision.shake = Math.max(state.collision.shake, 0.35);
@@ -303,12 +317,8 @@ function bootstrap(): () => void {
         state.solarStorm.unshieldedImpact ? ToastVariant.Warn : ToastVariant.Info
       );
     }
-    updateSceneTransforms(sceneCtx, state);
-    updateAsteroidImpactVisuals(asteroidVisuals, sceneCtx, state);
-    updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
-    updateSupernovaVisuals(supernovaVisuals, state, state.paused ? 0 : dtSec);
-    updateCometVisuals(cometVisuals, state, state.paused ? 0 : dtSec);
-    const iceRes = stepIceComet(state, dtSec);
+    updateSceneTransforms(sceneCtx, state, simDtSec);
+    const iceRes = stepIceComet(state, simDtSec);
     if (iceRes.impactedNow) {
       state.collision.shake = Math.max(state.collision.shake, 0.2);
       syncEarthClimateVisuals(sceneCtx, state, true);
@@ -340,7 +350,7 @@ function bootstrap(): () => void {
         );
       }
     }
-    updateIceCometVisuals(iceCometVisuals, sceneCtx, state, dtSec);
+    visuals.updateAll(state, simDtSec);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     postProcessing.render();
@@ -352,31 +362,9 @@ function bootstrap(): () => void {
       coordinator.refreshTelemetry();
     } else if (
       uiFrameCounter % 2 === 0 &&
-      !requireElement('tab-sky').classList.contains('hidden') &&
-      (state.solarStorm.auroraIntensity > 0.02 ||
-        state.solarStorm.impactIntensity > 0.02 ||
-        state.iceComet.active ||
-        state.comet.meteorShowerIntensity > 0.02 ||
-        (state.comet.active &&
-          state.comet.activity > 0.04 &&
-          state.comet.earthDistanceAU < 2.4) ||
-        (state.intruder.active &&
-          Math.hypot(
-            state.intruder.xAU - state.solar.xAU,
-            state.intruder.zAU - state.solar.zAU
-          ) < 5.2) ||
-        (state.status === OrbitStatus.Collided &&
-          (state.collision.timer < 6.0 || state.climate.tempC > 460)) ||
-        (state.status !== OrbitStatus.Collided &&
-          Math.hypot(state.rel.x, state.rel.y, state.rel.z) <
-            PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.22) ||
-        (state.asteroidImpact.active &&
-          (!state.asteroidImpact.impacted ||
-            state.asteroidImpact.flashTimer < 5.0 ||
-            (state.asteroidImpact.yearsSinceImpact < 26 &&
-              state.climate.event === ClimateScenario.Winter))))
+      !skyTabPanel.classList.contains('hidden') &&
+      needsFastSkyRefresh(state)
     ) {
-      const skyCanvas = requireElement<HTMLCanvasElement>('sky-canvas');
       renderSkyPreview(skyCanvas, state, computeTelemetrySnapshot(state));
     }
     perfMonitor.endFrame();
@@ -393,17 +381,8 @@ function bootstrap(): () => void {
   state.cam.lockToSun = false;
   syncSunLockButton(false);
   syncSolarDistanceBounds(false);
-  syncBlackHoleButton(false);
-  syncSupernovaButton(false);
-  syncDinoAsteroidButton(false);
-  syncSolarStormButton(false);
-  syncCometButton(false);
-  syncIntruderButton(false);
-  clearAsteroidImpactVisuals(asteroidVisuals);
-  clearSolarStormVisuals(solarStormVisuals);
-  clearSupernovaVisuals(supernovaVisuals);
-  clearCometVisuals(cometVisuals);
-  clearIceCometVisuals(iceCometVisuals);
+  syncEventButtons(state);
+  visuals.clearAll();
   syncLabelsButton(state.showLabels);
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);
@@ -423,6 +402,9 @@ function bootstrap(): () => void {
     cancelAnimationFrame(rafId);
     unbindControls();
     unbindCamera();
+    visualAbortController.abort();
+    visuals.disposeAll();
+    asteroidsVisual.dispose();
     clearCollisionDebris(sceneCtx, collisionEffects, state);
     labelsOverlay.container.innerHTML = '';
     postProcessing.dispose();

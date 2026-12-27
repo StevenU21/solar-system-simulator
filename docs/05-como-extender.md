@@ -72,7 +72,7 @@ Object.freeze({
 1. Agrega el nuevo identificador al tipo `ExperimentId` en [simulation.ts](file:///c:/laragon/www/the%20earth/src/types/simulation.ts).
 2. Agrega la configuración congelada en `EXPERIMENTS` dentro de [catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts) indicando `tag`, `title`, `description`, `cameraMode`, `timeScale`, `speedMultiplier` y las variables a modificar.
 
-`renderExperimentCards`, `runExperiment` ([timeJumpAndReset.ts](file:///c:/laragon/www/the%20earth/src/app/timeJumpAndReset.ts)) y la tabla declarativa `EXPERIMENT_TRIGGER_RULES` ([scenarioHandlers.ts](file:///c:/laragon/www/the%20earth/src/app/scenarioHandlers.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento añade narrativa o telemetría propia, actualízala en el módulo específico dentro de `src/ui/telemetry/`.
+`renderExperimentCards`, `runExperiment` ([timeJumpAndReset.ts](file:///c:/laragon/www/the%20earth/src/app/timeJumpAndReset.ts)) y el mapa exhaustivo `EXPERIMENT_TRIGGER_HANDLERS` ([scenarioHandlers.ts](file:///c:/laragon/www/the%20earth/src/app/scenarioHandlers.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento introduce un nuevo evento discreto, añade una variante `{ readonly type: '...' }` a `ExperimentTrigger` en `src/types/simulation.ts` y TypeScript obligará a registrar su handler en `EXPERIMENT_TRIGGER_HANDLERS`. Si requiere narrativa o telemetría propia, añade una regla declarativa en `src/ui/telemetry/headerAndStory.ts`.
 
 ## Checklist antes de fusionar cambios
 

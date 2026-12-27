@@ -3,7 +3,10 @@ import { OrbitStatus, SolarPhase } from '../config/enums';
 import {
   MoonPhaseInfo,
   PlanetaryWindInfo,
+  PlanetInspectorTelemetry,
   SimulationState,
+  SolarPlanetBodyState,
+  SolarPlanetConfig,
   TelemetrySnapshot
 } from '../types/simulation';
 import { computeIntruderFluxAt } from './intruderStar';
@@ -485,5 +488,29 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     earthRotationSpeedKmH,
     earthEscapeVelocityKmS,
     wind
+  };
+}
+
+export function computePlanetInspectorTelemetry(
+  state: SimulationState,
+  config: SolarPlanetConfig,
+  body: SolarPlanetBodyState
+): PlanetInspectorTelemetry {
+  const rAU = Math.hypot(body.xAU, body.zAU);
+  const realAU = rAU * config.auScaleRatio;
+  const vAU = Math.hypot(body.vxAU, body.vzAU);
+  const speedKmS =
+    ((vAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400) /
+    Math.sqrt(Math.max(0.01, config.auScaleRatio));
+  const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
+  const realPeriodDays =
+    2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.25, realAU), 3) / Math.max(1e-9, muSun));
+  return {
+    rAU,
+    realAU,
+    speedKmS,
+    realPeriodDays,
+    effectiveMassEarth: config.massEarthUnits * body.massMultiplier,
+    effectiveGravityG: config.surfaceGravityG * body.massMultiplier
   };
 }

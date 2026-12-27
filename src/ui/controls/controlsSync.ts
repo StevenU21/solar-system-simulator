@@ -4,6 +4,7 @@ import { getEarthRotationPeriodHours } from '../../physics/orbitalMath';
 import {
   CameraMode,
   ClimateScenario,
+  SolarPhase,
   TelemetryTab
 } from '../../config/enums';
 import {
@@ -258,6 +259,20 @@ export function syncCometButton(active: boolean): void {
     'Cometa Gigante en órbita',
     'Lanzar Cometa Gigante (e = 0.88)'
   );
+}
+
+export function syncEventButtons(state: SimulationState): void {
+  syncSolarDeathButton(state.sun.active);
+  syncSupernovaButton(
+    state.supernova.active ||
+      state.sun.phase === SolarPhase.Supernova ||
+      state.sun.phase === SolarPhase.NeutronStar
+  );
+  syncBlackHoleButton(state.sun.phase === SolarPhase.BlackHole);
+  syncDinoAsteroidButton(state.asteroidImpact.active);
+  syncSolarStormButton(state.solarStorm.active);
+  syncCometButton(state.comet.active);
+  syncIntruderButton(state.intruder.active && !state.intruder.departed);
 }
 
 export function syncOrbitLinesUI(lines: OrbitLinesVisibility): void {

@@ -1,11 +1,13 @@
 import { SOLAR_PLANETS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
-import { SolarPhase } from '../config/enums';
+import { SolarEventMode, SolarPhase } from '../config/enums';
 import {
   SimulationState,
   SolarEvolutionState,
   SolarEvolutionStepResult
 } from '../types/simulation';
+import { createInitialSolarStormState } from './solarStorm';
+import { activateSupernova, createInitialSupernovaState } from './supernova';
 
 export const SOLAR_DEATH_DURATION_YEARS = 500;
 export const SOLAR_DEATH_EPOCH_YEARS = 5_400_000_000;
@@ -84,6 +86,31 @@ export function activateBlackHoleSun(state: SimulationState): void {
     colorHex: 0x000000,
     lightIntensity: 0.28
   };
+}
+
+export function setSolarEventMode(
+  state: SimulationState,
+  mode: SolarEventMode
+): void {
+  state.supernova = createInitialSupernovaState();
+  switch (mode) {
+    case SolarEventMode.Normal:
+      state.sun = createInitialSolarEvolutionState();
+      break;
+    case SolarEventMode.SolarDeath:
+      state.sun = createInitialSolarEvolutionState();
+      state.sun.active = true;
+      state.sun.epochYearOffset = SOLAR_DEATH_EPOCH_YEARS;
+      break;
+    case SolarEventMode.BlackHole:
+      activateBlackHoleSun(state);
+      state.solarStorm = createInitialSolarStormState();
+      break;
+    case SolarEventMode.Supernova:
+      activateSupernova(state);
+      state.solarStorm = createInitialSolarStormState();
+      break;
+  }
 }
 
 export function estimatePlanetSurfaceTempC(

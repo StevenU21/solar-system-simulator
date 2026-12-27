@@ -1,6 +1,13 @@
-import * as THREE from 'three';
+import { SOLAR_PLANETS } from '../src/config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../src/config/constants';
-import { ClimateScenario, OrbitStatus, SolarPhase } from '../src/config/enums';
+import { ClimateScenario, OrbitStatus, SolarEventMode, SolarPhase } from '../src/config/enums';
+import {
+  AsteroidBeltState,
+  createInitialAsteroidBelt,
+  resetAsteroidBelt,
+  respawnAsteroidSafe,
+  stepAsteroidBelt
+} from '../src/physics/asteroidBelt';
 import {
   launchChicxulubAsteroid,
   stepAsteroidImpact,
@@ -22,6 +29,7 @@ import {
 import { launchGiantComet, stepCometRK4 } from '../src/physics/comet';
 import { launchIntruderStar, stepIntruderStarRK4 } from '../src/physics/intruderStar';
 import {
+  computePlanetInspectorTelemetry,
   computeTelemetrySnapshot,
   getHillRadiusKm,
   getProtoMoonDistanceKm,
@@ -29,6 +37,7 @@ import {
 } from '../src/physics/orbitalMath';
 import {
   activateBlackHoleSun,
+  setSolarEventMode,
   SOLAR_DEATH_EPOCH_YEARS,
   stepSolarEvolution
 } from '../src/physics/solarEvolution';
@@ -46,11 +55,6 @@ import {
   stepSupernova,
   SUPERNOVA_REMNANT_MASS_SOLAR
 } from '../src/physics/supernova';
-import {
-  AsteroidField,
-  respawnAsteroidSafe,
-  stepAsteroids
-} from '../src/rendering/asteroids';
 import { createInitialSimulationState } from '../src/state/simulationState';
 import { createSeededRandom } from '../src/utils/random';
 
@@ -407,12 +411,12 @@ runTest('Colisión lunar, punto de Draper y Proto-Luna (600 años)', () => {
 
 runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
   const state = createBaselineState(1.0);
-  const earthPos = new THREE.Vector3(
-    state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS,
-    0,
-    state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS
-  );
-  const moonPos = new THREE.Vector3(earthPos.x + 6.2, 0, earthPos.z);
+  const earthPos = {
+    x: state.solar.xAU * VISUAL_SCALES.AU_TO_UNITS,
+    y: 0,
+    z: state.solar.zAU * VISUAL_SCALES.AU_TO_UNITS
+  };
+  const moonPos = { x: earthPos.x + 6.2, y: 0, z: earthPos.z };
 
   const earthHitAU =
     (VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius + 0.36) /
@@ -420,15 +424,8 @@ runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
   const moonHitAU =
     (VISUAL_SCALES.MOON_VISUAL_RADIUS + 0.3) / VISUAL_SCALES.AU_TO_UNITS;
 
-  const mesh = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(0.26, 0),
-    new THREE.MeshStandardMaterial(),
-    4
-  );
-
   const rand = createSeededRandom(2025);
-  const field: AsteroidField = {
-    mesh,
+  const belt: AsteroidBeltState = {
     rand,
     bodies: [
       { xAU: 1.08, zAU: 0.0, vxAU: -0.025, vzAU: 0, yOffset: 0, rotY: 0, cooldownDays: 0 },
@@ -444,8 +441,8 @@ runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
 
   for (const dtDays of [1.0, 4.0]) {
     for (let i = 0; i < 250; i++) {
-      deflections += stepAsteroids(field, state, dtDays, earthPos, moonPos);
-      for (const b of field.bodies) {
+      deflections += stepAsteroidBelt(belt, state, dtDays, earthPos, moonPos);
+      for (const b of belt.bodies) {
         assertFinite(b.xAU, 'asteroid.xAU');
         assertFinite(b.zAU, 'asteroid.zAU');
         assertFinite(b.vxAU, 'asteroid.vxAU');
@@ -475,6 +472,15 @@ runTest('Asteroides cercanos: desvío y cero penetraciones', () => {
   const respawned = { xAU: 1.0, zAU: 0, vxAU: 0, vzAU: 0, yOffset: 0, rotY: 0, cooldownDays: 0 };
   respawnAsteroidSafe(respawned, 0.25, 0.0002959, 1.0, 0, rand);
   const safeDist = Math.hypot(respawned.xAU - 1.0, respawned.zAU);
+
+  const freshBelt = createInitialAsteroidBelt();
+  const initialFirstX = freshBelt.bodies[0].xAU;
+  stepAsteroidBelt(freshBelt, state, 2.0, earthPos, moonPos);
+  resetAsteroidBelt(freshBelt);
+  assert(
+    freshBelt.bodies[0].xAU === initialFirstX,
+    'resetAsteroidBelt debe restaurar el estado determinista inicial'
+  );
 
   assert(penetrations === 0, `Penetraciones terrestres esperadas 0, obtenidas ${penetrations}`);
   assert(moonPenetrations === 0, `Penetraciones lunares esperadas 0, obtenidas ${moonPenetrations}`);
@@ -517,6 +523,14 @@ runTest('Inspector planetario: reposición, masa de Júpiter y expulsión', () =
   assert(
     Math.abs(Math.hypot(saturn.xAU, saturn.zAU) - 4.15) < 0.01 && saturn.massMultiplier === 1.0,
     'Saturno debe volver a 4.15 UA con masa 1.0×'
+  );
+  const saturnConfig = SOLAR_PLANETS.find((p) => p.name === 'Saturno')!;
+  const inspector = computePlanetInspectorTelemetry(baseState, saturnConfig, saturn);
+  assertFinite(inspector.speedKmS, 'inspector.speedKmS');
+  assertFinite(inspector.realPeriodDays, 'inspector.realPeriodDays');
+  assert(
+    inspector.speedKmS > 8 && inspector.speedKmS < 12 && inspector.realPeriodDays > 10000,
+    `Telemetría de inspector inesperada para Saturno (v=${inspector.speedKmS.toFixed(2)}, P=${inspector.realPeriodDays.toFixed(0)})`
   );
 });
 
@@ -1022,6 +1036,35 @@ runTest('Viento planetario: rotación, vacío, Mundo Oceánico, Supertierra, Agu
   assert(
     smWind.surfaceSpeedKmH <= baseWind.surfaceSpeedKmH * 1.05,
     `Súper-Luna no debe inflar el viento superficial (v=${smWind.surfaceSpeedKmH.toFixed(1)}, base=${baseWind.surfaceSpeedKmH.toFixed(1)})`
+  );
+});
+
+runTest('Transiciones solares excluyentes (setSolarEventMode)', () => {
+  const state = createBaselineState(1.0);
+  launchSolarStorm(state);
+  setSolarEventMode(state, SolarEventMode.Supernova);
+  assert(
+    state.supernova.active && !state.sun.active && !state.solarStorm.active,
+    'Supernova debe desactivar evolución solar y tormenta solar previa'
+  );
+
+  setSolarEventMode(state, SolarEventMode.BlackHole);
+  assert(
+    state.sun.phase === SolarPhase.BlackHole &&
+      !state.supernova.active &&
+      !state.solarStorm.active &&
+      state.sun.massSolar === 1.0,
+    'BlackHole debe desactivar supernova, limpiar tormenta y restaurar 1.00 M☉'
+  );
+
+  setSolarEventMode(state, SolarEventMode.SolarDeath);
+  assert(
+    state.sun.active &&
+      state.sun.phase === SolarPhase.MainSequence &&
+      state.sun.elapsedYears === 0 &&
+      state.sun.epochYearOffset === SOLAR_DEATH_EPOCH_YEARS &&
+      !state.supernova.active,
+    'SolarDeath debe reiniciar fase y edad solar sin residuos de eventos previos'
   );
 });
 

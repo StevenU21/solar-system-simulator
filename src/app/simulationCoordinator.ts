@@ -38,7 +38,6 @@ import {
 } from '../physics/solarPlanetsPhysics';
 import { renderClimateChart } from '../rendering/climateChart';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
-import { triggerIceCometImpactVisual } from '../rendering/iceCometVisuals';
 import {
   clearBinaryTrails,
   clearHelioTrail,
@@ -101,7 +100,7 @@ export function createSimulationCoordinator(
   const {
     state,
     sceneCtx,
-    iceCometVisuals,
+    triggerIceCometVisual,
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -351,8 +350,8 @@ export function createSimulationCoordinator(
         completeIceCometNow(state);
       }
       launchIceComet(state);
-      triggerIceCometImpactVisual(iceCometVisuals, sceneCtx);
-      syncEarthClimateVisuals(sceneCtx, state);
+      triggerIceCometVisual();
+      syncEarthClimateVisuals(sceneCtx, state, true);
       refreshTelemetry();
       showToast(
         'Cometa de hielo en rumbo de impacto (+agua): observa el choque en 3D y en la pestaña Cielo.',

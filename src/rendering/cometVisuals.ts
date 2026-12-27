@@ -6,9 +6,9 @@ import {
   appendTrailPoint,
   clearTrailBuffer,
   createTrail,
-  SceneContext,
-  TrailBuffer
+  SceneContext
 } from './sceneSetup';
+import { disposeObjectTree, VisualLayer } from './visualLayer';
 
 const ION_VERTEX_SHADER = `
 varying vec2 vUv;
@@ -107,27 +107,10 @@ function createDustSparkleGeometry(): {
   return { geometry, tOffsets, spreadOffsets, heightOffsets };
 }
 
-export interface CometVisuals {
-  group: THREE.Group;
-  nucleusMesh: THREE.Mesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
-  comaSprite: THREE.Sprite;
-  ionTailMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
-  dustTailMesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  dustSparkles: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  sparkleT: Float32Array;
-  sparkleSpread: Float32Array;
-  sparkleHeight: Float32Array;
-  trail: TrailBuffer;
-  elapsedTime: number;
-  ionDirScratch: THREE.Vector3;
-  dustDirScratch: THREE.Vector3;
-  tangentScratch: THREE.Vector3;
-  sideScratch: THREE.Vector3;
-  posScratch: THREE.Vector3;
-  upScratch: THREE.Vector3;
-}
-
-export function createCometVisuals(ctx: SceneContext): CometVisuals {
+export function createCometVisuals(
+  ctx: SceneContext,
+  signal: AbortSignal
+): VisualLayer {
   const group = new THREE.Group();
   group.visible = false;
   ctx.scene.add(group);
@@ -227,144 +210,142 @@ export function createCometVisuals(ctx: SceneContext): CometVisuals {
   trail.line.visible = false;
   ctx.scene.add(trail.line);
 
-  ctx.renderer.domElement.addEventListener('webglcontextrestored', () => {
-    const nextTex = createComaTexture();
-    comaMat.map = nextTex;
-    comaMat.needsUpdate = true;
-    sparkleMat.map = nextTex;
-    sparkleMat.needsUpdate = true;
-    comaTex.dispose();
-    comaTex = nextTex;
-  });
+  const ionDirScratch = new THREE.Vector3(1, 0, 0);
+  const dustDirScratch = new THREE.Vector3(1, 0, 0);
+  const tangentScratch = new THREE.Vector3();
+  const sideScratch = new THREE.Vector3();
+  const posScratch = new THREE.Vector3();
+  let elapsedTime = 0;
+
+  ctx.renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    () => {
+      const nextTex = createComaTexture();
+      comaMat.map = nextTex;
+      comaMat.needsUpdate = true;
+      sparkleMat.map = nextTex;
+      sparkleMat.needsUpdate = true;
+      comaTex.dispose();
+      comaTex = nextTex;
+    },
+    { signal }
+  );
+
+  const clear = (): void => {
+    group.visible = false;
+    trail.line.visible = false;
+    ionTailMesh.material.uniforms.uOpacity.value = 0;
+    dustTailMesh.material.uniforms.uOpacity.value = 0;
+    dustSparkles.material.opacity = 0;
+    clearTrailBuffer(trail);
+  };
+
+  const update = (state: SimulationState, dtSec: number): void => {
+    const comet = state.comet;
+    if (!comet.active) {
+      group.visible = false;
+      trail.line.visible = false;
+      return;
+    }
+
+    elapsedTime += dtSec;
+    group.visible = true;
+
+    const px = comet.xAU * VISUAL_SCALES.AU_TO_UNITS;
+    const py = comet.yAU * VISUAL_SCALES.AU_TO_UNITS;
+    const pz = comet.zAU * VISUAL_SCALES.AU_TO_UNITS;
+    group.position.set(px, py, pz);
+    nucleusMesh.rotation.y += dtSec * 0.65;
+    nucleusMesh.rotation.x += dtSec * 0.28;
+
+    const act = Math.max(0, Math.min(1, comet.activity));
+    const comaScale = 2.8 + act * 14.5;
+    comaSprite.scale.set(comaScale, comaScale, 1);
+    comaSprite.material.opacity = 0.25 + act * 0.72;
+    nucleusMesh.material.emissiveIntensity = 0.15 + act * 0.95;
+
+    ionDirScratch.set(comet.ionDirX, comet.ionDirY, comet.ionDirZ).normalize();
+    dustDirScratch.set(comet.dustDirX, comet.dustDirY, comet.dustDirZ).normalize();
+
+    const ionLen = 10 + act * 86;
+    const ionWidth = 0.5 + act * 1.45;
+    ionTailMesh.visible = act > 0.02;
+    ionTailMesh.scale.set(ionWidth, ionLen, ionWidth);
+    ionTailMesh.quaternion.setFromUnitVectors(UP_AXIS, ionDirScratch);
+    ionTailMesh.material.uniforms.uOpacity.value = act * 0.86;
+    ionTailMesh.material.uniforms.uTime.value = elapsedTime;
+
+    const dustLen = 8 + act * 66;
+    dustTailMesh.visible = act > 0.02;
+    dustTailMesh.material.uniforms.uOpacity.value = act * 0.78;
+    dustSparkles.visible = act > 0.04;
+    dustSparkles.material.opacity = act * 0.76;
+
+    if (act > 0.02) {
+      sideScratch.crossVectors(ionDirScratch, dustDirScratch);
+      if (sideScratch.lengthSq() < 1e-6) {
+        sideScratch.set(0, 1, 0);
+      } else {
+        sideScratch.normalize();
+      }
+
+      const posAttr = dustTailMesh.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      for (let i = 0; i <= DUST_SEGMENTS; i++) {
+        const t = i / DUST_SEGMENTS;
+        const curveBlend = Math.pow(t, 1.35);
+        tangentScratch
+          .copy(ionDirScratch)
+          .lerp(dustDirScratch, curveBlend)
+          .normalize();
+        const centerDist = t * dustLen;
+        const cx = tangentScratch.x * centerDist;
+        const cy = tangentScratch.y * centerDist;
+        const cz = tangentScratch.z * centerDist;
+        const halfWidth = 0.45 + t * (3.6 + act * 7.8);
+
+        const base = i * 6;
+        arr[base] = cx - sideScratch.x * halfWidth;
+        arr[base + 1] = cy - sideScratch.y * halfWidth;
+        arr[base + 2] = cz - sideScratch.z * halfWidth;
+        arr[base + 3] = cx + sideScratch.x * halfWidth;
+        arr[base + 4] = cy + sideScratch.y * halfWidth;
+        arr[base + 5] = cz + sideScratch.z * halfWidth;
+      }
+      posAttr.needsUpdate = true;
+
+      const spAttr = dustSparkles.geometry.attributes.position as THREE.BufferAttribute;
+      const spArr = spAttr.array as Float32Array;
+      for (let i = 0; i < SPARKLE_COUNT; i++) {
+        const t = (sparkleData.tOffsets[i] + elapsedTime * 0.14) % 1;
+        const curveBlend = Math.pow(t, 1.35);
+        tangentScratch
+          .copy(ionDirScratch)
+          .lerp(dustDirScratch, curveBlend)
+          .normalize();
+        const d = t * dustLen * 0.96;
+        const wOff = sparkleData.spreadOffsets[i] * (0.35 + t * (2.6 + act * 5.8));
+        const hOff = sparkleData.heightOffsets[i] * (0.2 + t * 1.4);
+        spArr[i * 3] = tangentScratch.x * d + sideScratch.x * wOff;
+        spArr[i * 3 + 1] = tangentScratch.y * d + sideScratch.y * wOff + hOff;
+        spArr[i * 3 + 2] = tangentScratch.z * d + sideScratch.z * wOff;
+      }
+      spAttr.needsUpdate = true;
+    }
+
+    trail.line.visible = state.orbitLines.planets;
+    posScratch.set(px, py, pz);
+    appendTrailPoint(trail, posScratch, 1.8, 340);
+  };
 
   return {
-    group,
-    nucleusMesh,
-    comaSprite,
-    ionTailMesh,
-    dustTailMesh,
-    dustSparkles,
-    sparkleT: sparkleData.tOffsets,
-    sparkleSpread: sparkleData.spreadOffsets,
-    sparkleHeight: sparkleData.heightOffsets,
-    trail,
-    elapsedTime: 0,
-    ionDirScratch: new THREE.Vector3(1, 0, 0),
-    dustDirScratch: new THREE.Vector3(1, 0, 0),
-    tangentScratch: new THREE.Vector3(),
-    sideScratch: new THREE.Vector3(),
-    posScratch: new THREE.Vector3(),
-    upScratch: new THREE.Vector3(0, 1, 0)
+    update,
+    clear,
+    dispose: () => {
+      clear();
+      comaTex.dispose();
+      disposeObjectTree(group);
+      disposeObjectTree(trail.line);
+    }
   };
-}
-
-export function clearCometVisuals(visuals: CometVisuals): void {
-  visuals.group.visible = false;
-  visuals.trail.line.visible = false;
-  visuals.ionTailMesh.material.uniforms.uOpacity.value = 0;
-  visuals.dustTailMesh.material.uniforms.uOpacity.value = 0;
-  visuals.dustSparkles.material.opacity = 0;
-  clearTrailBuffer(visuals.trail);
-}
-
-export function updateCometVisuals(
-  visuals: CometVisuals,
-  state: SimulationState,
-  dtSec: number
-): void {
-  const comet = state.comet;
-  if (!comet.active) {
-    visuals.group.visible = false;
-    visuals.trail.line.visible = false;
-    return;
-  }
-
-  visuals.elapsedTime += dtSec;
-  visuals.group.visible = true;
-
-  const px = comet.xAU * VISUAL_SCALES.AU_TO_UNITS;
-  const py = comet.yAU * VISUAL_SCALES.AU_TO_UNITS;
-  const pz = comet.zAU * VISUAL_SCALES.AU_TO_UNITS;
-  visuals.group.position.set(px, py, pz);
-  visuals.nucleusMesh.rotation.y += dtSec * 0.65;
-  visuals.nucleusMesh.rotation.x += dtSec * 0.28;
-
-  const act = Math.max(0, Math.min(1, comet.activity));
-  const comaScale = 2.8 + act * 14.5;
-  visuals.comaSprite.scale.set(comaScale, comaScale, 1);
-  visuals.comaSprite.material.opacity = 0.25 + act * 0.72;
-  visuals.nucleusMesh.material.emissiveIntensity = 0.15 + act * 0.95;
-
-  visuals.ionDirScratch.set(comet.ionDirX, comet.ionDirY, comet.ionDirZ).normalize();
-  visuals.dustDirScratch.set(comet.dustDirX, comet.dustDirY, comet.dustDirZ).normalize();
-
-  const ionLen = 10 + act * 86;
-  const ionWidth = 0.5 + act * 1.45;
-  visuals.ionTailMesh.visible = act > 0.02;
-  visuals.ionTailMesh.scale.set(ionWidth, ionLen, ionWidth);
-  visuals.ionTailMesh.quaternion.setFromUnitVectors(UP_AXIS, visuals.ionDirScratch);
-  visuals.ionTailMesh.material.uniforms.uOpacity.value = act * 0.86;
-  visuals.ionTailMesh.material.uniforms.uTime.value = visuals.elapsedTime;
-
-  const dustLen = 8 + act * 66;
-  visuals.dustTailMesh.visible = act > 0.02;
-  visuals.dustTailMesh.material.uniforms.uOpacity.value = act * 0.78;
-  visuals.dustSparkles.visible = act > 0.04;
-  visuals.dustSparkles.material.opacity = act * 0.76;
-
-  if (act > 0.02) {
-    const side = visuals.sideScratch.crossVectors(visuals.ionDirScratch, visuals.dustDirScratch);
-    if (side.lengthSq() < 1e-6) {
-      side.set(0, 1, 0);
-    } else {
-      side.normalize();
-    }
-
-    const posAttr = visuals.dustTailMesh.geometry.attributes.position as THREE.BufferAttribute;
-    const arr = posAttr.array as Float32Array;
-    for (let i = 0; i <= DUST_SEGMENTS; i++) {
-      const t = i / DUST_SEGMENTS;
-      const curveBlend = Math.pow(t, 1.35);
-      visuals.tangentScratch
-        .copy(visuals.ionDirScratch)
-        .lerp(visuals.dustDirScratch, curveBlend)
-        .normalize();
-      const centerDist = t * dustLen;
-      const cx = visuals.tangentScratch.x * centerDist;
-      const cy = visuals.tangentScratch.y * centerDist;
-      const cz = visuals.tangentScratch.z * centerDist;
-      const halfWidth = 0.45 + t * (3.6 + act * 7.8);
-
-      const base = i * 6;
-      arr[base] = cx - side.x * halfWidth;
-      arr[base + 1] = cy - side.y * halfWidth;
-      arr[base + 2] = cz - side.z * halfWidth;
-      arr[base + 3] = cx + side.x * halfWidth;
-      arr[base + 4] = cy + side.y * halfWidth;
-      arr[base + 5] = cz + side.z * halfWidth;
-    }
-    posAttr.needsUpdate = true;
-
-    const spAttr = visuals.dustSparkles.geometry.attributes.position as THREE.BufferAttribute;
-    const spArr = spAttr.array as Float32Array;
-    for (let i = 0; i < SPARKLE_COUNT; i++) {
-      const t = (visuals.sparkleT[i] + visuals.elapsedTime * 0.14) % 1;
-      const curveBlend = Math.pow(t, 1.35);
-      visuals.tangentScratch
-        .copy(visuals.ionDirScratch)
-        .lerp(visuals.dustDirScratch, curveBlend)
-        .normalize();
-      const d = t * dustLen * 0.96;
-      const wOff = visuals.sparkleSpread[i] * (0.35 + t * (2.6 + act * 5.8));
-      const hOff = visuals.sparkleHeight[i] * (0.2 + t * 1.4);
-      spArr[i * 3] = visuals.tangentScratch.x * d + side.x * wOff;
-      spArr[i * 3 + 1] = visuals.tangentScratch.y * d + side.y * wOff + hOff;
-      spArr[i * 3 + 2] = visuals.tangentScratch.z * d + side.z * wOff;
-    }
-    spAttr.needsUpdate = true;
-  }
-
-  visuals.trail.line.visible = state.orbitLines.planets;
-  visuals.posScratch.set(px, py, pz);
-  appendTrailPoint(visuals.trail, visuals.posScratch, 1.8, 340);
 }

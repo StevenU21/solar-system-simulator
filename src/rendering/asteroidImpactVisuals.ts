@@ -7,21 +7,13 @@ import {
   appendTrailPoint,
   clearTrailBuffer,
   createTrail,
-  SceneContext,
-  TrailBuffer
+  SceneContext
 } from './sceneSetup';
 import { createGlowSpriteTexture } from './textures/effectsTextures';
+import { disposeObjectTree, VisualLayer } from './visualLayer';
 
-export interface AsteroidImpactVisuals {
-  rootGroup: THREE.Group;
+export interface AsteroidImpactVisuals extends VisualLayer {
   asteroidMesh: THREE.Mesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
-  entryGlowSprite: THREE.Sprite;
-  entryTrail: TrailBuffer;
-  impactLight: THREE.PointLight;
-  fireballMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  shockwaveRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  craterGlowMesh: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
-  dustShellMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
 }
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -32,7 +24,10 @@ const tangentScratch = new THREE.Vector3();
 const approachScratch = new THREE.Vector3();
 const surfaceScratch = new THREE.Vector3();
 
-export function createAsteroidImpactVisuals(ctx: SceneContext): AsteroidImpactVisuals {
+export function createAsteroidImpactVisuals(
+  ctx: SceneContext,
+  signal: AbortSignal
+): AsteroidImpactVisuals {
   const rootGroup = new THREE.Group();
   ctx.earthSystemGroup.add(rootGroup);
 
@@ -128,160 +123,159 @@ export function createAsteroidImpactVisuals(ctx: SceneContext): AsteroidImpactVi
   dustShellMesh.visible = false;
   rootGroup.add(dustShellMesh);
 
-  ctx.renderer.domElement.addEventListener('webglcontextrestored', () => {
-    const oldTex = entryGlowTexture;
-    entryGlowTexture = createGlowSpriteTexture(
-      'rgba(255, 240, 190, 0.95)',
-      'rgba(249, 115, 22, 0.45)'
+  ctx.renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    () => {
+      const oldTex = entryGlowTexture;
+      entryGlowTexture = createGlowSpriteTexture(
+        'rgba(255, 240, 190, 0.95)',
+        'rgba(249, 115, 22, 0.45)'
+      );
+      entryGlowSprite.material.map = entryGlowTexture;
+      entryGlowSprite.material.needsUpdate = true;
+      oldTex.dispose();
+    },
+    { signal }
+  );
+
+  const clear = (): void => {
+    asteroidMesh.visible = false;
+    entryGlowSprite.visible = false;
+    entryTrail.line.visible = false;
+    clearTrailBuffer(entryTrail);
+    impactLight.intensity = 0;
+    fireballMesh.visible = false;
+    shockwaveRing.visible = false;
+    craterGlowMesh.visible = false;
+    dustShellMesh.visible = false;
+    dustShellMesh.material.opacity = 0;
+  };
+
+  const update = (state: SimulationState, dtSec: number): void => {
+    rootGroup.position.copy(ctx.earthMesh.position);
+
+    const dustFactor = computeClimateVisualFactors(state).dustFactor;
+    const sootVis = Math.max(
+      dustFactor,
+      state.asteroidImpact.impacted
+        ? Math.exp(-state.asteroidImpact.yearsSinceImpact / 11.0)
+        : 0
     );
-    entryGlowSprite.material.map = entryGlowTexture;
-    entryGlowSprite.material.needsUpdate = true;
-    oldTex.dispose();
-  });
+    const showDust =
+      !state.solar.engulfed && state.status !== OrbitStatus.Collided && sootVis > 0.02;
+    dustShellMesh.visible = showDust;
+    if (showDust) {
+      dustShellMesh.scale.setScalar(state.earthRadius);
+      dustShellMesh.material.opacity = Math.min(0.46, sootVis * 0.46);
+      dustShellMesh.rotation.y += 0.24 * dtSec;
+    }
+
+    const impact = state.asteroidImpact;
+    if (!impact.active || state.solar.engulfed) {
+      asteroidMesh.visible = false;
+      entryGlowSprite.visible = false;
+      entryTrail.line.visible = false;
+      impactLight.intensity = 0;
+      fireballMesh.visible = false;
+      shockwaveRing.visible = false;
+      craterGlowMesh.visible = false;
+      return;
+    }
+
+    const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
+    normalScratch
+      .set(impact.impactNormalX, impact.impactNormalY, impact.impactNormalZ)
+      .normalize();
+    surfaceScratch.copy(normalScratch).multiplyScalar(earthVisR);
+
+    if (!impact.impacted) {
+      tangentScratch.crossVectors(UP_AXIS, normalScratch);
+      if (tangentScratch.lengthSq() < 1e-4) {
+        tangentScratch.set(1, 0, 0);
+      } else {
+        tangentScratch.normalize();
+      }
+      approachScratch
+        .copy(normalScratch)
+        .addScaledVector(tangentScratch, 0.45)
+        .addScaledVector(UP_AXIS, 0.35)
+        .normalize();
+
+      const dist = (1 - Math.max(0, Math.min(1, impact.progress))) * 10.5;
+      asteroidMesh.visible = true;
+      entryGlowSprite.visible = true;
+      entryTrail.line.visible = true;
+      impactLight.intensity = 0;
+      fireballMesh.visible = false;
+      shockwaveRing.visible = false;
+      craterGlowMesh.visible = false;
+
+      asteroidMesh.position.copy(surfaceScratch).addScaledVector(approachScratch, dist);
+      asteroidMesh.rotation.x += 4.8 * dtSec;
+      asteroidMesh.rotation.y += 6.6 * dtSec;
+
+      entryGlowSprite.position.copy(asteroidMesh.position);
+      const glowScale = 1.15 + impact.progress * 1.45;
+      entryGlowSprite.scale.set(glowScale, glowScale, 1);
+      entryGlowSprite.material.opacity = 0.45 + impact.progress * 0.55;
+
+      appendTrailPoint(entryTrail, asteroidMesh.position, 0.25, 28);
+      return;
+    }
+
+    asteroidMesh.visible = false;
+    entryGlowSprite.visible = false;
+    entryTrail.line.visible = false;
+
+    const t = impact.flashTimer;
+    if (t < 6.0) {
+      impactLight.position.copy(surfaceScratch).multiplyScalar(1.06);
+      impactLight.intensity = 9.0 * Math.exp(-t * 2.1);
+
+      fireballMesh.visible = true;
+      fireballMesh.position.copy(surfaceScratch).multiplyScalar(1.015);
+      const fbScale = 1 + t * 4.2;
+      fireballMesh.scale.setScalar(fbScale);
+      fireballMesh.material.opacity = Math.max(0, 0.95 * Math.exp(-t * 2.4));
+
+      shockwaveRing.visible = true;
+      shockwaveRing.position.copy(surfaceScratch).multiplyScalar(1.02);
+      shockwaveRing.quaternion.setFromUnitVectors(Z_AXIS, normalScratch);
+      const ringScale = 1 + t * 6.5;
+      shockwaveRing.scale.set(ringScale, ringScale, 1);
+      shockwaveRing.material.opacity = Math.max(0, 0.85 * Math.exp(-t * 1.35));
+    } else {
+      impactLight.intensity = 0;
+      fireballMesh.visible = false;
+      shockwaveRing.visible = false;
+    }
+
+    if (impact.yearsSinceImpact < 6.0) {
+      const deltaRotY = ctx.earthMesh.rotation.y - impact.impactEarthRotY;
+      rotatedNormalScratch
+        .copy(normalScratch)
+        .applyAxisAngle(UP_AXIS, deltaRotY)
+        .normalize();
+      craterGlowMesh.visible = true;
+      craterGlowMesh.position
+        .copy(rotatedNormalScratch)
+        .multiplyScalar(earthVisR * 1.012);
+      craterGlowMesh.quaternion.setFromUnitVectors(Z_AXIS, rotatedNormalScratch);
+      craterGlowMesh.material.opacity =
+        Math.max(0, 0.88 * Math.exp(-impact.yearsSinceImpact / 2.2));
+    } else {
+      craterGlowMesh.visible = false;
+    }
+  };
 
   return {
-    rootGroup,
     asteroidMesh,
-    entryGlowSprite,
-    entryTrail,
-    impactLight,
-    fireballMesh,
-    shockwaveRing,
-    craterGlowMesh,
-    dustShellMesh
-  };
-}
-
-export function clearAsteroidImpactVisuals(visuals: AsteroidImpactVisuals): void {
-  visuals.asteroidMesh.visible = false;
-  visuals.entryGlowSprite.visible = false;
-  visuals.entryTrail.line.visible = false;
-  clearTrailBuffer(visuals.entryTrail);
-  visuals.impactLight.intensity = 0;
-  visuals.fireballMesh.visible = false;
-  visuals.shockwaveRing.visible = false;
-  visuals.craterGlowMesh.visible = false;
-  visuals.dustShellMesh.visible = false;
-  visuals.dustShellMesh.material.opacity = 0;
-}
-
-export function updateAsteroidImpactVisuals(
-  visuals: AsteroidImpactVisuals,
-  ctx: SceneContext,
-  state: SimulationState
-): void {
-  visuals.rootGroup.position.copy(ctx.earthMesh.position);
-
-  const dustFactor = computeClimateVisualFactors(state).dustFactor;
-  const sootVis = Math.max(
-    dustFactor,
-    state.asteroidImpact.impacted
-      ? Math.exp(-state.asteroidImpact.yearsSinceImpact / 11.0)
-      : 0
-  );
-  const showDust =
-    !state.solar.engulfed && state.status !== OrbitStatus.Collided && sootVis > 0.02;
-  visuals.dustShellMesh.visible = showDust;
-  if (showDust) {
-    visuals.dustShellMesh.scale.setScalar(state.earthRadius);
-    visuals.dustShellMesh.material.opacity = Math.min(0.46, sootVis * 0.46);
-    visuals.dustShellMesh.rotation.y += 0.004;
-  }
-
-  const impact = state.asteroidImpact;
-  if (!impact.active || state.solar.engulfed) {
-    visuals.asteroidMesh.visible = false;
-    visuals.entryGlowSprite.visible = false;
-    visuals.entryTrail.line.visible = false;
-    visuals.impactLight.intensity = 0;
-    visuals.fireballMesh.visible = false;
-    visuals.shockwaveRing.visible = false;
-    visuals.craterGlowMesh.visible = false;
-    return;
-  }
-
-  const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
-  normalScratch
-    .set(impact.impactNormalX, impact.impactNormalY, impact.impactNormalZ)
-    .normalize();
-  surfaceScratch.copy(normalScratch).multiplyScalar(earthVisR);
-
-  if (!impact.impacted) {
-    tangentScratch.crossVectors(UP_AXIS, normalScratch);
-    if (tangentScratch.lengthSq() < 1e-4) {
-      tangentScratch.set(1, 0, 0);
-    } else {
-      tangentScratch.normalize();
+    update,
+    clear,
+    dispose: () => {
+      clear();
+      entryGlowTexture.dispose();
+      disposeObjectTree(rootGroup);
     }
-    approachScratch
-      .copy(normalScratch)
-      .addScaledVector(tangentScratch, 0.45)
-      .addScaledVector(UP_AXIS, 0.35)
-      .normalize();
-
-    const dist = (1 - Math.max(0, Math.min(1, impact.progress))) * 10.5;
-    visuals.asteroidMesh.visible = true;
-    visuals.entryGlowSprite.visible = true;
-    visuals.entryTrail.line.visible = true;
-    visuals.impactLight.intensity = 0;
-    visuals.fireballMesh.visible = false;
-    visuals.shockwaveRing.visible = false;
-    visuals.craterGlowMesh.visible = false;
-
-    visuals.asteroidMesh.position.copy(surfaceScratch).addScaledVector(approachScratch, dist);
-    visuals.asteroidMesh.rotation.x += 0.08;
-    visuals.asteroidMesh.rotation.y += 0.11;
-
-    visuals.entryGlowSprite.position.copy(visuals.asteroidMesh.position);
-    const glowScale = 1.15 + impact.progress * 1.45;
-    visuals.entryGlowSprite.scale.set(glowScale, glowScale, 1);
-    visuals.entryGlowSprite.material.opacity = 0.45 + impact.progress * 0.55;
-
-    appendTrailPoint(visuals.entryTrail, visuals.asteroidMesh.position, 0.25, 28);
-    return;
-  }
-
-  visuals.asteroidMesh.visible = false;
-  visuals.entryGlowSprite.visible = false;
-  visuals.entryTrail.line.visible = false;
-
-  const t = impact.flashTimer;
-  if (t < 6.0) {
-    visuals.impactLight.position.copy(surfaceScratch).multiplyScalar(1.06);
-    visuals.impactLight.intensity = 9.0 * Math.exp(-t * 2.1);
-
-    visuals.fireballMesh.visible = true;
-    visuals.fireballMesh.position.copy(surfaceScratch).multiplyScalar(1.015);
-    const fbScale = 1 + t * 4.2;
-    visuals.fireballMesh.scale.setScalar(fbScale);
-    visuals.fireballMesh.material.opacity = Math.max(0, 0.95 * Math.exp(-t * 2.4));
-
-    visuals.shockwaveRing.visible = true;
-    visuals.shockwaveRing.position.copy(surfaceScratch).multiplyScalar(1.02);
-    visuals.shockwaveRing.quaternion.setFromUnitVectors(Z_AXIS, normalScratch);
-    const ringScale = 1 + t * 6.5;
-    visuals.shockwaveRing.scale.set(ringScale, ringScale, 1);
-    visuals.shockwaveRing.material.opacity = Math.max(0, 0.85 * Math.exp(-t * 1.35));
-  } else {
-    visuals.impactLight.intensity = 0;
-    visuals.fireballMesh.visible = false;
-    visuals.shockwaveRing.visible = false;
-  }
-
-  if (impact.yearsSinceImpact < 6.0) {
-    const deltaRotY = ctx.earthMesh.rotation.y - impact.impactEarthRotY;
-    rotatedNormalScratch
-      .copy(normalScratch)
-      .applyAxisAngle(UP_AXIS, deltaRotY)
-      .normalize();
-    visuals.craterGlowMesh.visible = true;
-    visuals.craterGlowMesh.position
-      .copy(rotatedNormalScratch)
-      .multiplyScalar(earthVisR * 1.012);
-    visuals.craterGlowMesh.quaternion.setFromUnitVectors(Z_AXIS, rotatedNormalScratch);
-    visuals.craterGlowMesh.material.opacity =
-      Math.max(0, 0.88 * Math.exp(-impact.yearsSinceImpact / 2.2));
-  } else {
-    visuals.craterGlowMesh.visible = false;
-  }
+  };
 }

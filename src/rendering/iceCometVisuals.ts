@@ -5,6 +5,7 @@ import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
 import { createGlowSpriteTexture, createStarDotTexture } from './textures/effectsTextures';
+import { disposeObjectTree, VisualLayer } from './visualLayer';
 
 const IMPACT_RAND = createSeededRandom(5101);
 const EJECTA_RAND = createSeededRandom(5109);
@@ -42,27 +43,8 @@ interface EjectaTemplate {
   tanSpeed: number;
 }
 
-export interface IceCometVisuals {
-  group: THREE.Group;
-  nucleusMesh: THREE.Mesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;
-  comaSprite: THREE.Sprite;
-  tailMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
-  flashLight: THREE.PointLight;
-  flashSphere: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  splashRingInner: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  splashRingOuter: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  ejectaParticles: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
-  ejectaTemplates: EjectaTemplate[];
-  normalVec: THREE.Vector3;
-  tangentA: THREE.Vector3;
-  tangentB: THREE.Vector3;
-  camWorldScratch: THREE.Vector3;
-  earthWorldScratch: THREE.Vector3;
-  toCamScratch: THREE.Vector3;
-  clickIndex: number;
-  comaTexture: THREE.CanvasTexture;
-  dotTexture: THREE.CanvasTexture;
-  disposed: boolean;
+export interface IceCometVisualLayer extends VisualLayer {
+  triggerImpact: () => void;
 }
 
 function buildBasis(
@@ -75,7 +57,10 @@ function buildBasis(
   tangentB.crossVectors(normal, tangentA).normalize();
 }
 
-export function createIceCometVisuals(ctx: SceneContext): IceCometVisuals {
+export function createIceCometVisuals(
+  ctx: SceneContext,
+  signal: AbortSignal
+): IceCometVisualLayer {
   const group = new THREE.Group();
   group.visible = false;
   ctx.earthSystemGroup.add(group);
@@ -207,225 +192,211 @@ export function createIceCometVisuals(ctx: SceneContext): IceCometVisuals {
   );
   group.add(ejectaParticles);
 
-  const visuals: IceCometVisuals = {
-    group,
-    nucleusMesh,
-    comaSprite,
-    tailMesh,
-    flashLight,
-    flashSphere,
-    splashRingInner,
-    splashRingOuter,
-    ejectaParticles,
-    ejectaTemplates,
-    normalVec: new THREE.Vector3(0.45, 0.32, 0.83).normalize(),
-    tangentA: new THREE.Vector3(1, 0, 0),
-    tangentB: new THREE.Vector3(0, 1, 0),
-    camWorldScratch: new THREE.Vector3(),
-    earthWorldScratch: new THREE.Vector3(),
-    toCamScratch: new THREE.Vector3(),
-    clickIndex: 0,
-    comaTexture,
-    dotTexture,
-    disposed: false
+  const normalVec = new THREE.Vector3(0.45, 0.32, 0.83).normalize();
+  const tangentA = new THREE.Vector3(1, 0, 0);
+  const tangentB = new THREE.Vector3(0, 1, 0);
+  const camWorldScratch = new THREE.Vector3();
+  const earthWorldScratch = new THREE.Vector3();
+  const toCamScratch = new THREE.Vector3();
+  let clickIndex = 0;
+
+  buildBasis(normalVec, tangentA, tangentB);
+
+  ctx.renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    () => {
+      comaTexture.dispose();
+      dotTexture.dispose();
+      comaTexture = createGlowSpriteTexture(
+        'rgba(240, 249, 255, 0.98)',
+        'rgba(56, 189, 248, 0.36)'
+      );
+      dotTexture = createStarDotTexture();
+      comaSprite.material.map = comaTexture;
+      comaSprite.material.needsUpdate = true;
+      ejectaParticles.material.map = dotTexture;
+      ejectaParticles.material.needsUpdate = true;
+    },
+    { signal }
+  );
+
+  const triggerImpact = (): void => {
+    ctx.camera.getWorldPosition(camWorldScratch);
+    ctx.earthMesh.getWorldPosition(earthWorldScratch);
+    toCamScratch.subVectors(camWorldScratch, earthWorldScratch);
+    if (toCamScratch.lengthSq() < 1e-4) {
+      toCamScratch.set(0.3, 0.3, 0.9).normalize();
+    } else {
+      toCamScratch.normalize();
+    }
+
+    const side = clickIndex % 2 === 0 ? 1 : -1;
+    clickIndex += 1;
+    const azOffset = side * (0.42 + IMPACT_RAND() * 0.44);
+    const elOffset = 0.22 + (IMPACT_RAND() - 0.35) * 0.42;
+
+    buildBasis(toCamScratch, tangentA, tangentB);
+    normalVec
+      .copy(toCamScratch)
+      .multiplyScalar(Math.cos(azOffset))
+      .addScaledVector(tangentA, Math.sin(azOffset))
+      .addScaledVector(tangentB, elOffset)
+      .normalize();
+    buildBasis(normalVec, tangentA, tangentB);
+
+    group.visible = true;
   };
 
-  buildBasis(visuals.normalVec, visuals.tangentA, visuals.tangentB);
+  const clear = (): void => {
+    group.visible = false;
+    nucleusMesh.visible = false;
+    comaSprite.visible = false;
+    comaSprite.material.opacity = 0;
+    tailMesh.visible = false;
+    tailMesh.material.uniforms.uOpacity.value = 0;
+    flashLight.intensity = 0;
+    flashSphere.visible = false;
+    flashSphere.material.opacity = 0;
+    splashRingInner.visible = false;
+    splashRingInner.material.opacity = 0;
+    splashRingOuter.visible = false;
+    splashRingOuter.material.opacity = 0;
+    ejectaParticles.visible = false;
+    ejectaParticles.material.opacity = 0;
+  };
 
-  ctx.renderer.domElement.addEventListener('webglcontextrestored', () => {
-    if (visuals.disposed) {
+  const update = (state: SimulationState): void => {
+    if (!state.iceComet.active || state.solar.engulfed) {
+      if (group.visible) {
+        clear();
+      }
       return;
     }
-    visuals.comaTexture.dispose();
-    visuals.dotTexture.dispose();
-    comaTexture = createGlowSpriteTexture(
-      'rgba(240, 249, 255, 0.98)',
-      'rgba(56, 189, 248, 0.36)'
-    );
-    dotTexture = createStarDotTexture();
-    visuals.comaTexture = comaTexture;
-    visuals.dotTexture = dotTexture;
-    visuals.comaSprite.material.map = comaTexture;
-    visuals.comaSprite.material.needsUpdate = true;
-    visuals.ejectaParticles.material.map = dotTexture;
-    visuals.ejectaParticles.material.needsUpdate = true;
-  });
 
-  return visuals;
-}
+    const t = state.iceComet.elapsedSec;
+    const earthR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
+    const nx = normalVec.x;
+    const ny = normalVec.y;
+    const nz = normalVec.z;
 
-export function triggerIceCometImpactVisual(
-  visuals: IceCometVisuals,
-  ctx: SceneContext
-): void {
-  ctx.camera.getWorldPosition(visuals.camWorldScratch);
-  ctx.earthMesh.getWorldPosition(visuals.earthWorldScratch);
-  visuals.toCamScratch.subVectors(visuals.camWorldScratch, visuals.earthWorldScratch);
-  if (visuals.toCamScratch.lengthSq() < 1e-4) {
-    visuals.toCamScratch.set(0.3, 0.3, 0.9).normalize();
-  } else {
-    visuals.toCamScratch.normalize();
-  }
+    group.visible = true;
+    group.position.copy(ctx.earthMesh.position);
 
-  const side = visuals.clickIndex % 2 === 0 ? 1 : -1;
-  visuals.clickIndex += 1;
-  const azOffset = side * (0.42 + IMPACT_RAND() * 0.44);
-  const elOffset = 0.22 + (IMPACT_RAND() - 0.35) * 0.42;
+    if (t < ICE_COMET_IMPACT_SEC) {
+      const p = Math.max(0, Math.min(1, t / ICE_COMET_IMPACT_SEC));
+      const eased = p * (0.48 + 0.52 * p);
+      const dist = earthR * (5.2 - eased * 4.19);
+      const px = nx * dist;
+      const py = ny * dist;
+      const pz = nz * dist;
 
-  buildBasis(visuals.toCamScratch, visuals.tangentA, visuals.tangentB);
-  visuals.normalVec
-    .copy(visuals.toCamScratch)
-    .multiplyScalar(Math.cos(azOffset))
-    .addScaledVector(visuals.tangentA, Math.sin(azOffset))
-    .addScaledVector(visuals.tangentB, elOffset)
-    .normalize();
-  buildBasis(visuals.normalVec, visuals.tangentA, visuals.tangentB);
+      nucleusMesh.visible = true;
+      nucleusMesh.position.set(px, py, pz);
+      nucleusMesh.scale.setScalar(state.earthRadius);
+      nucleusMesh.rotation.set(t * 2.8, t * 3.6, t * 1.9);
 
-  visuals.group.visible = true;
-}
+      const comaFade = Math.min(1, p * 2.8);
+      const comaSize = earthR * (0.85 + p * 0.55);
+      comaSprite.visible = true;
+      comaSprite.position.set(px, py, pz);
+      comaSprite.scale.set(comaSize, comaSize, 1);
+      comaSprite.material.opacity = comaFade * 0.92;
 
-export function clearIceCometVisuals(visuals: IceCometVisuals): void {
-  visuals.group.visible = false;
-  visuals.nucleusMesh.visible = false;
-  visuals.comaSprite.visible = false;
-  visuals.comaSprite.material.opacity = 0;
-  visuals.tailMesh.visible = false;
-  visuals.tailMesh.material.uniforms.uOpacity.value = 0;
-  visuals.flashLight.intensity = 0;
-  visuals.flashSphere.visible = false;
-  visuals.flashSphere.material.opacity = 0;
-  visuals.splashRingInner.visible = false;
-  visuals.splashRingInner.material.opacity = 0;
-  visuals.splashRingOuter.visible = false;
-  visuals.splashRingOuter.material.opacity = 0;
-  visuals.ejectaParticles.visible = false;
-  visuals.ejectaParticles.material.opacity = 0;
-}
-
-export function updateIceCometVisuals(
-  visuals: IceCometVisuals,
-  ctx: SceneContext,
-  state: SimulationState,
-  _dtSec: number
-): void {
-  if (!state.iceComet.active || state.solar.engulfed) {
-    if (visuals.group.visible) {
-      clearIceCometVisuals(visuals);
+      const tailLen = earthR * (1.8 + p * 1.9);
+      tailMesh.visible = true;
+      tailMesh.position.set(px, py, pz);
+      tailMesh.quaternion.setFromUnitVectors(Y_UP, normalVec);
+      tailMesh.scale.set(state.earthRadius, tailLen, state.earthRadius);
+      tailMesh.material.uniforms.uOpacity.value = Math.min(1, p * 2.4) * 0.92;
+      tailMesh.material.uniforms.uTime.value = t;
+    } else {
+      nucleusMesh.visible = false;
+      comaSprite.visible = false;
+      tailMesh.visible = false;
     }
-    return;
-  }
 
-  const t = state.iceComet.elapsedSec;
-  const earthR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
-  const nx = visuals.normalVec.x;
-  const ny = visuals.normalVec.y;
-  const nz = visuals.normalVec.z;
+    if (t >= ICE_COMET_IMPACT_SEC) {
+      const bt = t - ICE_COMET_IMPACT_SEC;
+      const surfaceDist = earthR * 1.015;
+      const sx = nx * surfaceDist;
+      const sy = ny * surfaceDist;
+      const sz = nz * surfaceDist;
 
-  visuals.group.visible = true;
-  visuals.group.position.copy(ctx.earthMesh.position);
+      const lightFade = Math.exp(-bt * 4.4);
+      flashLight.position.set(nx * (earthR * 1.45), ny * (earthR * 1.45), nz * (earthR * 1.45));
+      flashLight.intensity = lightFade * 11.5;
 
-  if (t < ICE_COMET_IMPACT_SEC) {
-    const p = Math.max(0, Math.min(1, t / ICE_COMET_IMPACT_SEC));
-    const eased = p * (0.48 + 0.52 * p);
-    const dist = earthR * (5.2 - eased * 4.19);
-    const px = nx * dist;
-    const py = ny * dist;
-    const pz = nz * dist;
+      const flashFade = Math.exp(-bt * 3.5);
+      flashSphere.visible = flashFade > 0.015;
+      flashSphere.position.set(sx, sy, sz);
+      flashSphere.scale.setScalar(state.earthRadius * (0.45 + bt * 2.55));
+      flashSphere.material.opacity = flashFade * 0.88;
 
-    visuals.nucleusMesh.visible = true;
-    visuals.nucleusMesh.position.set(px, py, pz);
-    visuals.nucleusMesh.scale.setScalar(state.earthRadius);
-    visuals.nucleusMesh.rotation.set(t * 2.8, t * 3.6, t * 1.9);
+      const innerFade = Math.exp(-bt * 2.35);
+      splashRingInner.visible = innerFade > 0.015;
+      splashRingInner.position.set(sx * 1.03, sy * 1.03, sz * 1.03);
+      splashRingInner.quaternion.setFromUnitVectors(Z_AXIS, normalVec);
+      splashRingInner.scale.setScalar(state.earthRadius * (0.52 + bt * 3.25));
+      splashRingInner.material.opacity = innerFade * 0.94;
 
-    const comaFade = Math.min(1, p * 2.8);
-    const comaSize = earthR * (0.85 + p * 0.55);
-    visuals.comaSprite.visible = true;
-    visuals.comaSprite.position.set(px, py, pz);
-    visuals.comaSprite.scale.set(comaSize, comaSize, 1);
-    visuals.comaSprite.material.opacity = comaFade * 0.92;
+      const outerFade = Math.exp(-bt * 1.75);
+      splashRingOuter.visible = outerFade > 0.015;
+      splashRingOuter.position.set(sx * 1.045, sy * 1.045, sz * 1.045);
+      splashRingOuter.quaternion.setFromUnitVectors(Z_AXIS, normalVec);
+      splashRingOuter.scale.setScalar(state.earthRadius * (0.68 + bt * 4.65));
+      splashRingOuter.material.opacity = outerFade * 0.72;
 
-    const tailLen = earthR * (1.8 + p * 1.9);
-    visuals.tailMesh.visible = true;
-    visuals.tailMesh.position.set(px, py, pz);
-    visuals.tailMesh.quaternion.setFromUnitVectors(Y_UP, visuals.normalVec);
-    visuals.tailMesh.scale.set(state.earthRadius, tailLen, state.earthRadius);
-    visuals.tailMesh.material.uniforms.uOpacity.value = Math.min(1, p * 2.4) * 0.92;
-    visuals.tailMesh.material.uniforms.uTime.value = t;
-  } else {
-    visuals.nucleusMesh.visible = false;
-    visuals.comaSprite.visible = false;
-    visuals.tailMesh.visible = false;
-  }
-
-  if (t >= ICE_COMET_IMPACT_SEC) {
-    const bt = t - ICE_COMET_IMPACT_SEC;
-    const surfaceDist = earthR * 1.015;
-    const sx = nx * surfaceDist;
-    const sy = ny * surfaceDist;
-    const sz = nz * surfaceDist;
-
-    const lightFade = Math.exp(-bt * 4.4);
-    visuals.flashLight.position.set(nx * (earthR * 1.45), ny * (earthR * 1.45), nz * (earthR * 1.45));
-    visuals.flashLight.intensity = lightFade * 11.5;
-
-    const flashFade = Math.exp(-bt * 3.5);
-    visuals.flashSphere.visible = flashFade > 0.015;
-    visuals.flashSphere.position.set(sx, sy, sz);
-    visuals.flashSphere.scale.setScalar(state.earthRadius * (0.45 + bt * 2.55));
-    visuals.flashSphere.material.opacity = flashFade * 0.88;
-
-    const innerFade = Math.exp(-bt * 2.35);
-    visuals.splashRingInner.visible = innerFade > 0.015;
-    visuals.splashRingInner.position.set(sx * 1.03, sy * 1.03, sz * 1.03);
-    visuals.splashRingInner.quaternion.setFromUnitVectors(Z_AXIS, visuals.normalVec);
-    visuals.splashRingInner.scale.setScalar(state.earthRadius * (0.52 + bt * 3.25));
-    visuals.splashRingInner.material.opacity = innerFade * 0.94;
-
-    const outerFade = Math.exp(-bt * 1.75);
-    visuals.splashRingOuter.visible = outerFade > 0.015;
-    visuals.splashRingOuter.position.set(sx * 1.045, sy * 1.045, sz * 1.045);
-    visuals.splashRingOuter.quaternion.setFromUnitVectors(Z_AXIS, visuals.normalVec);
-    visuals.splashRingOuter.scale.setScalar(state.earthRadius * (0.68 + bt * 4.65));
-    visuals.splashRingOuter.material.opacity = outerFade * 0.72;
-
-    const ejectaFade = Math.exp(-bt * 1.42);
-    visuals.ejectaParticles.visible = ejectaFade > 0.02;
-    if (visuals.ejectaParticles.visible) {
-      const attr = visuals.ejectaParticles.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = attr.array as Float32Array;
-      const gravity = 1.65;
-      for (let i = 0; i < EJECTA_COUNT; i++) {
-        const tpl = visuals.ejectaTemplates[i];
-        const radialOut = Math.max(0, tpl.outSpeed * bt - 0.5 * gravity * bt * bt);
-        const tangentDist = tpl.tanSpeed * bt;
-        arr[i * 3] =
-          sx +
-          nx * (radialOut * state.earthRadius) +
-          (visuals.tangentA.x * tpl.tx + visuals.tangentB.x * tpl.ty) *
-            tangentDist *
-            state.earthRadius;
-        arr[i * 3 + 1] =
-          sy +
-          ny * (radialOut * state.earthRadius) +
-          (visuals.tangentA.y * tpl.tx + visuals.tangentB.y * tpl.ty) *
-            tangentDist *
-            state.earthRadius;
-        arr[i * 3 + 2] =
-          sz +
-          nz * (radialOut * state.earthRadius) +
-          (visuals.tangentA.z * tpl.tx + visuals.tangentB.z * tpl.ty) *
-            tangentDist *
-            state.earthRadius;
+      const ejectaFade = Math.exp(-bt * 1.42);
+      ejectaParticles.visible = ejectaFade > 0.02;
+      if (ejectaParticles.visible) {
+        const attr = ejectaParticles.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const arr = attr.array as Float32Array;
+        const gravity = 1.65;
+        for (let i = 0; i < EJECTA_COUNT; i++) {
+          const tpl = ejectaTemplates[i];
+          const radialOut = Math.max(0, tpl.outSpeed * bt - 0.5 * gravity * bt * bt);
+          const tangentDist = tpl.tanSpeed * bt;
+          arr[i * 3] =
+            sx +
+            nx * (radialOut * state.earthRadius) +
+            (tangentA.x * tpl.tx + tangentB.x * tpl.ty) *
+              tangentDist *
+              state.earthRadius;
+          arr[i * 3 + 1] =
+            sy +
+            ny * (radialOut * state.earthRadius) +
+            (tangentA.y * tpl.tx + tangentB.y * tpl.ty) *
+              tangentDist *
+              state.earthRadius;
+          arr[i * 3 + 2] =
+            sz +
+            nz * (radialOut * state.earthRadius) +
+            (tangentA.z * tpl.tx + tangentB.z * tpl.ty) *
+              tangentDist *
+              state.earthRadius;
+        }
+        attr.needsUpdate = true;
+        ejectaParticles.material.size = 0.28 + state.earthRadius * 0.14;
+        ejectaParticles.material.opacity = ejectaFade * 0.96;
       }
-      attr.needsUpdate = true;
-      visuals.ejectaParticles.material.size = 0.28 + state.earthRadius * 0.14;
-      visuals.ejectaParticles.material.opacity = ejectaFade * 0.96;
+    } else {
+      flashLight.intensity = 0;
+      flashSphere.visible = false;
+      splashRingInner.visible = false;
+      splashRingOuter.visible = false;
+      ejectaParticles.visible = false;
     }
-  } else {
-    visuals.flashLight.intensity = 0;
-    visuals.flashSphere.visible = false;
-    visuals.splashRingInner.visible = false;
-    visuals.splashRingOuter.visible = false;
-    visuals.ejectaParticles.visible = false;
-  }
+  };
+
+  return {
+    triggerImpact,
+    update: (state, _dtSec) => update(state),
+    clear,
+    dispose: () => {
+      clear();
+      comaTexture.dispose();
+      dotTexture.dispose();
+      disposeObjectTree(group);
+    }
+  };
 }

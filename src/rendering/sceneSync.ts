@@ -82,7 +82,11 @@ function syncPlanetRingsOpacity(ctx: SceneContext, state: SimulationState): void
 
 const moonWorldPosScratch = new THREE.Vector3();
 
-export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
+export function syncSolarVisuals(
+  ctx: SceneContext,
+  state: SimulationState,
+  dtSec = 0
+): void {
   const sun = state.sun;
   const isBlackHole = sun.phase === SolarPhase.BlackHole;
   const hideSun =
@@ -99,7 +103,7 @@ export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): voi
     if (isBlackHole) {
       ctx.sunLight.color.setHex(0xfdba74);
       ctx.sunLight.intensity = 0.28;
-      ctx.blackHoleDisk.rotation.z += 0.012;
+      ctx.blackHoleDisk.rotation.z += 0.72 * dtSec;
     } else {
       ctx.sunLight.color.setHex(sun.phase === SolarPhase.Supernova ? 0xe0f2fe : 0xbae6fd);
       ctx.sunLight.intensity = sun.lightIntensity;
@@ -147,8 +151,8 @@ export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): voi
     ctx.nebulaOuterMesh.scale.set(outerR, outerR * 0.92, outerR);
     ctx.nebulaInnerMesh.material.opacity = 0.18 * sun.nebulaProgress;
     ctx.nebulaOuterMesh.material.opacity = 0.14 * sun.nebulaProgress;
-    ctx.nebulaInnerMesh.rotation.y += 0.0014;
-    ctx.nebulaOuterMesh.rotation.y -= 0.0009;
+    ctx.nebulaInnerMesh.rotation.y += 0.084 * dtSec;
+    ctx.nebulaOuterMesh.rotation.y -= 0.054 * dtSec;
   }
 
   syncPlanetRingsOpacity(ctx, state);
@@ -405,11 +409,15 @@ export function syncEarthClimateVisuals(
   }
 }
 
-export function updateSceneTransforms(ctx: SceneContext, state: SimulationState): void {
-  syncSolarVisuals(ctx, state);
+export function updateSceneTransforms(
+  ctx: SceneContext,
+  state: SimulationState,
+  dtSec = 0
+): void {
+  syncSolarVisuals(ctx, state, dtSec);
   updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar);
-  ctx.sunMesh.rotation.y += 0.002;
-  ctx.sunCoronaSprite.material.rotation += 0.0008;
+  ctx.sunMesh.rotation.y += 0.12 * dtSec;
+  ctx.sunCoronaSprite.material.rotation += 0.048 * dtSec;
 
   const lines = state.orbitLines;
   const frameDays =
@@ -445,7 +453,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     ctx.intruderMesh.position.set(ix, 0, iz);
     ctx.intruderHalo.position.set(ix, 0, iz);
     ctx.intruderLight.position.set(ix, 0, iz);
-    ctx.intruderMesh.rotation.y += 0.006;
+    ctx.intruderMesh.rotation.y += 0.36 * dtSec;
     appendTrailPoint(ctx.intruderTrail, ctx.intruderMesh.position, 2.4, 240);
   }
 
@@ -500,7 +508,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       0.0018,
       Math.min(0.02, 0.2 / Math.abs(planet.config.rotationPeriodHours))
     );
-    planet.mesh.rotation.y += rotSign * rotStep;
+    planet.mesh.rotation.y += rotSign * rotStep * 60 * dtSec;
     if (planet.trail) {
       const planetPeriod =
         2 *
@@ -589,9 +597,9 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       wind.surfaceSpeedKmH > 0
         ? Math.min(0.036, 0.0024 * Math.pow(wind.surfaceSpeedKmH / 32, 0.76))
         : 0;
-    ctx.earthMesh.rotation.y += 0.012 * spinScale;
-    ctx.earthCloudMesh.rotation.y += 0.012 * spinScale + windDrift;
-    ctx.moonMesh.rotation.y += 0.01;
+    ctx.earthMesh.rotation.y += 0.72 * spinScale * dtSec;
+    ctx.earthCloudMesh.rotation.y += (0.72 * spinScale + windDrift * 60) * dtSec;
+    ctx.moonMesh.rotation.y += 0.6 * dtSec;
 
     const rRel = Math.max(
       PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.2,
@@ -626,14 +634,14 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       wind.surfaceSpeedKmH > 0
         ? Math.min(0.036, 0.0024 * Math.pow(wind.surfaceSpeedKmH / 32, 0.76))
         : 0;
-    ctx.earthMesh.rotation.y += 0.018;
-    ctx.earthCloudMesh.rotation.y += 0.018 + windDrift;
+    ctx.earthMesh.rotation.y += 1.08 * dtSec;
+    ctx.earthCloudMesh.rotation.y += (1.08 + windDrift * 60) * dtSec;
   }
 
   const rHillVis = getHillRadiusKm(state) * kmToVis;
   ctx.hillRingMesh.scale.setScalar(Math.min(180, rHillVis));
   ctx.hillRingMesh.visible =
     lines.guides && state.cameraMode === CameraMode.Earth && !state.solar.escaped;
-  ctx.barycenterMarker.rotation.y += 0.025;
+  ctx.barycenterMarker.rotation.y += 1.5 * dtSec;
   ctx.barycenterMarker.visible = lines.guides && state.cameraMode === CameraMode.Earth;
 }

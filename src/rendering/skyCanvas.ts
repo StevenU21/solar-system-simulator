@@ -31,6 +31,36 @@ import {
   drawMoonComparison
 } from './sky/skyPrimitives';
 
+const SKY_REFRESH_RULES: ReadonlyArray<(state: SimulationState) => boolean> = Object.freeze([
+  (state) => state.solarStorm.auroraIntensity > 0.02 || state.solarStorm.impactIntensity > 0.02,
+  (state) => state.iceComet.active,
+  (state) => state.comet.meteorShowerIntensity > 0.02,
+  (state) => state.comet.active && state.comet.activity > 0.04 && state.comet.earthDistanceAU < 2.4,
+  (state) =>
+    state.intruder.active &&
+    Math.hypot(
+      state.intruder.xAU - state.solar.xAU,
+      state.intruder.zAU - state.solar.zAU
+    ) < 5.2,
+  (state) =>
+    state.status === OrbitStatus.Collided &&
+    (state.collision.timer < 6.0 || state.climate.tempC > 460),
+  (state) =>
+    state.status !== OrbitStatus.Collided &&
+    Math.hypot(state.rel.x, state.rel.y, state.rel.z) <
+      PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.22,
+  (state) =>
+    state.asteroidImpact.active &&
+    (!state.asteroidImpact.impacted ||
+      state.asteroidImpact.flashTimer < 5.0 ||
+      (state.asteroidImpact.yearsSinceImpact < 26 &&
+        state.climate.event === ClimateScenario.Winter))
+]);
+
+export function needsFastSkyRefresh(state: SimulationState): boolean {
+  return SKY_REFRESH_RULES.some((rule) => rule(state));
+}
+
 export function renderSkyPreview(
   canvas: HTMLCanvasElement,
   state: SimulationState,

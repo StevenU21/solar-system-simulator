@@ -241,7 +241,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Earth,
     timeScale: TimeScale.Days,
     speedMultiplier: 1.0,
-    launchCollision: true
+    trigger: Object.freeze({ type: 'moon_collision' })
   }),
   Object.freeze({
     id: 'dying_sun',
@@ -251,7 +251,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Inner,
     timeScale: TimeScale.Decades,
     speedMultiplier: 2.0,
-    startSolarDeath: true
+    trigger: Object.freeze({ type: 'solar_death' })
   }),
   Object.freeze({
     id: 'supernova',
@@ -261,7 +261,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Inner,
     timeScale: TimeScale.Months,
     speedMultiplier: 1.5,
-    triggerSupernova: true
+    trigger: Object.freeze({ type: 'supernova' })
   }),
   Object.freeze({
     id: 'intruder_star',
@@ -271,7 +271,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Solar,
     timeScale: TimeScale.Months,
     speedMultiplier: 1.5,
-    launchIntruderStar: true
+    trigger: Object.freeze({ type: 'intruder_star' })
   }),
   Object.freeze({
     id: 'black_hole_sun',
@@ -281,7 +281,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Inner,
     timeScale: TimeScale.Years,
     speedMultiplier: 1.5,
-    collapseToBlackHole: true
+    trigger: Object.freeze({ type: 'black_hole_sun' })
   }),
   Object.freeze({
     id: 'dino_asteroid',
@@ -291,7 +291,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Earth,
     timeScale: TimeScale.Days,
     speedMultiplier: 1.0,
-    launchDinoAsteroid: true
+    trigger: Object.freeze({ type: 'dino_asteroid' })
   }),
   Object.freeze({
     id: 'solar_storm',
@@ -301,7 +301,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Earth,
     timeScale: TimeScale.Days,
     speedMultiplier: 0.6,
-    launchSolarStorm: true
+    trigger: Object.freeze({ type: 'solar_storm' })
   }),
   Object.freeze({
     id: 'giant_comet',
@@ -311,7 +311,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Inner,
     timeScale: TimeScale.Months,
     speedMultiplier: 0.8,
-    launchGiantComet: true
+    trigger: Object.freeze({ type: 'giant_comet' })
   }),
   Object.freeze({
     id: 'lose_moon',
@@ -341,7 +341,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     cameraMode: CameraMode.Inner,
     timeScale: TimeScale.Years,
     speedMultiplier: 1.0,
-    ejectSolar: true
+    trigger: Object.freeze({ type: 'solar_escape' })
   }),
   Object.freeze({
     id: 'ice_age',
@@ -374,6 +374,6 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     speedMultiplier: 1.0,
     earthMass: 4.5,
     earthRadius: 1.55,
-    suddenMassIncrease: true
+    trigger: Object.freeze({ type: 'sudden_mass_increase' })
   })
 ]);

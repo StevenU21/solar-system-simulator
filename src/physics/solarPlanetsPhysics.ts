@@ -6,6 +6,7 @@ import {
   SolarPlanetBodyState,
   SolarPlanetConfig
 } from '../types/simulation';
+import { Accel2D, integrateRK42D } from './integrators';
 import { computeIntruderHeliocentricAccel } from './intruderStar';
 import { estimatePlanetSurfaceTempC } from './solarEvolution';
 
@@ -133,43 +134,21 @@ export function resetSingleSolarPlanet(
   return repositionSolarPlanet(state, planetName, config.au);
 }
 
-function integrateBodyRK4(
+function stepBodyRK4(
   body: SolarPlanetBodyState,
   dtDays: number,
   hMax: number,
-  acceleration: (px: number, pz: number) => { ax: number; az: number }
+  acceleration: (px: number, pz: number) => Accel2D
 ): { x: number; z: number; vx: number; vz: number } {
-  let { xAU: x, zAU: z, vxAU: vx, vzAU: vz } = body;
-  let remaining = dtDays;
-  let safetyIter = 0;
-
-  while (remaining > 1e-6 && safetyIter < 2500) {
-    safetyIter++;
-    const h = Math.min(remaining, hMax);
-
-    const k1 = acceleration(x, z);
-    const k2 = acceleration(x + 0.5 * h * vx, z + 0.5 * h * vz);
-    const k3 = acceleration(
-      x + 0.5 * h * (vx + 0.5 * h * k1.ax),
-      z + 0.5 * h * (vz + 0.5 * h * k1.az)
-    );
-    const k4 = acceleration(
-      x + h * (vx + 0.5 * h * k2.ax),
-      z + h * (vz + 0.5 * h * k2.az)
-    );
-
-    x +=
-      (h / 6) *
-      (vx + 2 * (vx + 0.5 * h * k1.ax) + 2 * (vx + 0.5 * h * k2.ax) + (vx + h * k3.ax));
-    z +=
-      (h / 6) *
-      (vz + 2 * (vz + 0.5 * h * k1.az) + 2 * (vz + 0.5 * h * k2.az) + (vz + h * k3.az));
-    vx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
-    vz += (h / 6) * (k1.az + 2 * k2.az + 2 * k3.az + k4.az);
-    remaining -= h;
-  }
-
-  return { x, z, vx, vz };
+  return integrateRK42D(
+    { x: body.xAU, z: body.zAU, vx: body.vxAU, vz: body.vzAU },
+    dtDays,
+    {
+      maxIterations: 2500,
+      getMaxStep: () => hMax,
+      acceleration
+    }
+  );
 }
 
 function finalizeBodyState(
@@ -276,7 +255,7 @@ export function stepSolarPlanetsPhysics(
     const rCur = Math.max(0.5, Math.hypot(body.xAU, body.zAU));
     const localPeriod = 2 * Math.PI * Math.sqrt((rCur * rCur * rCur) / Math.max(1e-9, muSun));
     const hMax = Math.max(0.5, Math.min(18.0, localPeriod / 90));
-    const next = integrateBodyRK4(body, dtDays, hMax, outerAcceleration);
+    const next = stepBodyRK4(body, dtDays, hMax, outerAcceleration);
     finalizeBodyState(body, config, next, muSun, state, events);
   }
 
@@ -345,7 +324,7 @@ export function stepSolarPlanetsPhysics(
     }
 
     const hMax = Math.max(0.08, Math.min(2.0, config.periodDays / 85));
-    const next = integrateBodyRK4(body, dtDays, hMax, innerAcceleration);
+    const next = stepBodyRK4(body, dtDays, hMax, innerAcceleration);
     finalizeBodyState(body, config, next, muSun, state, events);
 
     if (earthActive && !body.engulfed) {

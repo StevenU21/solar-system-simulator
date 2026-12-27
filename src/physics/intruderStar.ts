@@ -4,6 +4,7 @@ import {
   IntruderStepResult,
   SimulationState
 } from '../types/simulation';
+import { integrateRK42D } from './integrators';
 
 const INTRUDER_MASS_SOLAR = 0.5;
 const INTRUDER_LUMINOSITY_SOLAR = 0.22;
@@ -122,42 +123,22 @@ export function stepIntruderStarRK4(
     (state.sun.massSolar + intr.massSolar) *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
 
-  const acceleration = (px: number, pz: number) => {
-    const r = Math.max(0.18, Math.hypot(px, pz));
-    const invR3 = -muTot / (r * r * r);
-    return { ax: px * invR3, az: pz * invR3 };
-  };
-
-  let remaining = dtDays;
-  let { xAU: x, zAU: z, vxAU: vx, vzAU: vz } = intr;
-  let safetyIter = 0;
-
-  while (remaining > 1e-6 && safetyIter < 3000) {
-    safetyIter++;
-    const rCur = Math.max(0.18, Math.hypot(x, z));
-    const h = Math.min(remaining, Math.max(0.08, Math.min(3.5, rCur * 0.45)));
-
-    const k1 = acceleration(x, z);
-    const k2 = acceleration(x + 0.5 * h * vx, z + 0.5 * h * vz);
-    const k3 = acceleration(
-      x + 0.5 * h * (vx + 0.5 * h * k1.ax),
-      z + 0.5 * h * (vz + 0.5 * h * k1.az)
-    );
-    const k4 = acceleration(
-      x + h * (vx + 0.5 * h * k2.ax),
-      z + h * (vz + 0.5 * h * k2.az)
-    );
-
-    x +=
-      (h / 6) *
-      (vx + 2 * (vx + 0.5 * h * k1.ax) + 2 * (vx + 0.5 * h * k2.ax) + (vx + h * k3.ax));
-    z +=
-      (h / 6) *
-      (vz + 2 * (vz + 0.5 * h * k1.az) + 2 * (vz + 0.5 * h * k2.az) + (vz + h * k3.az));
-    vx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
-    vz += (h / 6) * (k1.az + 2 * k2.az + 2 * k3.az + k4.az);
-    remaining -= h;
-  }
+  const { x, z, vx, vz } = integrateRK42D(
+    { x: intr.xAU, z: intr.zAU, vx: intr.vxAU, vz: intr.vzAU },
+    dtDays,
+    {
+      maxIterations: 3000,
+      getMaxStep: (px, pz) => {
+        const rCur = Math.max(0.18, Math.hypot(px, pz));
+        return Math.max(0.08, Math.min(3.5, rCur * 0.45));
+      },
+      acceleration: (px, pz) => {
+        const r = Math.max(0.18, Math.hypot(px, pz));
+        const invR3 = -muTot / (r * r * r);
+        return { ax: px * invR3, az: pz * invR3 };
+      }
+    }
+  );
 
   intr.xAU = x;
   intr.zAU = z;

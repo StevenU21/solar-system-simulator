@@ -160,7 +160,8 @@ export function appendTrailPoint(
 
 export function createSolarScene(
   container: HTMLElement,
-  initialIceCover: number
+  initialIceCover: number,
+  signal?: AbortSignal
 ): SceneContext {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080e1c);
@@ -525,12 +526,18 @@ export function createSolarScene(
     moonTexture
   };
 
-  renderer.domElement.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault();
-  });
+  renderer.domElement.addEventListener(
+    'webglcontextlost',
+    (event) => {
+      event.preventDefault();
+    },
+    { signal }
+  );
 
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
-    renderer.setClearColor(0x080e1c, 1);
+  renderer.domElement.addEventListener(
+    'webglcontextrestored',
+    () => {
+      renderer.setClearColor(0x080e1c, 1);
 
     const oldTextures = [
       starDotTexture,
@@ -596,10 +603,12 @@ export function createSolarScene(
 
     earthSurface.texture.needsUpdate = true;
     earthCloudSurface.texture.needsUpdate = true;
-    for (const oldTex of oldTextures) {
-      oldTex.dispose();
-    }
-  });
+      for (const oldTex of oldTextures) {
+        oldTex.dispose();
+      }
+    },
+    { signal }
+  );
 
   return context;
 }

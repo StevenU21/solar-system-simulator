@@ -54,3 +54,10 @@ export enum SolarPhase {
   Supernova = 'supernova',
   NeutronStar = 'neutron_star'
 }
+
+export enum SolarEventMode {
+  Normal = 'normal',
+  SolarDeath = 'solar_death',
+  BlackHole = 'black_hole',
+  Supernova = 'supernova'
+}

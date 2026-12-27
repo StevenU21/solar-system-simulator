@@ -1,6 +1,7 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { SolarPhase } from '../config/enums';
 import { CometState, CometStepResult, SimulationState } from '../types/simulation';
+import { integrateRK43D } from './integrators';
 import { computeIntruderHeliocentricAccel } from './intruderStar';
 
 export const COMET_ECCENTRICITY = 0.88;
@@ -168,64 +169,49 @@ export function stepCometRK4(
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     Math.max(0.05, state.sun.massSolar);
 
-  const accel = (px: number, py: number, pz: number) => {
-    const r2 = Math.max(0.04 * 0.04, px * px + py * py + pz * pz);
-    const invR3 = -muSun / (r2 * Math.sqrt(r2));
-    const intr = computeIntruderHeliocentricAccel(state, px, pz);
-    return {
-      ax: px * invR3 + intr.ax,
-      ay: py * invR3,
-      az: pz * invR3 + intr.az
-    };
-  };
-
-  let { xAU: x, yAU: y, zAU: z, vxAU: vx, vyAU: vy, vzAU: vz } = comet;
-  let remaining = dtDays;
-  let prevDotRV = x * vx + y * vy + z * vz;
+  let prevDotRV = comet.xAU * comet.vxAU + comet.yAU * comet.vyAU + comet.zAU * comet.vzAU;
   let perihelionNow = false;
-  let safetyIter = 0;
 
-  while (remaining > 1e-6 && safetyIter < 2400) {
-    safetyIter++;
-    const rCur = Math.max(0.18, Math.hypot(x, y, z));
-    const hMax = Math.max(0.08, Math.min(2.5, Math.pow(rCur, 1.5) * 1.4));
-    const h = Math.min(remaining, hMax);
-
-    const k1 = accel(x, y, z);
-    const vx2 = vx + 0.5 * h * k1.ax;
-    const vy2 = vy + 0.5 * h * k1.ay;
-    const vz2 = vz + 0.5 * h * k1.az;
-    const k2 = accel(x + 0.5 * h * vx, y + 0.5 * h * vy, z + 0.5 * h * vz);
-
-    const vx3 = vx + 0.5 * h * k2.ax;
-    const vy3 = vy + 0.5 * h * k2.ay;
-    const vz3 = vz + 0.5 * h * k2.az;
-    const k3 = accel(x + 0.5 * h * vx2, y + 0.5 * h * vy2, z + 0.5 * h * vz2);
-
-    const vx4 = vx + h * k3.ax;
-    const vy4 = vy + h * k3.ay;
-    const vz4 = vz + h * k3.az;
-    const k4 = accel(x + h * vx3, y + h * vy3, z + h * vz3);
-
-    x += (h / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
-    y += (h / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
-    z += (h / 6) * (vz + 2 * vz2 + 2 * vz3 + vz4);
-    vx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
-    vy += (h / 6) * (k1.ay + 2 * k2.ay + 2 * k3.ay + k4.ay);
-    vz += (h / 6) * (k1.az + 2 * k2.az + 2 * k3.az + k4.az);
-
-    const rNow = Math.hypot(x, y, z);
-    const curDotRV = x * vx + y * vy + z * vz;
-    if (rNow < comet.minSunDistanceAU) {
-      comet.minSunDistanceAU = rNow;
+  const { x, y, z, vx, vy, vz } = integrateRK43D(
+    {
+      x: comet.xAU,
+      y: comet.yAU,
+      z: comet.zAU,
+      vx: comet.vxAU,
+      vy: comet.vyAU,
+      vz: comet.vzAU
+    },
+    dtDays,
+    {
+      maxIterations: 2400,
+      getMaxStep: (px, py, pz) => {
+        const rCur = Math.max(0.18, Math.hypot(px, py, pz));
+        return Math.max(0.08, Math.min(2.5, Math.pow(rCur, 1.5) * 1.4));
+      },
+      acceleration: (px, py, pz) => {
+        const r2 = Math.max(0.04 * 0.04, px * px + py * py + pz * pz);
+        const invR3 = -muSun / (r2 * Math.sqrt(r2));
+        const intr = computeIntruderHeliocentricAccel(state, px, pz);
+        return {
+          ax: px * invR3 + intr.ax,
+          ay: py * invR3,
+          az: pz * invR3 + intr.az
+        };
+      },
+      onSubstep: (s) => {
+        const rNow = Math.hypot(s.x, s.y, s.z);
+        const curDotRV = s.x * s.vx + s.y * s.vy + s.z * s.vz;
+        if (rNow < comet.minSunDistanceAU) {
+          comet.minSunDistanceAU = rNow;
+        }
+        if (!comet.passedPerihelion && prevDotRV < 0 && curDotRV >= 0 && rNow < 0.75) {
+          comet.passedPerihelion = true;
+          perihelionNow = true;
+        }
+        prevDotRV = curDotRV;
+      }
     }
-    if (!comet.passedPerihelion && prevDotRV < 0 && curDotRV >= 0 && rNow < 0.75) {
-      comet.passedPerihelion = true;
-      perihelionNow = true;
-    }
-    prevDotRV = curDotRV;
-    remaining -= h;
-  }
+  );
 
   comet.xAU = x;
   comet.yAU = y;

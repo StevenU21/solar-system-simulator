@@ -23,10 +23,7 @@ import { stepSolarEvolution } from '../physics/solarEvolution';
 import { stepSolarOrbitRK4 } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { completeSupernovaShockwaveNow } from '../physics/supernova';
-import { clearAsteroidImpactVisuals } from '../rendering/asteroidImpactVisuals';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
-import { clearCometVisuals } from '../rendering/cometVisuals';
-import { clearIceCometVisuals } from '../rendering/iceCometVisuals';
 import {
   clearBinaryTrails,
   clearHelioTrail,
@@ -35,28 +32,21 @@ import {
   syncEarthScale
 } from '../rendering/sceneSetup';
 import { syncEarthClimateVisuals, syncSolarVisuals } from '../rendering/sceneSync';
-import { clearSolarStormVisuals } from '../rendering/solarStormVisuals';
-import { clearSupernovaVisuals } from '../rendering/supernovaVisuals';
 import { resetSimulationState } from '../state/simulationState';
 import { ExperimentId } from '../types/simulation';
 import {
   syncActiveExperiment,
-  syncBlackHoleButton,
   syncClimateButtons,
-  syncCometButton,
-  syncDinoAsteroidButton,
+  syncEventButtons,
   syncIntruderButton,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
   syncPhysicsSliders,
   syncPlayPauseButton,
-  syncSolarDeathButton,
   syncSolarDistanceBounds,
-  syncSolarStormButton,
   syncSunDistanceUI,
   syncSunLockButton,
-  syncSupernovaButton,
   syncTimeControls
 } from '../ui/controlsBinder';
 import { showToast } from '../ui/toast';
@@ -75,11 +65,7 @@ export function createTimeJumpAndReset(
   const {
     state,
     sceneCtx,
-    asteroidVisuals,
-    solarStormVisuals,
-    supernovaVisuals,
-    cometVisuals,
-    iceCometVisuals,
+    visuals,
     collisionEffects
   } = core.deps;
 
@@ -191,13 +177,10 @@ export function createTimeJumpAndReset(
 
   const resetSimulation = (): void => {
     resetSimulationState(state);
+    core.deps.resetAsteroids();
     clearInnerPlanetTrails(sceneCtx);
     clearIntruderTrail(sceneCtx);
-    clearAsteroidImpactVisuals(asteroidVisuals);
-    clearSolarStormVisuals(solarStormVisuals);
-    clearSupernovaVisuals(supernovaVisuals);
-    clearCometVisuals(cometVisuals);
-    clearIceCometVisuals(iceCometVisuals);
+    visuals.clearAll();
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -206,13 +189,7 @@ export function createTimeJumpAndReset(
     syncMoonMassUI(state.moonMassMultiplier);
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
-    syncSolarDeathButton(false);
-    syncSupernovaButton(false);
-    syncBlackHoleButton(false);
-    syncDinoAsteroidButton(false);
-    syncSolarStormButton(false);
-    syncCometButton(false);
-    syncIntruderButton(false);
+    syncEventButtons(state);
     syncSolarDistanceBounds(false);
     state.orbitLines = {
       earth: true,
@@ -242,16 +219,13 @@ export function createTimeJumpAndReset(
     }
 
     resetSimulationState(state);
+    core.deps.resetAsteroids();
     clearInnerPlanetTrails(sceneCtx);
     clearCollisionDebris(sceneCtx, collisionEffects, state);
     clearHelioTrail(sceneCtx);
     clearBinaryTrails(sceneCtx);
     clearIntruderTrail(sceneCtx);
-    clearAsteroidImpactVisuals(asteroidVisuals);
-    clearSolarStormVisuals(solarStormVisuals);
-    clearSupernovaVisuals(supernovaVisuals);
-    clearCometVisuals(cometVisuals);
-    clearIceCometVisuals(iceCometVisuals);
+    visuals.clearAll();
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;
@@ -294,13 +268,7 @@ export function createTimeJumpAndReset(
     syncMoonMassUI(state.moonMassMultiplier);
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
-    syncSolarDeathButton(Boolean(config.startSolarDeath));
-    syncSupernovaButton(Boolean(config.triggerSupernova));
-    syncBlackHoleButton(Boolean(config.collapseToBlackHole));
-    syncDinoAsteroidButton(Boolean(config.launchDinoAsteroid));
-    syncSolarStormButton(Boolean(config.launchSolarStorm));
-    syncCometButton(Boolean(config.launchGiantComet));
-    syncIntruderButton(Boolean(config.launchIntruderStar));
+    syncEventButtons(state);
     syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);
     core.selectCameraMode(config.cameraMode);
@@ -311,7 +279,7 @@ export function createTimeJumpAndReset(
 
     showToast(
       `Experimento activo: ${config.title}`,
-      config.launchCollision || config.ejectSolar ? ToastVariant.Warn : ToastVariant.Info
+      scenarios.getExperimentToastVariant(config)
     );
   };
 

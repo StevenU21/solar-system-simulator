@@ -1,6 +1,6 @@
 import { SOLAR_PLANETS } from '../../config/catalogs';
-import { PHYSICS_CONSTANTS } from '../../config/constants';
 import { SolarPhase } from '../../config/enums';
+import { computePlanetInspectorTelemetry } from '../../physics/orbitalMath';
 import { SimulationState } from '../../types/simulation';
 import { requireElement } from '../dom';
 import { formatRoundedCelsius } from './formatters';
@@ -80,9 +80,8 @@ export function renderPlanetInspector(state: SimulationState): void {
     statusEl.className = 'text-[10px] font-mono-tech font-semibold text-emerald-300';
   }
 
-  const rAU = Math.hypot(body.xAU, body.zAU);
-  const scaleRatio = config.realDistanceAU / config.au;
-  const realAU = rAU * scaleRatio;
+  const metrics = computePlanetInspectorTelemetry(state, config, body);
+  const { rAU, realAU, speedKmS, realPeriodDays, effectiveMassEarth, effectiveGravityG } = metrics;
   requireElement('pi-dist-au').textContent = `${rAU.toFixed(2)} UA`;
   requireElement('pi-dist-real').textContent = `Eq. real: ${realAU.toFixed(2)} UA`;
 
@@ -113,13 +112,6 @@ export function renderPlanetInspector(state: SimulationState): void {
               : 'Zona fría';
   requireElement('pi-temp-note').textContent = tempNote;
 
-  const vAU = Math.hypot(body.vxAU, body.vzAU);
-  const speedKmS =
-    ((vAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400) /
-    Math.sqrt(Math.max(0.01, scaleRatio));
-  const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
-  const realPeriodDays =
-    2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.25, realAU), 3) / Math.max(1e-9, muSun));
   requireElement('pi-speed').textContent = `${speedKmS.toFixed(1)} km/s`;
   requireElement('pi-period').textContent = `Periodo: ${formatOrbitalPeriod(realPeriodDays)}`;
 
@@ -130,12 +122,10 @@ export function renderPlanetInspector(state: SimulationState): void {
   requireElement('pi-rot-speed').textContent = `${rotSpeedLabel} km/h`;
   requireElement('pi-rot-period').textContent = `Día: ${formatRotationPeriod(config.rotationPeriodHours)}`;
 
-  const effectiveMassEarth = config.massEarthUnits * body.massMultiplier;
-  const effectiveG = config.surfaceGravityG * body.massMultiplier;
   requireElement('pi-ecc').textContent = `e = ${body.eccentricity.toFixed(3)}`;
   requireElement('pi-mass-summary').textContent =
     `Masa: ${effectiveMassEarth >= 10 ? effectiveMassEarth.toFixed(0) : effectiveMassEarth.toFixed(2)} M⊕`;
-  requireElement('pi-gravity').textContent = `${effectiveG.toFixed(2)} g`;
+  requireElement('pi-gravity').textContent = `${effectiveGravityG.toFixed(2)} g`;
   requireElement('pi-radius-val').textContent = `Radio: ${config.radiusEarthUnits.toFixed(2)} R⊕`;
 
   if (document.activeElement?.id !== 'pi-dist-slider') {

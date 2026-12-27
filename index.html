@@ -231,6 +231,8 @@
         </div>
     </div>
 
+    <div id="mobile-sheet-backdrop" class="hidden fixed inset-0 z-[15] bg-[#040814]/60 backdrop-blur-[2px] lg:hidden"></div>
+
     <section id="mobile-bodies-sheet" class="fixed inset-x-2.5 max-h-[60dvh] z-20 hidden flex-col instrument-panel rounded-2xl overflow-hidden lg:hidden" style="bottom: calc(7.35rem + env(safe-area-inset-bottom));">
         <div id="bodies-sheet-handle" class="px-3.5 pt-2 pb-2 border-b border-blue-200/15 cursor-grab touch-none">
             <div class="sheet-drag-bar w-10 h-1 rounded-full bg-blue-200/30 mx-auto mb-2"></div>
@@ -244,7 +246,7 @@
                 </button>
             </div>
         </div>
-        <div class="p-3.5 space-y-3.5 overflow-y-auto custom-scroll flex-1">
+        <div id="mobile-bodies-sections" class="p-3.5 space-y-3.5 overflow-y-auto custom-scroll flex-1">
             <div class="space-y-1.5">
                 <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Cámara</div>
                 <div class="grid grid-cols-4 gap-1.5">
@@ -283,7 +285,7 @@
                 </div>
             </div>
 
-            <div class="space-y-1.5">
+            <div class="mobile-bodies-astro-section space-y-1.5">
                 <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Saltar a astro</div>
                 <div id="mobile-bodies-grid" class="grid grid-cols-3 gap-1.5"></div>
             </div>
@@ -319,7 +321,7 @@
         </div>
 
         <div id="left-tab-explore" class="p-3.5 space-y-3 overflow-y-auto custom-scroll flex-1">
-            <div class="space-y-0.5">
+            <div id="explore-intro" class="space-y-0.5">
                 <h2 class="text-sm font-semibold text-slate-100">¿Qué pasaría si...?</h2>
                 <p class="text-[11px] text-slate-300/85 leading-snug">Elige un experimento para probar la física del sistema Tierra-Luna en vivo.</p>
             </div>
@@ -663,11 +665,19 @@
             <p id="live-story-text" class="text-[10px] text-slate-300/90 leading-snug">Clima templado, océanos líquidos y órbita lunar estable.</p>
         </div>
 
-        <div class="grid grid-cols-4 border-b border-blue-200/15">
-            <button data-tab="climate" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 border-b-2 border-[#5eb8ff] transition">Clima</button>
-            <button data-tab="orbit" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Órbita</button>
-            <button data-tab="planets" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Planetas</button>
-            <button data-tab="sky" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Cielo</button>
+        <div id="right-tabs-bar" class="flex items-center border-b border-blue-200/15">
+            <div class="grid grid-cols-4 flex-1">
+                <button data-tab="climate" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 border-b-2 border-[#5eb8ff] transition">Clima</button>
+                <button data-tab="orbit" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Órbita</button>
+                <button data-tab="planets" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Planetas</button>
+                <button data-tab="sky" class="tab-btn py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">Cielo</button>
+            </div>
+            <button id="close-right-landscape" type="button" class="landscape-close-btn hidden items-center justify-center text-slate-300 hover:text-white px-2.5 py-1.5 transition shrink-0" aria-label="Cerrar telemetría">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
         </div>
 
         <div class="overflow-y-auto custom-scroll flex-1">
@@ -870,7 +880,7 @@
             </div>
 
             <div id="tab-sky" class="hidden divide-y divide-blue-200/12">
-                <div class="p-3 space-y-2">
+                <div class="sky-preview-block p-3 space-y-2">
                     <div class="flex items-center justify-between text-[10px]">
                         <span class="uppercase tracking-widest text-slate-400">Fase observada</span>
                         <span id="sky-phase-badge" class="font-mono-tech font-medium text-slate-100">Gibosa Creciente · 70%</span>
@@ -910,13 +920,21 @@
                         </div>
                         <div id="pi-category" class="text-[10px] uppercase tracking-wider text-slate-400 mt-0.5">Gigante gaseoso</div>
                     </div>
-                    <button id="btn-pi-back-earth" type="button" class="px-2 py-1 rounded-md text-[10px] font-medium bg-[#5eb8ff]/15 hover:bg-[#5eb8ff]/25 text-[#bae6fd] border border-[#5eb8ff]/35 transition whitespace-nowrap">
-                        ← Tierra
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="btn-pi-back-earth" type="button" class="px-2 py-1 rounded-md text-[10px] font-medium bg-[#5eb8ff]/15 hover:bg-[#5eb8ff]/25 text-[#bae6fd] border border-[#5eb8ff]/35 transition whitespace-nowrap">
+                            ← Tierra
+                        </button>
+                        <button id="close-pi-landscape" type="button" class="landscape-close-btn hidden items-center justify-center text-slate-300 hover:text-white p-1 transition shrink-0" aria-label="Cerrar inspector">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div class="overflow-y-auto custom-scroll flex-1 divide-y divide-blue-200/12">
+            <div id="planet-inspector-body" class="overflow-y-auto custom-scroll flex-1 divide-y divide-blue-200/12">
                 <div class="grid grid-cols-2 divide-x divide-y divide-blue-200/12">
                     <div class="px-3.5 py-2.5">
                         <div id="pi-label-1" class="text-[10px] uppercase tracking-wider text-slate-400">Distancia</div>

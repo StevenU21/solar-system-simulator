@@ -149,32 +149,104 @@ button, select, input, a, #labels-overlay {
     -webkit-tap-highlight-color: transparent;
 }
 
+@media (max-width: 1023px) {
+    #left-panel,
+    #right-panel,
+    #mobile-bodies-sheet {
+        background: rgba(12, 20, 36, 0.94);
+        top: calc(3.6rem + env(safe-area-inset-top));
+        bottom: calc(7.15rem + env(safe-area-inset-bottom)) !important;
+        left: calc(0.625rem + env(safe-area-inset-left));
+        right: calc(0.625rem + env(safe-area-inset-right));
+        width: auto;
+        max-height: none;
+        border-radius: 1.125rem;
+    }
+
+    #experiments-list .experiment-card {
+        padding: 0.65rem 0.75rem;
+    }
+
+    #experiments-list .experiment-card > div:nth-child(2) {
+        font-size: 12px;
+    }
+
+    #experiments-list .experiment-card p {
+        font-size: 10.5px;
+        line-height: 1.35;
+    }
+
+    #experiments-list .experiment-card > div:first-child span {
+        font-size: 9.5px;
+    }
+
+    #mobile-bodies-grid button {
+        padding: 0.5rem 0.4rem;
+        font-size: 11px;
+    }
+
+    #pi-switcher button {
+        padding: 0.45rem 0.35rem;
+        font-size: 10px;
+    }
+
+    .tab-btn {
+        padding-block: 0.55rem;
+        font-size: 10.5px;
+    }
+
+    .lab-accordion-trigger {
+        padding: 0.6rem 0.85rem;
+    }
+
+    #left-tab-lab button:not(.lab-accordion-trigger) {
+        padding-block: 0.45rem;
+        font-size: 11px;
+    }
+}
+
 @media (max-width: 1023px) and (max-height: 540px) {
+    body.mobile-sheet-open #mobile-header {
+        display: none;
+    }
+
     #mobile-header {
-        top: calc(0.4rem + env(safe-area-inset-top)) !important;
+        top: calc(0.35rem + env(safe-area-inset-top)) !important;
         left: calc(0.625rem + env(safe-area-inset-left));
         right: calc(0.625rem + env(safe-area-inset-right));
     }
 
     #toast-container {
-        top: calc(2.9rem + env(safe-area-inset-top)) !important;
+        top: calc(0.5rem + env(safe-area-inset-top)) !important;
     }
 
     #mobile-bottom-chrome {
         flex-direction: row;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
-        bottom: calc(0.4rem + env(safe-area-inset-bottom)) !important;
-        left: calc(0.75rem + env(safe-area-inset-left));
-        right: calc(0.75rem + env(safe-area-inset-right));
+        gap: 0.4rem;
+        bottom: calc(0.25rem + env(safe-area-inset-bottom)) !important;
+        left: calc(0.6rem + env(safe-area-inset-left));
+        right: calc(0.6rem + env(safe-area-inset-right));
     }
 
     #mobile-time-bar {
         width: auto;
         max-width: none;
         margin: 0;
-        padding: 0.25rem 0.4rem;
+        padding: 0.2rem 0.35rem;
+        gap: 0.3rem;
+    }
+
+    #mobile-time-bar button,
+    #mobile-time-bar select {
+        height: 1.75rem;
+        font-size: 10.5px;
+    }
+
+    #mobile-btn-play-pause,
+    #mobile-btn-reset {
+        width: 1.85rem;
     }
 
     #mobile-nav-bar {
@@ -182,49 +254,461 @@ button, select, input, a, #labels-overlay {
         width: auto;
         max-width: none;
         margin: 0;
-        padding: 0.25rem 0.35rem;
-        gap: 0.25rem;
+        padding: 0.2rem 0.3rem;
+        gap: 0.2rem;
     }
 
     .mobile-nav-item {
         flex-direction: row;
-        gap: 0.35rem;
-        padding: 0.35rem 0.55rem;
+        gap: 0.3rem;
+        padding: 0.28rem 0.5rem;
+        font-size: 10px;
         white-space: nowrap;
     }
 
+    .mobile-nav-item svg {
+        width: 0.875rem;
+        height: 0.875rem;
+    }
+
     #mobile-nav-data-dot {
-        top: 0.25rem;
-        right: 0.25rem;
+        top: 0.2rem;
+        right: 0.2rem;
     }
 
-    #left-panel {
-        top: calc(3rem + env(safe-area-inset-top));
-        bottom: calc(3.35rem + env(safe-area-inset-bottom)) !important;
-        left: calc(0.625rem + env(safe-area-inset-left));
-        right: auto;
-        width: min(310px, 44vw);
-        max-height: none;
-        border-radius: 0.875rem;
-    }
-
+    #left-panel,
     #right-panel,
     #mobile-bodies-sheet {
-        top: calc(3rem + env(safe-area-inset-top));
-        bottom: calc(3.35rem + env(safe-area-inset-bottom)) !important;
-        right: calc(0.625rem + env(safe-area-inset-right));
-        left: auto;
-        width: min(310px, 44vw);
+        top: calc(0.25rem + env(safe-area-inset-top));
+        bottom: calc(2.85rem + env(safe-area-inset-bottom)) !important;
+        left: calc(0.6rem + env(safe-area-inset-left));
+        right: calc(0.6rem + env(safe-area-inset-right));
+        width: auto;
+        max-width: 980px;
+        margin-inline: auto;
         max-height: none;
-        border-radius: 0.875rem;
+        border-radius: 0.85rem;
     }
 
     .sheet-drag-bar,
-    #left-sheet-handle {
+    #left-sheet-handle,
+    #right-sheet-handle,
+    #explore-intro {
         display: none;
     }
 
+    .landscape-close-btn {
+        display: inline-flex;
+    }
+
+    #btn-left-explore,
+    #btn-left-lab,
+    .tab-btn {
+        padding-block: 0.4rem;
+        font-size: 10px;
+    }
+
+    #close-left-mobile {
+        padding: 0.35rem 0.65rem;
+    }
+
+    #bodies-sheet-handle {
+        padding: 0.35rem 0.75rem;
+    }
+
+    #live-story-banner {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.22rem 0.75rem;
+    }
+
+    #live-story-banner > * {
+        margin-top: 0 !important;
+    }
+
+    #live-story-title {
+        font-size: 10.5px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    #live-story-text {
+        font-size: 10px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
+
+    #left-tab-explore {
+        padding: 0.45rem 0.65rem;
+    }
+
+    #left-tab-explore > button {
+        margin-top: 0.45rem;
+        padding: 0.38rem 0.65rem;
+        font-size: 10.5px;
+    }
+
+    #experiments-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.4rem;
+    }
+
+    #experiments-list > * {
+        margin-top: 0 !important;
+    }
+
+    #experiments-list .experiment-card {
+        padding: 0.45rem 0.55rem;
+    }
+
+    #experiments-list .experiment-card > div:nth-child(2) {
+        font-size: 11px;
+        line-height: 1.2;
+    }
+
+    #experiments-list .experiment-card p {
+        font-size: 9.5px;
+        line-height: 1.25;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    #experiments-list .experiment-card > div:first-child span {
+        font-size: 8.5px;
+    }
+
+    .lab-accordion-trigger {
+        padding: 0.4rem 0.75rem;
+    }
+
+    .lab-accordion-body:not(.hidden) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: 0.45rem 0.7rem;
+        gap: 0.4rem 0.65rem;
+        align-items: start;
+    }
+
+    .lab-accordion-body:not(.hidden) > * {
+        margin-top: 0 !important;
+    }
+
+    #left-tab-lab button:not(.lab-accordion-trigger) {
+        padding: 0.35rem 0.5rem;
+        font-size: 10px;
+    }
+
+    #mobile-bodies-sections {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 0.5rem 0.75rem;
+        gap: 0.5rem 0.9rem;
+        align-items: start;
+    }
+
+    #mobile-bodies-sections > * {
+        margin-top: 0 !important;
+    }
+
+    .mobile-bodies-astro-section {
+        grid-column: 1 / -1;
+    }
+
+    #mobile-bodies-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.35rem;
+    }
+
+    #mobile-bodies-grid button {
+        padding: 0.42rem 0.35rem;
+        font-size: 10.5px;
+    }
+
+    #mobile-bodies-sheet .cam-btn,
+    #mobile-btn-lock-sun {
+        padding-block: 0.4rem;
+        font-size: 9.5px;
+    }
+
+    #mobile-btn-labels,
+    #mobile-btn-orbits,
+    #mobile-btn-bloom {
+        padding-block: 0.42rem;
+        font-size: 10.5px;
+    }
+
+    #tab-climate:not(.hidden) {
+        display: grid;
+        grid-template-columns: 1.05fr 1.15fr 1fr;
+        align-items: stretch;
+    }
+
+    #tab-climate:not(.hidden) > div {
+        padding: 0.4rem 0.6rem;
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+        border-bottom: 1px solid rgba(148, 184, 238, 0.12);
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(1) {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(3) {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(3) > div {
+        padding: 0.35rem 0.55rem;
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(2) {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(4) {
+        grid-column: 2;
+        grid-row: 2;
+        border-bottom: 0;
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(5) {
+        grid-column: 3;
+        grid-row: 1;
+        border-right: 0;
+    }
+
+    #tab-climate:not(.hidden) > div:nth-child(6) {
+        grid-column: 3;
+        grid-row: 2;
+        border-right: 0;
+        border-bottom: 0;
+    }
+
+    #tab-climate #clim-temp-val,
+    #tab-climate #clim-life-val {
+        font-size: 14px;
+    }
+
+    #tab-climate .text-\[10px\] {
+        font-size: 9px;
+    }
+
+    #tab-climate .text-sm {
+        font-size: 12px;
+    }
+
+    #tab-climate #clim-summary {
+        font-size: 9.5px;
+        line-height: 1.3;
+    }
+
+    #climate-chart {
+        height: 68px;
+    }
+
+    #tab-orbit:not(.hidden) {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        align-items: start;
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(1) {
+        grid-column: 1 / -1;
+        padding: 0.3rem 0.65rem;
+    }
+
+    #collision-card {
+        grid-column: 1 / -1;
+        padding: 0.35rem 0.65rem;
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(3) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(3) > div {
+        padding: 0.38rem 0.5rem;
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(3) .text-sm {
+        font-size: 12px;
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(3) .text-\[10px\] {
+        font-size: 9px;
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(4) {
+        padding: 0.4rem 0.6rem;
+        font-size: 10px;
+    }
+
+    #tab-orbit:not(.hidden) > div:nth-child(4) > * {
+        margin-top: 0.25rem;
+    }
+
+    #tab-planets:not(.hidden) {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        align-items: start;
+    }
+
+    #tab-planets:not(.hidden) > div:nth-child(1) {
+        padding: 0.35rem 0.6rem;
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+    }
+
+    #tab-planets:not(.hidden) > div:nth-child(2) {
+        padding: 0.35rem 0.6rem;
+    }
+
+    #tab-planets:not(.hidden) > div:nth-child(1) p,
+    #tab-planets:not(.hidden) > div:nth-child(2) .text-\[10px\] {
+        font-size: 9px;
+        line-height: 1.25;
+    }
+
+    #planets-telemetry-list {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #planets-telemetry-list > div {
+        padding: 0.35rem 0.5rem;
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+    }
+
+    #planets-telemetry-list > div:nth-child(4n) {
+        border-right: 0;
+    }
+
+    #planets-telemetry-list > div > div {
+        font-size: 9.5px;
+    }
+
+    #planets-telemetry-list > div > p {
+        font-size: 8.8px;
+        line-height: 1.22;
+    }
+
+    #tab-planets:not(.hidden) > div:last-child {
+        grid-column: 1 / -1;
+        padding: 0.28rem 0.6rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    #tab-planets:not(.hidden) > div:last-child p {
+        font-size: 9px;
+        margin: 0;
+    }
+
+    #tab-sky:not(.hidden) {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        align-items: stretch;
+    }
+
+    .sky-preview-block {
+        grid-row: span 2;
+        padding: 0.45rem 0.6rem;
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+        border-bottom: 0;
+    }
+
     #sky-canvas {
-        height: 8.5rem;
+        height: 9.5rem;
+    }
+
+    #tab-sky:not(.hidden) > div:nth-child(2) > div {
+        padding: 0.45rem 0.6rem;
+    }
+
+    #tab-sky:not(.hidden) > div:nth-child(3) {
+        padding: 0.45rem 0.6rem;
+    }
+
+    #tab-sky #sky-desc {
+        font-size: 10px;
+        line-height: 1.3;
+    }
+
+    #planet-inspector-panel > div:first-child {
+        padding: 0.35rem 0.7rem;
+    }
+
+    #planet-inspector-body {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        align-items: start;
+    }
+
+    #planet-inspector-body > div:nth-child(1) {
+        grid-column: 1;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+    }
+
+    #planet-inspector-body > div:nth-child(1) > div {
+        padding: 0.35rem 0.5rem;
+    }
+
+    #planet-inspector-body > div:nth-child(1) .text-sm {
+        font-size: 11.5px;
+    }
+
+    #planet-inspector-body > div:nth-child(1) .text-\[10px\] {
+        font-size: 8.8px;
+    }
+
+    #planet-inspector-body > div:nth-child(3) {
+        grid-column: 1;
+        padding: 0.4rem 0.6rem;
+        border-right: 1px solid rgba(148, 184, 238, 0.12);
+    }
+
+    #planet-inspector-body > div:nth-child(3) > * {
+        margin-top: 0.3rem;
+        font-size: 9.5px;
+        line-height: 1.28;
+    }
+
+    #pi-planet-controls {
+        grid-column: 2;
+        padding: 0.4rem 0.6rem;
+    }
+
+    #pi-planet-controls > * {
+        margin-top: 0.3rem;
+    }
+
+    #planet-inspector-body > div:nth-child(4) {
+        grid-column: 2;
+        padding: 0.4rem 0.6rem;
+    }
+
+    #pi-switcher {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.3rem;
+    }
+
+    #pi-switcher button {
+        padding: 0.32rem 0.25rem;
+        font-size: 9px;
     }
 }

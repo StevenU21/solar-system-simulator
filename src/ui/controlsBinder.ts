@@ -280,18 +280,36 @@ export function bindControls(actions: ControlActions): ControlsHandle {
   const controller = new AbortController();
   const { signal } = controller;
   let closeMobileSheets = (): void => {};
+  let syncMobileLeftTab = (_tab: 'explore' | 'lab'): void => {};
 
   renderExperimentCards(actions, () => closeMobileSheets(), signal);
   renderPlanetSwitcherButtons(actions, signal);
   bindLabAccordions(signal);
 
-  requireElement('btn-left-explore').addEventListener('click', () => setLeftTab('explore'), {
-    signal
-  });
-  requireElement('btn-left-lab').addEventListener('click', () => setLeftTab('lab'), { signal });
-  requireElement('btn-open-lab-from-explore').addEventListener('click', () => setLeftTab('lab'), {
-    signal
-  });
+  requireElement('btn-left-explore').addEventListener(
+    'click',
+    () => {
+      setLeftTab('explore');
+      syncMobileLeftTab('explore');
+    },
+    { signal }
+  );
+  requireElement('btn-left-lab').addEventListener(
+    'click',
+    () => {
+      setLeftTab('lab');
+      syncMobileLeftTab('lab');
+    },
+    { signal }
+  );
+  requireElement('btn-open-lab-from-explore').addEventListener(
+    'click',
+    () => {
+      setLeftTab('lab');
+      syncMobileLeftTab('lab');
+    },
+    { signal }
+  );
 
   let leftVisibleDesktop = true;
   let rightVisibleDesktop = true;
@@ -774,6 +792,7 @@ export function bindControls(actions: ControlActions): ControlsHandle {
 
   const mobileNav = bindMobileNavigation(actions, setLeftTab, signal);
   closeMobileSheets = mobileNav.closeSheets;
+  syncMobileLeftTab = mobileNav.syncLeftTab;
 
   return {
     dispose: () => {

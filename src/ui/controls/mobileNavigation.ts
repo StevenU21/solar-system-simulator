@@ -19,6 +19,7 @@ export interface MobileNavController {
   openSheet: (sheet: Exclude<MobileSheetId, 'none'>) => void;
   closeSheets: () => void;
   isAnySheetOpen: () => boolean;
+  syncLeftTab: (tab: 'explore' | 'lab') => void;
 }
 
 const MOBILE_SPEED_PRESETS = [0.5, 1.0, 2.0, 5.0] as const;
@@ -165,6 +166,7 @@ export function bindMobileNavigation(
   const leftPanel = requireElement('left-panel');
   const rightPanel = requireElement('right-panel');
   const bodiesSheet = requireElement('mobile-bodies-sheet');
+  const backdrop = requireElement('mobile-sheet-backdrop');
   const bottomChrome = requireElement('mobile-bottom-chrome');
   const navExplore = requireElement('mobile-nav-explore');
   const navLab = requireElement('mobile-nav-lab');
@@ -210,6 +212,12 @@ export function bindMobileNavigation(
     );
   };
 
+  const syncBackdrop = (): void => {
+    const isOpen = activeSheet !== 'none';
+    backdrop.classList.toggle('hidden', !isOpen);
+    document.body.classList.toggle('mobile-sheet-open', isOpen);
+  };
+
   const closeSheets = (): void => {
     if (!isMobileViewport() && activeSheet === 'none') {
       return;
@@ -218,6 +226,7 @@ export function bindMobileNavigation(
     setSheetVisible(leftPanel, false);
     setSheetVisible(rightPanel, false);
     setSheetVisible(bodiesSheet, false);
+    syncBackdrop();
     syncNavActive();
   };
 
@@ -252,10 +261,19 @@ export function bindMobileNavigation(
     } else if (sheet === 'data') {
       actions.viewport.refreshTelemetry();
     }
+    syncBackdrop();
     syncNavActive();
   };
 
+  const syncLeftTab = (tab: 'explore' | 'lab'): void => {
+    if (activeSheet === 'explore' || activeSheet === 'lab') {
+      activeSheet = tab;
+      syncNavActive();
+    }
+  };
+
   renderMobileBodiesGrid(actions, closeSheets, signal);
+  backdrop.addEventListener('click', closeSheets, { signal });
 
   navExplore.addEventListener(
     'click',
@@ -292,6 +310,8 @@ export function bindMobileNavigation(
 
   requireElement('close-left-mobile').addEventListener('click', closeSheets, { signal });
   requireElement('close-right-mobile').addEventListener('click', closeSheets, { signal });
+  requireElement('close-right-landscape').addEventListener('click', closeSheets, { signal });
+  requireElement('close-pi-landscape').addEventListener('click', closeSheets, { signal });
   requireElement('close-bodies-mobile').addEventListener('click', closeSheets, { signal });
 
   bindSwipeDownToClose(requireElement('left-sheet-handle'), closeSheets, signal);
@@ -413,6 +433,7 @@ export function bindMobileNavigation(
   return {
     openSheet,
     closeSheets,
-    isAnySheetOpen: () => activeSheet !== 'none'
+    isAnySheetOpen: () => activeSheet !== 'none',
+    syncLeftTab
   };
 }

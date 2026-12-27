@@ -83,6 +83,7 @@ import {
 import { requireElement } from './ui/dom';
 import { createOnboardingTour } from './ui/onboardingTour';
 import { createPerfMonitor } from './ui/perfMonitor';
+import { createTitleScreen } from './ui/titleScreen';
 import { showToast } from './ui/toast';
 
 function bootstrap(): () => void {
@@ -165,6 +166,12 @@ function bootstrap(): () => void {
   const tour = createOnboardingTour({
     beforeStart: () => {
       controlsHandle.ensureTourUiVisible();
+    },
+    autoStart: false
+  });
+  const titleScreen = createTitleScreen({
+    onStart: () => {
+      tour.startIfFirstVisit();
     }
   });
   const unbindCamera = bindCameraInputs(
@@ -309,6 +316,9 @@ function bootstrap(): () => void {
       }
     }
     visuals.updateAll(state, simDtSec);
+    if (titleScreen.isOpen()) {
+      state.cam.yaw += dtSec * 0.06;
+    }
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     postProcessing.render();
@@ -371,6 +381,7 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    titleScreen.dispose();
     tour.dispose();
     controlsHandle.dispose();
     unbindCamera();

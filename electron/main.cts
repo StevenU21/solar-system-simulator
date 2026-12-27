@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, type MenuItemConstructorOptions, shell } from 'electron';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -136,6 +136,10 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   const devUrl = resolveDevUrl();
+
+  ipcMain.on('app:quit', () => {
+    app.quit();
+  });
 
   app.on('second-instance', () => {
     if (!mainWindow) {

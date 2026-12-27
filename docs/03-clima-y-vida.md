@@ -4,9 +4,9 @@ El modelo climático reside en [climateEngine.ts](file:///c:/laragon/www/the%20e
 
 ## 1. Flujo solar y albedo calibrado
 
-El flujo solar relativo a `1 UA` sigue la ley del inverso del cuadrado:
+El flujo solar relativo a `1 UA` sigue la ley del inverso del cuadrado, admitiendo órbitas cerradas hasta `0.045 UA` (zona habitable de la Enana Blanca) más el aporte radiativo de la estrella intrusa cuando está activa:
 
-$$F = \frac{1}{\max(0.22, r_{\text{UA}})^2}$$
+$$F = \frac{L_\odot}{\max(0.045, r_{\text{UA}})^2} + F_{\text{intrusa}}$$
 
 El albedo planetario dinámico combina superficie base, cobertura de hielo y polvo volcánico/aerosoles del escenario activo:
 
@@ -22,7 +22,7 @@ $$T_{\text{bare}} = 255.0 \cdot \left(\frac{F \cdot (1 - \alpha)}{0.7078}\right)
 
 - **Gravedad baja (`g_rel < 0.45`):** la atmósfera escapa progresivamente según `(g_rel / 0.45)^1.8` (mínimo `0.03 atm`).
 - **Gravedad alta (`g_rel > 1.1`):** retiene atmósferas mucho más densas según `min(6.0, 1.0 + (g_rel - 1.1)^1.25 × 3.1)` (`~3.2 atm` para una Supertierra de `4.5 M⊕ / 1.55 R⊕`).
-- **Proximidad solar (`r_UA < 0.55`):** erosión por viento solar (`r_UA / 0.55`, piso `0.25`).
+- **Erosión por flujo solar alto:** cuando `solarFlux > 3.5` (excepto en `SolarPhase.WhiteDwarf`), la atmósfera objetivo se atenúa por `max(0.25, sqrt(3.5 / solarFlux))`.
 - **Multiplicador del escenario:** definido en `CLIMATE_SCENARIOS` (p. ej. `1.35` en `Tierra Caliente`).
 - **Constante de tiempo:** `tau = 16 años`.
 
@@ -89,3 +89,5 @@ Tras una colisión lunar, la Tierra **no desaparece**: la energía de la Luna (`
 - **Zona habitable de la Enana Blanca (`0.05 – 0.07 UA`):** al entrar en `SolarPhase.WhiteDwarf`, se habilita acercar la Tierra hasta `0.05 UA` (preset `0.06 UA`). Una Tierra rescatada descongela sus océanos allí, aunque la Esfera de Hill se encoge drásticamente y la Luna tiende a escapar por marea solar.
 - **Incandescencia no-colisional:** incluso sin impacto lunar, si la temperatura terrestre supera `525 °C` (punto de Draper) durante la Gigante Roja, `computeClimateVisualFactors` eleva `magmaFactor` para mostrar el brillo incandescente de la corteza hasta `1,650 °C`.
 - **Tierra engullida:** si `state.solar.engulfed` es verdadero (por ejemplo si la Tierra fue acercada a `<= 0.72 UA`), el clima se fija en `3,200 °C`, sin atmósfera, agua ni vida (`0%` en todos los factores).
+- **Agujero Negro Solar (`L = 0`):** conserva las órbitas y la atmósfera (`1.00 atm`) mientras la temperatura cae hacia `-240 °C`, manteniendo un piso extremófilo geotérmico de `3.5%` porque no pierde su hidrosfera.
+- **Impacto de onda de Supernova (`supernova.earthHit`):** elimina por completo la retención atmosférica (`solarAtmoRetention = 0`), evaporando océanos y llevando hielo, agua y vida estrictamente a `0%` mientras el planeta escapa al espacio interestelar.

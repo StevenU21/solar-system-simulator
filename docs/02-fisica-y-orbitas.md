@@ -72,8 +72,8 @@ Al impactar:
 ## 4. Fuerzas de marea y métricas derivadas (`src/physics/orbitalMath.ts`)
 
 - **Fuerza de marea relativa a la Luna actual:**
-  $$T_{\text{rel}} = G_{\text{mult}} \cdot R_1 \cdot \left(\frac{1}{d_{\text{DL}}}\right)^3$$
-  En estado `Ruptured` o `Collided`, vale `0`.
+  $$T_{\text{rel}} = G_{\text{mult}} \cdot M_{\text{moon\_mult}} \cdot R_1 \cdot \left(\frac{1}{\max(0.2, d_{\text{DL}})}\right)^3$$
+  En estado `Ruptured`, vale `0`. En `Collided`, vale `0` mientras no exista satélite; cuando nace la Proto-Luna utiliza su masa relativa (`massRatio`) y distancia (`max(0.08, protoDistDL)`).
 - **Gravedad superficial relativa:** `g_rel = G_mult × M / R²`.
 - **Densidad media:** `ρ = 5.51 × M / R³` en `g/cm³`.
 - **Desplazamiento del baricentro respecto a la Tierra:** `d × M2 / (M1 + M2)`.
@@ -84,10 +84,10 @@ Al impactar:
 
 ## 5. Física N-cuerpos de todo el Sistema Solar (`src/physics/solarPlanetsPhysics.ts`)
 
-Los **5 planetas** se integran mediante **Runge-Kutta 4** usando la masa solar dinámica `M_sun(t)`:
+Los **7 planetas** (`8` contando la Tierra) se integran mediante **Runge-Kutta 4** usando la masa solar dinámica `M_sun(t)`:
 
 - **Planetas interiores (`Mercurio`, `Venus`, `Marte`):** sienten simultáneamente al **Sol**, el sistema **Tierra-Luna** (mientras la Tierra no sea engullida) y **Júpiter**. Los encuentros cercanos (`< 0.085 UA`) alteran su órbita e incluso pueden expulsarlos.
-- **Gigantes exteriores (`Júpiter`, `Saturno`):** se integran primero en RK4 heliocéntrico con `muSun = baseSunMu × massSolar`, para que también **expandan sus órbitas suavemente (`~1.8×`)** cuando el Sol pierde masa, actualizando la posición de Júpiter antes de calcular el tirón sobre los planetas interiores.
+- **Gigantes exteriores (`Júpiter`, `Saturno`, `Urano`, `Neptuno`):** se integran primero en RK4 heliocéntrico con `muSun = baseSunMu × massSolar`, para que también **expandan sus órbitas suavemente (`~1.8×`)** cuando el Sol pierde masa, actualizando la posición de Júpiter antes de calcular el tirón sobre los planetas interiores.
 - **Excentricidad instantánea:** se calcula a partir de la energía específica `ε` y el momento angular específico `h`: `e = sqrt(max(0, 1 + 2 ε h² / muSun²))`, evitando falsos picos por expansión adiabática.
 - **Corrección física clave:** `muEarth` y `muJupiter` se calculan con `baseSunMu` (sin multiplicar por `massSolar`), porque las masas planetarias no disminuyen cuando el Sol pierde su envoltura.
 - **Engullimiento:** cuando `engulfRadiusAU > 0` y un planeta (incluida la Tierra) entra en `0.98 × engulfRadiusAU`, se marca como `engulfed = true`.
@@ -106,7 +106,7 @@ Modelo comprimido en 4 fases (sin supernova) que afecta gravedad, luminosidad, r
 - **Época futura (`SOLAR_DEATH_EPOCH_YEARS = 5,400,000,000`):** al activar el evento solar se aplica un desplazamiento visual `epochYearOffset` en el HUD superior (`Año +5,400,000,xxx · Día y`) sin alterar `daysElapsed` ni la escala de la gráfica climática.
 - **Sublimación de los anillos de Saturno:** al subir el flujo real en Saturno por encima de `0.35`, `saturnRingIntegrity` decae irreversiblemente (hasta pulsar **Restaurar**) hacia `0.12`.
 - **Esfera de Hill ampliada:** `R_Hill` usa `SUN_MASS × massSolar`, por lo que al perder masa solar y expandirse la órbita terrestre, la Luna permanece aún más ligada.
-- **Temperaturas planetarias estimadas:** `estimatePlanetSurfaceTempC` actualiza la temperatura aproximada de Mercurio, Venus, Marte, Júpiter y Saturno considerando su distancia real escalada (`auScaleRatio`).
+- **Temperaturas planetarias estimadas:** `estimatePlanetSurfaceTempC` actualiza la temperatura aproximada de Mercurio, Venus, Marte, Júpiter, Saturno, Urano y Neptuno considerando su distancia real escalada (`auScaleRatio`).
 
 ## 7. Estrella intrusa hiperbólica (`src/physics/intruderStar.ts`)
 
@@ -122,17 +122,25 @@ Al activar `activateBlackHoleSun(state)` en `src/physics/solarEvolution.ts`, el 
 
 - **Órbitas intactas:** al no cambiar la masa central ni el parámetro gravitacional `μ`, todos los planetas y la Luna mantienen exactamente su misma trayectoria (rompe el mito del agujero negro "aspiradora").
 - **Congelación global:** `estimatePlanetSurfaceTempC` escala el efecto invernadero por `min(1, flux × 20)`, de modo que Venus, Mercurio, Marte y los gigantes se congelan por debajo de `-240 °C`. La Tierra conserva `1.00 atm` y cae hacia `-240 °C` con un piso geotérmico de vida extremófila del `3.5%`.
+- **Oscuridad lunar:** `computeTelemetrySnapshot` fuerza `lumScale = 0` bajo Agujero Negro o Púlsar para que el brillo reflejado por la Luna caiga a `0`.
 
-## 9. Cometa Gigante hiper-excéntrico (`src/physics/comet.ts`)
+## 9. Supernova hipotética y Púlsar (`src/physics/supernova.ts`)
+
+Experimento físico contrafactual (el Sol real carece de masa suficiente para detonar) que demuestra el papel gravitatorio y radiativo de la masa central:
+
+- **Pérdida súbita de masa (`1.00 → 0.22 M☉`):** al detonar cae drásticamente la gravedad solar; los planetas sobrevivientes (incluida la Tierra) superan la nueva velocidad de escape y pasan a órbitas hiperbólicas hacia el espacio interestelar.
+- **Onda expansiva progresiva:** expande `shockwaveRadiusAU` vaporizando a **Mercurio**, despojando atmósfera y océanos de la Tierra (`solarAtmoRetention = 0`, vida estrictamente `0%`) y degradando los anillos de Saturno.
+- **Remanente central (`SolarPhase.NeutronStar`):** al concluir la expansión queda un **Púlsar** giratorio de `0.22 M☉` con haces polares y nebulosa remanente, sin luz térmica para iluminar la Luna.
+
+## 10. Cometa Gigante hiper-excéntrico (`src/physics/comet.ts`)
 
 Simula la entrada de un cometa de gran núcleo (`e = 0.88`, `q = 0.36 UA`, `a = 3.00 UA`, inclinación `7°`) integrado en **3D RK4** bajo la masa solar dinámica y la aceleración indirecta de la estrella intrusa.
 
 - **Ruptura del *Sesgo de Estela de Avión*:** la cola no apunta detrás de la velocidad orbital. `ionDir` se calcula estrictamente como el vector unitario **antisolar** (`normalize(r)`), empujado por el viento solar; `dustDir` mezcla `0.72 × ionDir - 0.28 × normalize(v)` para curvar la cola de polvo dorada por presión de radiación e inercia kepleriana.
 - **Actividad por flujo solar:** `activity` escala con `luminositySolar / rAU²` (cero bajo Agujero Negro o Púlsar), alcanzando su pico cerca del perihelio (`< 0.50 UA`).
 - **Lluvia de meteoros inocua:** cuando `activity > 0.12` y la distancia Tierra-cometa cae por debajo de `0.65 UA`, aumenta `meteorShowerIntensity` y la pestaña **Cielo** dibuja meteoros cian y dorados sin alterar la órbita ni el clima terrestre.
-- **Oscuridad lunar:** `computeTelemetrySnapshot` fuerza `lumScale = 0` para que el brillo reflejado por la Luna caiga a `0`.
 
-## 9. Asteroides cercanos (`src/rendering/asteroids.ts`)
+## 11. Asteroides cercanos (`src/rendering/asteroids.ts`)
 
 Los 36 asteroides naranjas se integran con Euler semi-implícito en `UA` bajo la gravedad solar dinámica (`baseSunMu × massSolar`), la estrella intrusa y un tirón gravitatorio del sistema Tierra-Luna (`×420`) cuando la Tierra no está engullida y la distancia 3D es menor a `0.28 UA`.
 

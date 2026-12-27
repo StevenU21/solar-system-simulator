@@ -48,7 +48,7 @@ Object.freeze({
    ```
 3. Agrega el botón en [index.html](file:///c:/laragon/www/the%20earth/index.html) con `data-event="solar_minimum"`.
 
-`stepClimateAndLife`, `computeClimateVisualFactors` y `syncClimateButtons` funcionarán sin ningún cambio adicional porque TypeScript obliga a cubrir todas las claves del `Record<ClimateScenario, ClimateScenarioConfig>`.
+`stepClimateAndLife`, `computeClimateVisualFactors` y `syncClimateButtons` ([controlsSync.ts](file:///c:/laragon/www/the%20earth/src/ui/controls/controlsSync.ts), reexportada desde [controlsBinder.ts](file:///c:/laragon/www/the%20earth/src/ui/controlsBinder.ts)) funcionarán sin ningún cambio adicional porque TypeScript obliga a cubrir todas las claves del `Record<ClimateScenario, ClimateScenarioConfig>`.
 
 ## 3. Añadir un nuevo preset de masa y radio
 

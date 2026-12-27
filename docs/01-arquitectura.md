@@ -84,8 +84,14 @@ the earth/
     │   │   └── skyPrimitives.ts
     │   ├── solarStormVisuals.ts
     │   ├── supernovaVisuals.ts
-    │   └── textures.ts
+    │   ├── textures.ts
+    │   └── textures/
+    │       ├── celestialTextures.ts
+    │       ├── earthTextures.ts
+    │       └── effectsTextures.ts
     └── ui/
+        ├── controls/
+        │   └── controlsSync.ts
         ├── controlsBinder.ts
         ├── dom.ts
         ├── perfMonitor.ts
@@ -127,9 +133,10 @@ the earth/
 | Física (pura) | `src/physics/asteroidImpact.ts` | Aproximación frontal del bólido de 10 km (Chicxulub), disparo de `ClimateScenario.Winter` y métricas mínimas post-impacto. |
 | Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
 | Física (pura) | `src/physics/supernova.ts` | Supernova hipotética (pérdida súbita `1.00 → 0.22 M☉`), onda expansiva, vaporización de Mercurio y transición a Púlsar. |
-| Renderizado | `src/rendering/textures.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): Tierra dinámica con cicatriz de Chicxulub, post-colisión, Luna, Sol, corona, anillo de fotones y disco de acreción. |
+| Renderizado | `src/rendering/textures.ts` | Barril de reexportación que mantiene compatibilidad de imports hacia `src/rendering/textures/*.ts`. |
+| Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
-| Renderizado | `src/rendering/deepSpace.ts` | Vía Láctea en `CubeTexture`, campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
+| Renderizado | `src/rendering/deepSpace.ts` | Esfera celeste GLSL 3D fBm sin costuras (Vía Láctea), campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
 | Renderizado | `src/rendering/postProcessing.ts` | Overlay aditivo HDR selectivo de 3 octavas a un cuarto de resolución (tope `480×270`) con aislamiento de emisivos y MSAA nativo del backbuffer, conmutable con `B`. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
 | Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |
@@ -145,11 +152,12 @@ the earth/
 | Renderizado | `src/rendering/skyCanvas.ts` | Orquestador delgado del comparador 2D del cielo nocturno (`renderSkyPreview`) que compone las capas de `src/rendering/sky/`. |
 | Renderizado | `src/rendering/sky/*.ts` | Capas modulares de Canvas 2D para el cielo: `skyPrimitives.ts` (disco fásico, horizonte, subtítulos, comparación lunar), `skyImpactLayers.ts` (magma, eyecta, onda de choque, arco de anillos), `skyAsteroidLayers.ts` (bólido, columna Chicxulub, hollín y ceniza) y `skyPhenomenaLayers.ts` (auroras, meteoros, cometa y segundo Sol). |
 | Interfaz | `src/ui/dom.ts` | Helper `requireElement` con error explícito si falta un ID en el HTML. |
-| Interfaz | `src/ui/toast.ts` | Notificaciones temporales tipo toast sin usar `alert()`. |
+| Interfaz | `src/ui/toast.ts` | Notificaciones temporales tipo toast centradas sin `alert()`, con tope `MAX_VISIBLE_TOASTS = 3` y reemplazo en sitio (`replaceKey` para `+10a`). |
 | Interfaz | `src/ui/perfMonitor.ts` | Monitor HUD `FPS / RAM / CPU / GPU` (`EXT_disjoint_timer_query_webgl2` o draw calls/triángulos, atajo `P`). |
 | Interfaz | `src/ui/telemetryView.ts` | Orquestador delgado que coordina los módulos de `src/ui/telemetry/` y reexporta `syncSimulationStatusBadge`. |
 | Interfaz | `src/ui/telemetry/*.ts` | Renderizado separado por responsabilidad: `formatters.ts`, `headerAndStory.ts`, `climateTab.ts`, `orbitTab.ts`, `planetsTab.ts`, `planetInspector.ts` y `skyTab.ts`. |
-| Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs (`selectTelemetryTabUI`), acordeones y paneles móviles a `ControlActions`, devolviendo un callback `AbortController` para `disposeApp()`. |
+| Interfaz | `src/ui/controls/controlsSync.ts` | Sincronización de sliders, botones de barra superior, botones de eventos y pestañas (`selectTelemetryTabUI`), con helpers compartidos para evitar duplicación. |
+| Interfaz | `src/ui/controlsBinder.ts` | Conecta botones, sliders, tabs, acordeones y paneles móviles a `ControlActions` devolviendo un callback `AbortController` para `disposeApp()`, y reexporta `controls/controlsSync.ts`. |
 
 ## Reglas de dependencia (Flujo unidireccional)
 

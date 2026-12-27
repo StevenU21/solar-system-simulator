@@ -22,7 +22,7 @@ Los vectores unitarios radial (`uR`) y tangencial (`uT`) dependen de `earthHelio
 El desplazamiento relativo `(x, y, z)` en km se transforma a unidades 3D y luego se reparte respecto al baricentro:
 
 - Tierra: `-M2 / (M1 + M2)`
-- Acompañante: `+M1 / (M1 + M2)`
+- Luna: `+M1 / (M1 + M2)`
 
 De este modo, la rotación día/noche y las fases que se ven en 3D coinciden con el ángulo real hacia la luz puntual del Sol en `(0, 0, 0)`.
 
@@ -33,13 +33,13 @@ Al usar Three.js r172+ desde npm (migrado desde r128), se aplican dos ajustes pa
 - Todas las `CanvasTexture` de color usan `texture.colorSpace = THREE.SRGBColorSpace`.
 - La luz puntual solar y el destello de colisión declaran `decay = 0` explícito, acompañados de `AmbientLight(0x1e293b, 0.65)`.
 
-## 3. Texturas procedurales (`src/rendering/textures.ts`)
+## 3. Texturas procedurales (`src/rendering/textures.ts` + `src/rendering/textures/`)
 
-No se descargan imágenes externas. Todo se pinta en `Canvas 2D` con semilla determinista (`createSeededRandom`):
+No se descargan imágenes externas. `textures.ts` actúa como barril de reexportación sobre tres módulos especializados en `Canvas 2D` con semilla determinista (`createSeededRandom`):
 
-- **Tierra dinámica (`512×256`):** 42 parches continentales fijos. Soporta degradación a roca basáltica estéril con cráteres cuando pierde océanos y biosfera (`EarthSurfaceVisualState`: `waterPresence`, `vegetation`, `cloudFactor`), además de nubosidad densa para Supertierras (`cloudFactor` hasta `1.85`) y cicatriz de Chicxulub.
-- **Luna / Sol / Planetas:** se generan una vez al iniciar la escena (`createSolarPlanetTexture` pinta en `256×128` con semilla determinista los cráteres de Mercurio, nubes de Venus, óxido/polos de Marte, bandas y Gran Mancha de Júpiter, bandas de Saturno, tono cian de Urano y bandas/mancha de Neptuno).
-- **Corona solar tricapa y estrellas radiales:** sprites aditivos (`innerHalo`, corona con rayos procedurales `createSolarCoronaTexture()` en rotación lenta y halo exterior) junto con un campo estelar en dos capas usando `createStarDotTexture()`.
+- **`earthTextures.ts` — Tierra dinámica (`512×256`):** 42 parches continentales fijos. Soporta degradación a roca basáltica estéril con cráteres cuando pierde océanos y biosfera (`EarthSurfaceVisualState`: `waterPresence`, `vegetation`, `cloudFactor`), nubosidad densa para Supertierras (`cloudFactor` hasta `1.85`), cicatriz de Chicxulub y estado post-colisión (`renderPostCollisionEarthTexture`).
+- **`celestialTextures.ts` — Luna, Sol y 7 planetas:** `createPlanetTexture` (`512×256`) y `createSolarPlanetTexture` (`256×128`) pintan cráteres de Mercurio, nubes de Venus, óxido/polos de Marte, bandas y Gran Mancha de Júpiter, bandas de Saturno, tono cian de Urano y bandas/mancha de Neptuno.
+- **`effectsTextures.ts` — Sprites, corona y discos:** texturas aditivas para halos, estrellas (`createStarDotTexture`), corona solar con rayos (`createSolarCoronaTexture`), anillo de escombros (`createDebrisRingTexture`), anillo de fotones y disco de acreción del Agujero Negro.
 
 ### Atmósfera Fresnel y lado nocturno legible (`src/rendering/atmosphere.ts`)
 
@@ -111,7 +111,8 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 - **Tormenta solar y auroras (`src/rendering/solarStormVisuals.ts`):** evento puramente visual que no altera órbitas ni clima. Emite un arco de plasma CME desde el Sol con partículas en abanico (`280` puntos), activa en la Tierra el arco de choque magnético (`bowShockMesh` orientado al Sol), `10` líneas de campo dipolar comprimidas en el lado diurno y estiradas en la cola nocturna, dos cortinas de auroras polares 3D y cortinas animadas de auroras boreales en la pestaña **Cielo** (`drawAuroraBorealis`).
 - **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 5 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`, `Líneas y Guías`), con presets legibles, pistas dinámicas y controles independientes para mostrar u ocultar las líneas de `Tierra`, `Luna`, `Planetas`, `Esfera de Hill`, la corrección **Estelas limpias (alta vel.)** (activa por defecto para evitar polígonos/cruces en cámara rápida) o todas a la vez (`O`).
 - **Panel derecho — franja narrativa en vivo e Inspector Planetario:** para la Tierra muestra arriba en dos líneas qué está pasando ahora mismo y sus 4 pestañas de telemetría (incluyendo **Traslación** en `km/s` y **Rotación** en `km/h` dentro de **Órbita**). Al hacer **click sobre cualquier planeta o su etiqueta 2D**, la cámara se enfoca en él y el panel derecho cambia al **Inspector Planetario** (`src/ui/telemetry/planetInspector.ts`) con métricas en vivo (incluyendo **Traslación** a escala real, **Rotación** y giro retrógrado en Venus/Urano), sliders de distancia/masa (en Júpiter afecta gravitacionalmente a los planetas interiores), botones de expulsión/restauración y selector rápido entre los 8 planetas.
-- **Reinicio completo:** tanto **Restaurar** en el dock (`R`) como el botón del final de `Laboratorio` ejecutan `handleResetSimulation()`, devolviendo estado físico, clima, gráfica histórica, planetas solares, estelas, velocidad temporal, experimento activo y cámara a condiciones iniciales.
+- **Reinicio completo:** tanto **Restaurar** en el dock (`R`) como el botón del final de `Laboratorio` ejecutan `resetSimulation()` (`src/app/timeJumpAndReset.ts`), devolviendo estado físico, clima, gráfica histórica, planetas solares, estelas, velocidad temporal, experimento activo y cámara a condiciones iniciales.
+- **Sincronización y toasts (`src/ui/controls/controlsSync.ts`, `src/ui/toast.ts`):** los helpers de estado visual viven separados del binding de eventos (`controlsBinder.ts`); las notificaciones emergen centradas bajo la barra superior (sin solapar los paneles laterales), con tope de `3` visibles y reemplazo en sitio para `+10a`.
 
 ### Barra superior, dock inferior y atajos de teclado
 

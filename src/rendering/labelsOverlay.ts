@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { PROXIMA_BODY_NAME, SOLAR_PLANETS, SUN_BODY_NAME } from '../config/catalogs';
+import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
+  isDistantStarName,
+  PROXIMA_BODY_NAME,
+  SOLAR_PLANETS,
+  SUN_BODY_NAME
+} from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { isAtmosphereVacuum } from '../physics/climateEngine';
@@ -28,6 +35,10 @@ export interface LabelsOverlay {
   oort: HTMLDivElement;
   proxima: HTMLDivElement;
   proximaText: HTMLSpanElement;
+  alphaCenA: HTMLDivElement;
+  alphaCenAText: HTMLSpanElement;
+  alphaCenB: HTMLDivElement;
+  alphaCenBText: HTMLSpanElement;
   intruder: HTMLDivElement;
   dinoAsteroid: HTMLDivElement;
   cme: HTMLDivElement;
@@ -128,6 +139,22 @@ export function createLabelsOverlay(
   );
   container.appendChild(proxima.root);
 
+  const alphaCenA = createLabelElement(
+    'Alfa Centauri A',
+    'w-1.5 h-1.5 rounded-full bg-amber-200',
+    'text-[10px] font-mono-tech text-amber-100/90 tracking-wider uppercase',
+    onSelectBody ? () => onSelectBody(ALPHA_CEN_A_BODY_NAME) : undefined
+  );
+  container.appendChild(alphaCenA.root);
+
+  const alphaCenB = createLabelElement(
+    'Alfa Centauri B',
+    'w-1.5 h-1.5 rounded-full bg-amber-400',
+    'text-[10px] font-mono-tech text-amber-200/90 tracking-wider uppercase',
+    onSelectBody ? () => onSelectBody(ALPHA_CEN_B_BODY_NAME) : undefined
+  );
+  container.appendChild(alphaCenB.root);
+
   const intruder = createLabelElement(
     'Estrella Intrusa · 0.50 M☉',
     'w-2 h-2 rounded-full bg-orange-400',
@@ -185,6 +212,10 @@ export function createLabelsOverlay(
     oort: oort.root,
     proxima: proxima.root,
     proximaText: proxima.textSpan,
+    alphaCenA: alphaCenA.root,
+    alphaCenAText: alphaCenA.textSpan,
+    alphaCenB: alphaCenB.root,
+    alphaCenBText: alphaCenB.textSpan,
     intruder: intruder.root,
     dinoAsteroid: dinoAsteroid.root,
     cme: cme.root,
@@ -236,16 +267,20 @@ export function updateLabelsOverlay(
   overlay.container.style.display = 'block';
   const width = window.innerWidth;
   const height = window.innerHeight;
+  const isDistantStar = isDistantStarName(state.selectedPlanetName);
   const isProximaFocused = state.selectedPlanetName === PROXIMA_BODY_NAME;
+  const isAlphaAFocused = state.selectedPlanetName === ALPHA_CEN_A_BODY_NAME;
+  const isAlphaBFocused = state.selectedPlanetName === ALPHA_CEN_B_BODY_NAME;
   const showSolarLabels =
     state.cameraMode !== CameraMode.Earth || state.selectedPlanetName !== null;
 
   if (showSolarLabels || state.cam.lockToSun) {
-    if (isProximaFocused) {
+    if (isDistantStar) {
+      const distLabel = isProximaFocused ? '4.24 al' : '4.37 al';
       overlay.sunText.textContent =
         state.sun.phase === SolarPhase.MainSequence
-          ? 'Sistema Solar · 4.24 al'
-          : `Sistema Solar (${getSolarPhaseLabel(state.sun.phase)}) · 4.24 al`;
+          ? `Sistema Solar · ${distLabel}`
+          : `Sistema Solar (${getSolarPhaseLabel(state.sun.phase)}) · ${distLabel}`;
     } else if (state.sun.phase === SolarPhase.BlackHole) {
       overlay.sunText.textContent = 'Agujero Negro · 1.00 M☉';
     } else if (state.sun.phase === SolarPhase.Supernova) {
@@ -279,7 +314,7 @@ export function updateLabelsOverlay(
     overlay.sun.style.display = 'none';
   }
 
-  if (state.solar.engulfed || isProximaFocused) {
+  if (state.solar.engulfed || isDistantStar) {
     overlay.earth.style.display = 'none';
     overlay.moon.style.display = 'none';
     overlay.protoMoon.style.display = 'none';
@@ -383,7 +418,7 @@ export function updateLabelsOverlay(
         ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
         : 'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase';
     }
-    if (isProximaFocused || (!showSolarLabels && !isSelected) || body.engulfed) {
+    if (isDistantStar || (!showSolarLabels && !isSelected) || body.engulfed) {
       entry.root.style.display = 'none';
       continue;
     }
@@ -401,19 +436,23 @@ export function updateLabelsOverlay(
   const isSolar = state.cameraMode === CameraMode.Solar;
   const dist = state.cam.distance;
 
-  if (!isProximaFocused && isSolar && dist >= 480 && dist < 1900) {
+  if (!isDistantStar && isSolar && dist >= 480 && dist < 1900) {
     positionLabel(overlay.kuiper, ctx.deepSpace.kuiperLabelPos, ctx.camera, width, height, 0);
   } else {
     overlay.kuiper.style.display = 'none';
   }
 
-  if (!isProximaFocused && isSolar && dist >= 1100) {
+  if (!isDistantStar && isSolar && dist >= 1100) {
     positionLabel(overlay.oort, ctx.deepSpace.oortLabelPos, ctx.camera, width, height, 0);
   } else {
     overlay.oort.style.display = 'none';
   }
 
-  if (isProximaFocused || (isSolar && dist >= 750)) {
+  if (isDistantStar || (isSolar && dist >= 750)) {
+    overlay.proximaText.textContent =
+      isDistantStar && !isProximaFocused
+        ? 'Próxima Centauri'
+        : 'Próxima Centauri · 4.24 al';
     overlay.proximaText.className = isProximaFocused
       ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
       : 'text-[10px] font-mono-tech text-orange-200/90 tracking-wider uppercase';
@@ -423,10 +462,47 @@ export function updateLabelsOverlay(
       ctx.camera,
       width,
       height,
-      isProximaFocused ? 6.2 : 65
+      isProximaFocused ? 6.2 : isDistantStar ? 10 : 65
     );
   } else {
     overlay.proxima.style.display = 'none';
+  }
+
+  if (isDistantStar || (isSolar && dist >= 750)) {
+    overlay.alphaCenAText.textContent = isDistantStar
+      ? 'Alfa Centauri A'
+      : 'Alfa Centauri A+B · 4.37 al';
+    overlay.alphaCenAText.className = isAlphaAFocused
+      ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
+      : 'text-[10px] font-mono-tech text-amber-100/90 tracking-wider uppercase';
+    ctx.deepSpace.alphaCenAMesh.getWorldPosition(worldPosScratch);
+    positionLabel(
+      overlay.alphaCenA,
+      worldPosScratch,
+      ctx.camera,
+      width,
+      height,
+      isDistantStar ? 9.5 : 65
+    );
+  } else {
+    overlay.alphaCenA.style.display = 'none';
+  }
+
+  if (isDistantStar) {
+    overlay.alphaCenBText.className = isAlphaBFocused
+      ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
+      : 'text-[10px] font-mono-tech text-amber-200/90 tracking-wider uppercase';
+    ctx.deepSpace.alphaCenBMesh.getWorldPosition(worldPosScratch);
+    positionLabel(
+      overlay.alphaCenB,
+      worldPosScratch,
+      ctx.camera,
+      width,
+      height,
+      8.2
+    );
+  } else {
+    overlay.alphaCenB.style.display = 'none';
   }
 
   if (state.intruder.active) {

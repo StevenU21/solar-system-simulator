@@ -1,5 +1,10 @@
 import * as THREE from 'three';
-import { TIME_SCALES } from '../config/catalogs';
+import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
+  isDistantStarName,
+  TIME_SCALES
+} from '../config/catalogs';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import {
@@ -166,6 +171,9 @@ export function syncEarthClimateVisuals(
   state: SimulationState,
   force = false
 ): void {
+  if (isDistantStarName(state.selectedPlanetName)) {
+    return;
+  }
   const c = state.climate;
   const cache = getEarthTextureCache(ctx);
   const isCollided = state.status === OrbitStatus.Collided;
@@ -434,7 +442,19 @@ export function updateSceneTransforms(
   realDtSec = 1 / 60
 ): void {
   syncSolarVisuals(ctx, state, dtSec);
-  updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar, dtSec);
+  const isDistantStar = isDistantStarName(state.selectedPlanetName);
+  const isAlphaFocused =
+    state.selectedPlanetName === ALPHA_CEN_A_BODY_NAME ||
+    state.selectedPlanetName === ALPHA_CEN_B_BODY_NAME;
+  updateDeepSpace(
+    ctx.deepSpace,
+    state.cam.distance,
+    state.cameraMode === CameraMode.Solar,
+    dtSec,
+    state.daysElapsed,
+    isDistantStar && (state.orbitLines.planets || state.orbitLines.guides),
+    isAlphaFocused && state.orbitLines.guides
+  );
   ctx.sunMesh.rotation.y += 0.12 * dtSec;
   ctx.sunCoronaSprite.material.rotation += 0.048 * dtSec;
 

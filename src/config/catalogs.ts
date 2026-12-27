@@ -15,6 +15,16 @@ import {
 
 export const SUN_BODY_NAME = 'Sol';
 export const PROXIMA_BODY_NAME = 'Próxima Centauri';
+export const ALPHA_CEN_A_BODY_NAME = 'Alfa Centauri A';
+export const ALPHA_CEN_B_BODY_NAME = 'Alfa Centauri B';
+
+export function isDistantStarName(name: string | null): boolean {
+  return (
+    name === PROXIMA_BODY_NAME ||
+    name === ALPHA_CEN_A_BODY_NAME ||
+    name === ALPHA_CEN_B_BODY_NAME
+  );
+}
 
 export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
   Object.freeze({

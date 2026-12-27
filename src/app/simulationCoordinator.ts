@@ -1,7 +1,10 @@
 import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
   BODY_PRESETS,
   CAMERA_PRESETS,
   CLIMATE_SCENARIOS,
+  isDistantStarName,
   PROXIMA_BODY_NAME,
   SUN_BODY_NAME
 } from '../config/catalogs';
@@ -123,6 +126,7 @@ export function createSimulationCoordinator(
   };
 
   const selectCameraMode = (mode: CameraMode): void => {
+    const wasDistantStar = isDistantStarName(state.selectedPlanetName);
     state.selectedPlanetName = null;
     state.cameraMode = mode;
     if (mode !== CameraMode.Earth && state.cam.lockToSun) {
@@ -134,12 +138,41 @@ export function createSimulationCoordinator(
       VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS
     );
     syncCameraButtons(mode);
+    if (wasDistantStar) {
+      syncEarthClimateVisuals(sceneCtx, state, true);
+    }
     refreshTelemetry();
   };
 
   const selectPlanet = (planetName: string | null): void => {
     if (planetName === null) {
       selectCameraMode(CameraMode.Earth);
+      return;
+    }
+    const wasDistantStar = isDistantStarName(state.selectedPlanetName);
+    if (
+      planetName === ALPHA_CEN_A_BODY_NAME ||
+      planetName === ALPHA_CEN_B_BODY_NAME
+    ) {
+      const wasAlpha =
+        state.selectedPlanetName === ALPHA_CEN_A_BODY_NAME ||
+        state.selectedPlanetName === ALPHA_CEN_B_BODY_NAME;
+      state.selectedPlanetName = planetName;
+      state.cam.lockToSun = false;
+      syncSunLockButton(false);
+      if (!wasAlpha) {
+        const p = sceneCtx.deepSpace.alphaCenBarycenterPos;
+        state.cam.yaw = Math.atan2(p.x, p.z) + 0.35;
+        state.cam.pitch = 0.36;
+        state.cam.targetDistance = 58;
+      } else {
+        state.cam.targetDistance = Math.min(state.cam.targetDistance, 42);
+      }
+      refreshTelemetry();
+      showToast(
+        `Enfocando ${planetName} (4.37 al). Sistema binario de 79.9 años; acelera a Años/s para ver su órbita o pulsa 1 para volver.`,
+        ToastVariant.Info
+      );
       return;
     }
     if (planetName === PROXIMA_BODY_NAME) {
@@ -173,6 +206,9 @@ export function createSimulationCoordinator(
           state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS * 3.2
         );
       }
+      if (wasDistantStar) {
+        syncEarthClimateVisuals(sceneCtx, state, true);
+      }
       refreshTelemetry();
       showToast('Enfocando el Sol. Pulsa 1 para volver a la Tierra.', ToastVariant.Info);
       return;
@@ -190,6 +226,9 @@ export function createSimulationCoordinator(
     state.cam.lockToSun = false;
     syncSunLockButton(false);
     state.cam.targetDistance = Math.max(10, entity.config.visualRadius * 4.4);
+    if (wasDistantStar) {
+      syncEarthClimateVisuals(sceneCtx, state, true);
+    }
     syncPlanetInspectorControls(state);
     refreshTelemetry();
     showToast(`Enfocando ${planetName}. Pulsa 1 para volver a la Tierra.`, ToastVariant.Info);
@@ -413,7 +452,6 @@ export function createSimulationCoordinator(
       ejectSolarOrbit: () => {
         clearExperimentHighlight();
         applySolarEscapeImpulse(state);
-        selectCameraMode(CameraMode.Inner);
         showToast(
           'Impulso hiperbólico aplicado: la Tierra abandona la órbita solar.',
           ToastVariant.Danger

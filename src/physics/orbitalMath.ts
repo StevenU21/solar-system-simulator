@@ -511,3 +511,43 @@ export function computePlanetInspectorTelemetry(
     effectiveGravityG: config.surfaceGravityG * body.massMultiplier
   };
 }
+
+export interface AlphaCentauriOrbitSample {
+  aX: number;
+  aZ: number;
+  bX: number;
+  bZ: number;
+  separationAU: number;
+}
+
+export const ALPHA_CEN_PERIOD_YEARS = 79.91;
+export const ALPHA_CEN_ECCENTRICITY = 0.5179;
+export const ALPHA_CEN_SEMI_MAJOR_AU = 23.52;
+export const ALPHA_CEN_VISUAL_SEMI_MAJOR = 46;
+export const ALPHA_CEN_FRAC_A = 0.9092 / (1.0788 + 0.9092);
+export const ALPHA_CEN_FRAC_B = 1.0788 / (1.0788 + 0.9092);
+
+export function computeAlphaCentauriOrbit(
+  daysElapsed: number
+): AlphaCentauriOrbitSample {
+  const periodDays = ALPHA_CEN_PERIOD_YEARS * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
+  const twoPi = Math.PI * 2;
+  const meanAnomaly = (((daysElapsed / periodDays) * twoPi + 1.1) % twoPi + twoPi) % twoPi;
+  const e = ALPHA_CEN_ECCENTRICITY;
+  let E = meanAnomaly;
+  for (let i = 0; i < 5; i++) {
+    E -= (E - e * Math.sin(E) - meanAnomaly) / (1 - e * Math.cos(E));
+  }
+  const cosE = Math.cos(E);
+  const sinE = Math.sin(E);
+  const sqrtOneMinusE2 = Math.sqrt(1 - e * e);
+  const rx = ALPHA_CEN_VISUAL_SEMI_MAJOR * (cosE - e);
+  const rz = -ALPHA_CEN_VISUAL_SEMI_MAJOR * sqrtOneMinusE2 * sinE;
+  return {
+    aX: -rx * ALPHA_CEN_FRAC_A,
+    aZ: -rz * ALPHA_CEN_FRAC_A,
+    bX: rx * ALPHA_CEN_FRAC_B,
+    bZ: rz * ALPHA_CEN_FRAC_B,
+    separationAU: ALPHA_CEN_SEMI_MAJOR_AU * (1 - e * cosE)
+  };
+}

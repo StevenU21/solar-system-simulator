@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { VISUAL_SCALES } from '../config/constants';
+import {
+  ALPHA_CEN_ECCENTRICITY,
+  ALPHA_CEN_FRAC_A,
+  ALPHA_CEN_FRAC_B,
+  ALPHA_CEN_VISUAL_SEMI_MAJOR,
+  computeAlphaCentauriOrbit
+} from '../physics/orbitalMath';
 import { createSeededRandom } from '../utils/random';
 import { createPlanetTexture } from './textures/celestialTextures';
 import { createGlowSpriteTexture } from './textures/effectsTextures';
@@ -16,6 +23,14 @@ export interface DeepSpaceContext {
   proximaWorldPos: THREE.Vector3;
   proximaMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   proximaTexture: THREE.CanvasTexture;
+  alphaCenGroup: THREE.Group;
+  alphaCenBarycenterPos: THREE.Vector3;
+  alphaCenAMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  alphaCenBMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  alphaCenTexture: THREE.CanvasTexture;
+  alphaCenAOrbitLine: THREE.Line;
+  alphaCenBOrbitLine: THREE.Line;
+  alphaCenBarycenterMarker: THREE.Mesh;
   oortLabelPos: THREE.Vector3;
   kuiperLabelPos: THREE.Vector3;
   glowTexture: THREE.CanvasTexture;
@@ -505,18 +520,98 @@ export function createDeepSpace(
 
   makeStarSprite(proximaWorldPos, 0xff6b4a, 34, 0.85);
   makeStarSprite(proximaWorldPos, 0xffd6c7, 14, 0.62);
-  makeStarSprite(
-    proximaWorldPos.clone().add(new THREE.Vector3(-170, 95, -80)),
-    0xfff4d6,
-    44,
-    0.92
+
+  const alphaCenBarycenterPos = proximaWorldPos
+    .clone()
+    .add(new THREE.Vector3(-155, 85, -75));
+  const alphaCenGroup = new THREE.Group();
+  alphaCenGroup.position.copy(alphaCenBarycenterPos);
+  alphaCenGroup.rotation.set(0.26, 0.42, -0.14);
+  group.add(alphaCenGroup);
+
+  const alphaCenTexture = createPlanetTexture('sun');
+  const makeAttachedGlow = (
+    parent: THREE.Object3D,
+    colorHex: number,
+    scale: number,
+    opacity: number
+  ): void => {
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTexture,
+        color: colorHex,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity,
+        depthWrite: false
+      })
+    );
+    sprite.scale.set(scale, scale, 1);
+    parent.add(sprite);
+    starSprites.push(sprite);
+  };
+
+  const alphaCenAMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(6.2, 32, 32),
+    new THREE.MeshBasicMaterial({ map: alphaCenTexture, color: 0xfff1c4 })
   );
-  makeStarSprite(
-    proximaWorldPos.clone().add(new THREE.Vector3(-130, 70, -60)),
-    0xffca80,
-    30,
-    0.88
+  makeAttachedGlow(alphaCenAMesh, 0xfff4d6, 48, 0.82);
+  makeAttachedGlow(alphaCenAMesh, 0xffe0a3, 22, 0.55);
+  alphaCenGroup.add(alphaCenAMesh);
+
+  const alphaCenBMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(5.0, 32, 32),
+    new THREE.MeshBasicMaterial({ map: alphaCenTexture, color: 0xffb45c })
   );
+  makeAttachedGlow(alphaCenBMesh, 0xffca80, 34, 0.8);
+  makeAttachedGlow(alphaCenBMesh, 0xffa94d, 17, 0.55);
+  alphaCenGroup.add(alphaCenBMesh);
+
+  const createBinaryEllipseLine = (
+    scaleFactor: number,
+    sign: number,
+    colorHex: number
+  ): THREE.Line => {
+    const pts: THREE.Vector3[] = [];
+    const e = ALPHA_CEN_ECCENTRICITY;
+    const sqrtOneMinusE2 = Math.sqrt(1 - e * e);
+    const a = ALPHA_CEN_VISUAL_SEMI_MAJOR * scaleFactor;
+    for (let i = 0; i <= 128; i++) {
+      const E = (i / 128) * Math.PI * 2;
+      pts.push(
+        new THREE.Vector3(
+          sign * a * (Math.cos(E) - e),
+          0,
+          -sign * a * sqrtOneMinusE2 * Math.sin(E)
+        )
+      );
+    }
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.42
+      })
+    );
+    line.visible = false;
+    return line;
+  };
+
+  const alphaCenAOrbitLine = createBinaryEllipseLine(ALPHA_CEN_FRAC_A, -1, 0xfde68a);
+  const alphaCenBOrbitLine = createBinaryEllipseLine(ALPHA_CEN_FRAC_B, 1, 0xfdba74);
+  const alphaCenBarycenterMarker = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.65, 0),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a, wireframe: true })
+  );
+  alphaCenBarycenterMarker.visible = false;
+  alphaCenGroup.add(alphaCenAOrbitLine);
+  alphaCenGroup.add(alphaCenBOrbitLine);
+  alphaCenGroup.add(alphaCenBarycenterMarker);
+
+  const initialAlpha = computeAlphaCentauriOrbit(0);
+  alphaCenAMesh.position.set(initialAlpha.aX, 0, initialAlpha.aZ);
+  alphaCenBMesh.position.set(initialAlpha.bX, 0, initialAlpha.bZ);
 
   return {
     group,
@@ -532,6 +627,14 @@ export function createDeepSpace(
     proximaWorldPos,
     proximaMesh,
     proximaTexture,
+    alphaCenGroup,
+    alphaCenBarycenterPos,
+    alphaCenAMesh,
+    alphaCenBMesh,
+    alphaCenTexture,
+    alphaCenAOrbitLine,
+    alphaCenBOrbitLine,
+    alphaCenBarycenterMarker,
     oortLabelPos: new THREE.Vector3(-1320, 420, 620),
     kuiperLabelPos: new THREE.Vector3(
       -6.2 * VISUAL_SCALES.AU_TO_UNITS,
@@ -547,12 +650,25 @@ export function updateDeepSpace(
   ctx: DeepSpaceContext,
   cameraDistance: number,
   isSolarView: boolean,
-  dtSec = 0
+  dtSec = 0,
+  daysElapsed = 0,
+  showAlphaOrbits = false,
+  showAlphaBarycenter = false
 ): void {
   ctx.mainBeltGroup.rotation.y += 0.0108 * dtSec;
   ctx.kuiperBeltGroup.rotation.y += 0.0036 * dtSec;
   ctx.oortCloud.rotation.y += 0.0009 * dtSec;
   ctx.proximaMesh.rotation.y += 0.18 * dtSec;
+
+  const alphaOrbit = computeAlphaCentauriOrbit(daysElapsed);
+  ctx.alphaCenAMesh.position.set(alphaOrbit.aX, 0, alphaOrbit.aZ);
+  ctx.alphaCenBMesh.position.set(alphaOrbit.bX, 0, alphaOrbit.bZ);
+  ctx.alphaCenAMesh.rotation.y += 0.14 * dtSec;
+  ctx.alphaCenBMesh.rotation.y += 0.11 * dtSec;
+  ctx.alphaCenBarycenterMarker.rotation.y += 1.2 * dtSec;
+  ctx.alphaCenAOrbitLine.visible = showAlphaOrbits;
+  ctx.alphaCenBOrbitLine.visible = showAlphaOrbits;
+  ctx.alphaCenBarycenterMarker.visible = showAlphaBarycenter;
 
   const showOort = isSolarView && cameraDistance >= 750;
   ctx.oortCloud.visible = showOort;
@@ -572,6 +688,7 @@ export function refreshDeepSpaceTextures(
   const oldCube = ctx.milkyWayCube;
   const oldGlow = ctx.glowTexture;
   const oldProximaTex = ctx.proximaTexture;
+  const oldAlphaTex = ctx.alphaCenTexture;
 
   ctx.milkyWayCube = createMilkyWayCubeTexture();
   scene.background = ctx.milkyWayCube;
@@ -579,6 +696,12 @@ export function refreshDeepSpaceTextures(
   ctx.proximaTexture = createPlanetTexture('sun');
   ctx.proximaMesh.material.map = ctx.proximaTexture;
   ctx.proximaMesh.material.needsUpdate = true;
+
+  ctx.alphaCenTexture = createPlanetTexture('sun');
+  ctx.alphaCenAMesh.material.map = ctx.alphaCenTexture;
+  ctx.alphaCenAMesh.material.needsUpdate = true;
+  ctx.alphaCenBMesh.material.map = ctx.alphaCenTexture;
+  ctx.alphaCenBMesh.material.needsUpdate = true;
 
   for (const mat of ctx.dustMaterials) {
     mat.map = freshStarDot;
@@ -600,11 +723,13 @@ export function refreshDeepSpaceTextures(
   oldCube.dispose();
   oldGlow.dispose();
   oldProximaTex.dispose();
+  oldAlphaTex.dispose();
 }
 
 export function disposeDeepSpace(ctx: DeepSpaceContext): void {
   ctx.milkyWayCube.dispose();
   ctx.glowTexture.dispose();
   ctx.proximaTexture.dispose();
+  ctx.alphaCenTexture.dispose();
   disposeObjectTree(ctx.group);
 }

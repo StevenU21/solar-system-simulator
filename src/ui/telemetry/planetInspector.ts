@@ -1,11 +1,19 @@
 import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
+  isDistantStarName,
   PROXIMA_BODY_NAME,
   SOLAR_PLANETS,
   SUN_BODY_NAME
 } from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
 import { SolarPhase } from '../../config/enums';
-import { computePlanetInspectorTelemetry } from '../../physics/orbitalMath';
+import {
+  ALPHA_CEN_ECCENTRICITY,
+  ALPHA_CEN_PERIOD_YEARS,
+  computeAlphaCentauriOrbit,
+  computePlanetInspectorTelemetry
+} from '../../physics/orbitalMath';
 import { getSolarPhaseLabel } from '../../physics/solarEvolution';
 import { SimulationState } from '../../types/simulation';
 import { requireElement } from '../dom';
@@ -182,16 +190,21 @@ function syncSwitcherActiveState(selectedName: string): void {
   document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
     const target = btn.dataset.inspectPlanet;
     const isActive = target === selectedName;
-    const spanClass = target === PROXIMA_BODY_NAME ? 'col-span-3 ' : '';
     if (isActive) {
       btn.className =
-        `${spanClass}py-1 px-1.5 rounded-md text-[9px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition`;
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition';
+    } else if (target === ALPHA_CEN_A_BODY_NAME) {
+      btn.className =
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-100 bg-amber-300/[0.08] hover:bg-amber-300/20 border border-amber-200/25 transition';
+    } else if (target === ALPHA_CEN_B_BODY_NAME) {
+      btn.className =
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-100 bg-amber-500/[0.08] hover:bg-amber-500/20 border border-amber-400/25 transition';
     } else if (target === PROXIMA_BODY_NAME) {
       btn.className =
-        'col-span-3 py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-200 bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/35 transition';
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-200 bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/35 transition';
     } else if (target === SUN_BODY_NAME) {
       btn.className =
-        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-200 bg-amber-400/12 hover:bg-amber-400/22 border border-amber-300/35 transition';
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-200 bg-blue-300/[0.08] hover:bg-amber-400/20 border border-amber-300/25 transition';
     } else if (target === '__earth__') {
       btn.className =
         'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-[#bae6fd] bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/22 border border-[#5eb8ff]/35 transition';
@@ -200,6 +213,70 @@ function syncSwitcherActiveState(selectedName: string): void {
         'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition';
     }
   });
+}
+
+function renderAlphaCentauriInspector(
+  state: SimulationState,
+  isStarA: boolean
+): void {
+  const orbit = computeAlphaCentauriOrbit(state.daysElapsed);
+  const bodyName = isStarA ? ALPHA_CEN_A_BODY_NAME : ALPHA_CEN_B_BODY_NAME;
+
+  requireElement('earth-telemetry-shell').classList.add('hidden');
+  requireElement('planet-inspector-panel').classList.remove('hidden');
+  requireElement('pi-planet-controls').classList.add('hidden');
+
+  setMetricLabels('Distancia', 'Masa', 'Luminosidad', 'Temperatura', 'Radio', 'Separación A–B');
+
+  requireElement('pi-name').textContent = bodyName;
+  requireElement('pi-category').textContent = isStarA
+    ? 'Estrella amarilla (G2V) · Binaria'
+    : 'Estrella naranja (K1V) · Binaria';
+
+  const statusEl = requireElement('pi-status');
+  statusEl.textContent = isStarA ? 'G2V' : 'K1V';
+  statusEl.className = isStarA
+    ? 'text-[10px] font-mono-tech font-semibold text-amber-200'
+    : 'text-[10px] font-mono-tech font-semibold text-orange-300';
+
+  requireElement('pi-dist-au').textContent = '4.37 al';
+  requireElement('pi-dist-real').textContent = '~276,400 UA del Sol';
+
+  const massEl = requireElement('pi-temp');
+  massEl.textContent = isStarA ? '1.08 M☉' : '0.91 M☉';
+  massEl.className = isStarA
+    ? 'text-sm font-medium font-mono-tech text-amber-200 mt-0.5'
+    : 'text-sm font-medium font-mono-tech text-orange-300 mt-0.5';
+  requireElement('pi-temp-note').textContent = isStarA ? '~359,600 M⊕' : '~302,700 M⊕';
+
+  const lumEl = requireElement('pi-speed');
+  lumEl.textContent = isStarA ? '1.52× L☉' : '0.50× L☉';
+  lumEl.className = 'text-sm font-medium font-mono-tech text-slate-100 mt-0.5';
+  requireElement('pi-period').textContent = isStarA
+    ? 'Más brillante que el Sol'
+    : 'La mitad del brillo solar';
+
+  requireElement('pi-rot-speed').textContent = isStarA ? '5,517 °C' : '4,987 °C';
+  requireElement('pi-rot-period').textContent = isStarA
+    ? 'Fotosfera · ~5,790 K'
+    : 'Fotosfera · ~5,260 K';
+
+  requireElement('pi-ecc').textContent = isStarA ? '851,000 km' : '600,000 km';
+  requireElement('pi-mass-summary').textContent = isStarA
+    ? '1.22 R☉ · rotación ~22 d'
+    : '0.86 R☉ · rotación ~38 d';
+
+  requireElement('pi-gravity').textContent = `${orbit.separationAU.toFixed(1)} UA`;
+  requireElement('pi-radius-val').textContent =
+    `Periodo ${ALPHA_CEN_PERIOD_YEARS.toFixed(1)} a · e=${ALPHA_CEN_ECCENTRICITY.toFixed(2)}`;
+
+  requireElement('pi-live-note').textContent =
+    'Sistema binario real sin planetas simulados: A y B orbitan su baricentro entre 11.2 UA (Saturno) y 35.6 UA (Neptuno). Acelera a Años/s para observarlas bailar o clica en Sistema Solar para volver.';
+  requireElement('pi-fact').textContent = isStarA
+    ? 'Alfa Centauri A es casi gemela de nuestro Sol; al morir pasará por Gigante Roja y Nebulosa Planetaria visible desde la Tierra.'
+    : 'Juntas, A y B brillan como la tercera estrella más luminosa del cielo terrestre. Próxima Centauri orbita mucho más lejos (~13,000 UA).';
+
+  syncSwitcherActiveState(bodyName);
 }
 
 function renderProximaInspector(): void {
@@ -321,7 +398,7 @@ function renderSunInspector(state: SimulationState): void {
 
 export function syncPlanetInspectorControls(state: SimulationState): void {
   const name = state.selectedPlanetName;
-  if (!name || name === SUN_BODY_NAME || name === PROXIMA_BODY_NAME) {
+  if (!name || name === SUN_BODY_NAME || isDistantStarName(name)) {
     return;
   }
   const body = state.solarPlanets.find((item) => item.name === name);
@@ -345,6 +422,16 @@ export function renderPlanetInspector(state: SimulationState): void {
   if (!name) {
     earthShell.classList.remove('hidden');
     inspectorPanel.classList.add('hidden');
+    return;
+  }
+
+  if (name === ALPHA_CEN_A_BODY_NAME) {
+    renderAlphaCentauriInspector(state, true);
+    return;
+  }
+
+  if (name === ALPHA_CEN_B_BODY_NAME) {
+    renderAlphaCentauriInspector(state, false);
     return;
   }
 

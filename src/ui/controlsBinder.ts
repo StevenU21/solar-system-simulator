@@ -1,4 +1,6 @@
 import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
   EXPERIMENTS,
   PROXIMA_BODY_NAME,
   SOLAR_PLANETS,
@@ -196,7 +198,7 @@ function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSigna
   sunBtn.type = 'button';
   sunBtn.dataset.inspectPlanet = SUN_BODY_NAME;
   sunBtn.className =
-    'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-200 bg-amber-400/12 hover:bg-amber-400/22 border border-amber-300/35 transition';
+    'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-200 bg-blue-300/[0.08] hover:bg-amber-400/20 border border-amber-300/25 transition';
   sunBtn.textContent = SUN_BODY_NAME;
   sunBtn.addEventListener(
     'click',
@@ -225,18 +227,39 @@ function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSigna
     container.appendChild(btn);
   }
 
-  const proximaBtn = document.createElement('button');
-  proximaBtn.type = 'button';
-  proximaBtn.dataset.inspectPlanet = PROXIMA_BODY_NAME;
-  proximaBtn.className =
-    'col-span-3 py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-200 bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/35 transition';
-  proximaBtn.textContent = 'Próxima Centauri · 4.24 al';
-  proximaBtn.addEventListener(
-    'click',
-    () => actions.planetInspector.select(PROXIMA_BODY_NAME),
-    { signal }
-  );
-  container.appendChild(proximaBtn);
+  const starButtons: Array<{ name: string; label: string; idleClass: string }> = [
+    {
+      name: ALPHA_CEN_A_BODY_NAME,
+      label: 'Alfa Cen A',
+      idleClass:
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-100 bg-amber-300/[0.08] hover:bg-amber-300/20 border border-amber-200/25 transition'
+    },
+    {
+      name: ALPHA_CEN_B_BODY_NAME,
+      label: 'Alfa Cen B',
+      idleClass:
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-100 bg-amber-500/[0.08] hover:bg-amber-500/20 border border-amber-400/25 transition'
+    },
+    {
+      name: PROXIMA_BODY_NAME,
+      label: 'Próxima',
+      idleClass:
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-200 bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/35 transition'
+    }
+  ];
+  for (const item of starButtons) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.inspectPlanet = item.name;
+    btn.className = item.idleClass;
+    btn.textContent = item.label;
+    btn.addEventListener(
+      'click',
+      () => actions.planetInspector.select(item.name),
+      { signal }
+    );
+    container.appendChild(btn);
+  }
 }
 
 export function bindControls(actions: ControlActions): () => void {

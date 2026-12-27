@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { PROXIMA_BODY_NAME, SUN_BODY_NAME } from '../config/catalogs';
+import {
+  ALPHA_CEN_A_BODY_NAME,
+  ALPHA_CEN_B_BODY_NAME,
+  isDistantStarName,
+  PROXIMA_BODY_NAME,
+  SUN_BODY_NAME
+} from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, SolarPhase } from '../config/enums';
 import { SimulationState } from '../types/simulation';
@@ -20,6 +26,10 @@ export function updateCameraTransform(
   const focus = cameraFocusScratch.set(0, 0, 0);
   if (state.selectedPlanetName === PROXIMA_BODY_NAME) {
     focus.copy(ctx.deepSpace.proximaWorldPos);
+  } else if (state.selectedPlanetName === ALPHA_CEN_A_BODY_NAME) {
+    ctx.deepSpace.alphaCenAMesh.getWorldPosition(focus);
+  } else if (state.selectedPlanetName === ALPHA_CEN_B_BODY_NAME) {
+    ctx.deepSpace.alphaCenBMesh.getWorldPosition(focus);
   } else if (state.selectedPlanetName === SUN_BODY_NAME) {
     if (
       state.sun.phase !== SolarPhase.BlackHole &&
@@ -112,24 +122,40 @@ export function bindCameraInputs(
         });
       }
     }
-    const isProximaFocused = state.selectedPlanetName === PROXIMA_BODY_NAME;
+    const isDistantStar = isDistantStarName(state.selectedPlanetName);
     raycastCandidates.push({
       object: ctx.deepSpace.proximaMesh,
       planetName: PROXIMA_BODY_NAME
     });
+    raycastCandidates.push({
+      object: ctx.deepSpace.alphaCenAMesh,
+      planetName: ALPHA_CEN_A_BODY_NAME
+    });
+    raycastCandidates.push({
+      object: ctx.deepSpace.alphaCenBMesh,
+      planetName: ALPHA_CEN_B_BODY_NAME
+    });
     screenCandidates.push({ object: ctx.sunMesh, planetName: SUN_BODY_NAME });
     if (
-      isProximaFocused ||
+      isDistantStar ||
       (state.cameraMode === CameraMode.Solar && state.cam.distance >= 700)
     ) {
       screenCandidates.push({
         object: ctx.deepSpace.proximaMesh,
         planetName: PROXIMA_BODY_NAME
       });
+      screenCandidates.push({
+        object: ctx.deepSpace.alphaCenAMesh,
+        planetName: ALPHA_CEN_A_BODY_NAME
+      });
+      screenCandidates.push({
+        object: ctx.deepSpace.alphaCenBMesh,
+        planetName: ALPHA_CEN_B_BODY_NAME
+      });
     }
     if (!state.solar.engulfed) {
       raycastCandidates.push({ object: ctx.earthMesh, planetName: null });
-      if (!isProximaFocused) {
+      if (!isDistantStar) {
         screenCandidates.push({ object: ctx.earthMesh, planetName: null });
       }
     }
@@ -140,7 +166,7 @@ export function bindCameraInputs(
           planetName: ctx.planets[i].config.name
         };
         raycastCandidates.push(entry);
-        if (!isProximaFocused) {
+        if (!isDistantStar) {
           screenCandidates.push(entry);
         }
       }

@@ -213,7 +213,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
   };
 
   const handleEarthEngulfed = (): void => {
-    if (state.cameraMode === CameraMode.Earth) {
+    if (state.selectedPlanetName === null && state.cameraMode === CameraMode.Earth) {
       core.selectCameraMode(CameraMode.Inner);
     }
     core.refreshTelemetry();
@@ -301,9 +301,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     if (state.speedMultiplier < 1.5) {
       state.speedMultiplier = 1.5;
     }
-    if (state.cameraMode === CameraMode.Earth) {
-      core.selectCameraMode(CameraMode.Inner);
-    }
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncEventButtons(state);
@@ -325,9 +322,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     }
     if (state.speedMultiplier < 1.2) {
       state.speedMultiplier = 1.5;
-    }
-    if (state.cameraMode === CameraMode.Earth) {
-      core.selectCameraMode(CameraMode.Solar);
     }
     syncPlayPauseButton(false);
     syncTimeControls(state);
@@ -354,9 +348,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     }
     if (state.speedMultiplier < 1.5) {
       state.speedMultiplier = 1.5;
-    }
-    if (state.cameraMode === CameraMode.Earth) {
-      core.selectCameraMode(CameraMode.Inner);
     }
     syncPlayPauseButton(false);
     syncTimeControls(state);
@@ -386,7 +377,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     state.paused = false;
     state.timeScale = TimeScale.Days;
     state.speedMultiplier = 1.0;
-    core.selectCameraMode(CameraMode.Earth);
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncEventButtons(state);
@@ -418,7 +408,9 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     core.clearExperimentHighlight();
     visuals.byId.solarStorm.clear();
     launchSolarStorm(state);
-    applySolarStormView();
+    state.paused = false;
+    syncPlayPauseButton(false);
+    syncSolarStormButton(true);
     syncEventButtons(state);
     core.refreshTelemetry();
     if (!state.magneticFieldEnabled) {
@@ -441,9 +433,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     state.paused = false;
     state.timeScale = TimeScale.Months;
     state.speedMultiplier = 0.8;
-    if (state.cameraMode === CameraMode.Earth) {
-      core.selectCameraMode(CameraMode.Inner);
-    }
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncEventButtons(state);
@@ -466,7 +455,6 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     state.paused = false;
     state.timeScale = TimeScale.Months;
     state.speedMultiplier = 1.5;
-    core.selectCameraMode(CameraMode.Inner);
     syncPlayPauseButton(false);
     syncTimeControls(state);
     syncEventButtons(state);

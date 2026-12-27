@@ -61,6 +61,7 @@ import { createSolarStormVisuals } from './rendering/solarStormVisuals';
 import { createSupernovaVisuals } from './rendering/supernovaVisuals';
 import { createVisualLayerRegistry } from './rendering/visualLayer';
 import { createInitialSimulationState } from './state/simulationState';
+import { bindAndroidNativeBridge } from './platform/androidBridge';
 import {
   bindControls,
   syncBloomButton,
@@ -157,6 +158,12 @@ function bootstrap(): () => void {
   });
 
   const controlsHandle = bindControls(coordinator.controlActions);
+  const unbindAndroidNative = bindAndroidNativeBridge({
+    isMobileSheetOpen: controlsHandle.isMobileSheetOpen,
+    closeMobileSheets: controlsHandle.closeMobileSheets,
+    hasSelectedBody: () => state.selectedPlanetName !== null,
+    returnToEarth: () => coordinator.selectPlanet(null)
+  });
   const unbindCamera = bindCameraInputs(
     sceneCtx,
     state,
@@ -359,6 +366,7 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    unbindAndroidNative();
     controlsHandle.dispose();
     unbindCamera();
     visualAbortController.abort();

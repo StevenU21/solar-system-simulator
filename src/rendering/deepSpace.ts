@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VISUAL_SCALES } from '../config/constants';
 import { createSeededRandom } from '../utils/random';
+import { createPlanetTexture } from './textures/celestialTextures';
 import { createGlowSpriteTexture } from './textures/effectsTextures';
 import { disposeObjectTree } from './visualLayer';
 
@@ -13,6 +14,8 @@ export interface DeepSpaceContext {
   oortMaterial: THREE.PointsMaterial;
   dustMaterials: THREE.PointsMaterial[];
   proximaWorldPos: THREE.Vector3;
+  proximaMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  proximaTexture: THREE.CanvasTexture;
   oortLabelPos: THREE.Vector3;
   kuiperLabelPos: THREE.Vector3;
   glowTexture: THREE.CanvasTexture;
@@ -492,8 +495,16 @@ export function createDeepSpace(
     return sprite;
   };
 
-  makeStarSprite(proximaWorldPos, 0xff6b4a, 34, 0.9);
-  makeStarSprite(proximaWorldPos, 0xffd6c7, 12, 1.0);
+  const proximaTexture = createPlanetTexture('sun');
+  const proximaMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(3.8, 32, 32),
+    new THREE.MeshBasicMaterial({ map: proximaTexture, color: 0xff5a36 })
+  );
+  proximaMesh.position.copy(proximaWorldPos);
+  group.add(proximaMesh);
+
+  makeStarSprite(proximaWorldPos, 0xff6b4a, 34, 0.85);
+  makeStarSprite(proximaWorldPos, 0xffd6c7, 14, 0.62);
   makeStarSprite(
     proximaWorldPos.clone().add(new THREE.Vector3(-170, 95, -80)),
     0xfff4d6,
@@ -519,6 +530,8 @@ export function createDeepSpace(
       kuiperDust.material as THREE.PointsMaterial
     ],
     proximaWorldPos,
+    proximaMesh,
+    proximaTexture,
     oortLabelPos: new THREE.Vector3(-1320, 420, 620),
     kuiperLabelPos: new THREE.Vector3(
       -6.2 * VISUAL_SCALES.AU_TO_UNITS,
@@ -539,6 +552,7 @@ export function updateDeepSpace(
   ctx.mainBeltGroup.rotation.y += 0.0108 * dtSec;
   ctx.kuiperBeltGroup.rotation.y += 0.0036 * dtSec;
   ctx.oortCloud.rotation.y += 0.0009 * dtSec;
+  ctx.proximaMesh.rotation.y += 0.18 * dtSec;
 
   const showOort = isSolarView && cameraDistance >= 750;
   ctx.oortCloud.visible = showOort;
@@ -557,9 +571,14 @@ export function refreshDeepSpaceTextures(
 ): void {
   const oldCube = ctx.milkyWayCube;
   const oldGlow = ctx.glowTexture;
+  const oldProximaTex = ctx.proximaTexture;
 
   ctx.milkyWayCube = createMilkyWayCubeTexture();
   scene.background = ctx.milkyWayCube;
+
+  ctx.proximaTexture = createPlanetTexture('sun');
+  ctx.proximaMesh.material.map = ctx.proximaTexture;
+  ctx.proximaMesh.material.needsUpdate = true;
 
   for (const mat of ctx.dustMaterials) {
     mat.map = freshStarDot;
@@ -580,10 +599,12 @@ export function refreshDeepSpaceTextures(
 
   oldCube.dispose();
   oldGlow.dispose();
+  oldProximaTex.dispose();
 }
 
 export function disposeDeepSpace(ctx: DeepSpaceContext): void {
   ctx.milkyWayCube.dispose();
   ctx.glowTexture.dispose();
+  ctx.proximaTexture.dispose();
   disposeObjectTree(ctx.group);
 }

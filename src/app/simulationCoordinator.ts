@@ -2,6 +2,7 @@ import {
   BODY_PRESETS,
   CAMERA_PRESETS,
   CLIMATE_SCENARIOS,
+  PROXIMA_BODY_NAME,
   SUN_BODY_NAME
 } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
@@ -139,6 +140,21 @@ export function createSimulationCoordinator(
   const selectPlanet = (planetName: string | null): void => {
     if (planetName === null) {
       selectCameraMode(CameraMode.Earth);
+      return;
+    }
+    if (planetName === PROXIMA_BODY_NAME) {
+      state.selectedPlanetName = PROXIMA_BODY_NAME;
+      state.cam.lockToSun = false;
+      syncSunLockButton(false);
+      const p = sceneCtx.deepSpace.proximaWorldPos;
+      state.cam.yaw = Math.atan2(p.x, p.z) + 0.24;
+      state.cam.pitch = 0.16;
+      state.cam.targetDistance = 22;
+      refreshTelemetry();
+      showToast(
+        'Enfocando Próxima Centauri (4.24 al). Mira el fondo para ver nuestro Sistema Solar o pulsa 1 para volver a la Tierra.',
+        ToastVariant.Info
+      );
       return;
     }
     if (planetName === SUN_BODY_NAME) {

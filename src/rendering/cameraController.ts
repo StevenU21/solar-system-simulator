@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SUN_BODY_NAME } from '../config/catalogs';
+import { PROXIMA_BODY_NAME, SUN_BODY_NAME } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, SolarPhase } from '../config/enums';
 import { SimulationState } from '../types/simulation';
@@ -18,7 +18,9 @@ export function updateCameraTransform(
   const zoomAlpha = dtSec > 0 ? 1 - Math.exp(-7.7 * dtSec) : 0;
   state.cam.distance += (state.cam.targetDistance - state.cam.distance) * zoomAlpha;
   const focus = cameraFocusScratch.set(0, 0, 0);
-  if (state.selectedPlanetName === SUN_BODY_NAME) {
+  if (state.selectedPlanetName === PROXIMA_BODY_NAME) {
+    focus.copy(ctx.deepSpace.proximaWorldPos);
+  } else if (state.selectedPlanetName === SUN_BODY_NAME) {
     if (
       state.sun.phase !== SolarPhase.BlackHole &&
       state.sun.phase !== SolarPhase.NeutronStar
@@ -110,10 +112,26 @@ export function bindCameraInputs(
         });
       }
     }
+    const isProximaFocused = state.selectedPlanetName === PROXIMA_BODY_NAME;
+    raycastCandidates.push({
+      object: ctx.deepSpace.proximaMesh,
+      planetName: PROXIMA_BODY_NAME
+    });
     screenCandidates.push({ object: ctx.sunMesh, planetName: SUN_BODY_NAME });
+    if (
+      isProximaFocused ||
+      (state.cameraMode === CameraMode.Solar && state.cam.distance >= 700)
+    ) {
+      screenCandidates.push({
+        object: ctx.deepSpace.proximaMesh,
+        planetName: PROXIMA_BODY_NAME
+      });
+    }
     if (!state.solar.engulfed) {
       raycastCandidates.push({ object: ctx.earthMesh, planetName: null });
-      screenCandidates.push({ object: ctx.earthMesh, planetName: null });
+      if (!isProximaFocused) {
+        screenCandidates.push({ object: ctx.earthMesh, planetName: null });
+      }
     }
     for (let i = 0; i < ctx.planets.length; i++) {
       if (!state.solarPlanets[i].engulfed) {
@@ -122,7 +140,9 @@ export function bindCameraInputs(
           planetName: ctx.planets[i].config.name
         };
         raycastCandidates.push(entry);
-        screenCandidates.push(entry);
+        if (!isProximaFocused) {
+          screenCandidates.push(entry);
+        }
       }
     }
 

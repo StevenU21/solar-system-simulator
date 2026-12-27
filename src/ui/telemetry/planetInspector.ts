@@ -1,4 +1,8 @@
-import { SOLAR_PLANETS, SUN_BODY_NAME } from '../../config/catalogs';
+import {
+  PROXIMA_BODY_NAME,
+  SOLAR_PLANETS,
+  SUN_BODY_NAME
+} from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
 import { SolarPhase } from '../../config/enums';
 import { computePlanetInspectorTelemetry } from '../../physics/orbitalMath';
@@ -178,9 +182,13 @@ function syncSwitcherActiveState(selectedName: string): void {
   document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
     const target = btn.dataset.inspectPlanet;
     const isActive = target === selectedName;
+    const spanClass = target === PROXIMA_BODY_NAME ? 'col-span-3 ' : '';
     if (isActive) {
       btn.className =
-        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition';
+        `${spanClass}py-1 px-1.5 rounded-md text-[9px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition`;
+    } else if (target === PROXIMA_BODY_NAME) {
+      btn.className =
+        'col-span-3 py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-200 bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/35 transition';
     } else if (target === SUN_BODY_NAME) {
       btn.className =
         'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-200 bg-amber-400/12 hover:bg-amber-400/22 border border-amber-300/35 transition';
@@ -192,6 +200,50 @@ function syncSwitcherActiveState(selectedName: string): void {
         'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition';
     }
   });
+}
+
+function renderProximaInspector(): void {
+  requireElement('earth-telemetry-shell').classList.add('hidden');
+  requireElement('planet-inspector-panel').classList.remove('hidden');
+  requireElement('pi-planet-controls').classList.add('hidden');
+
+  setMetricLabels('Distancia', 'Masa', 'Luminosidad', 'Temperatura', 'Radio', 'Gravedad');
+
+  requireElement('pi-name').textContent = PROXIMA_BODY_NAME;
+  requireElement('pi-category').textContent = 'Estrella enana roja (M5.5Ve)';
+
+  const statusEl = requireElement('pi-status');
+  statusEl.textContent = 'Enana Roja';
+  statusEl.className = 'text-[10px] font-mono-tech font-semibold text-orange-300';
+
+  requireElement('pi-dist-au').textContent = '4.24 al';
+  requireElement('pi-dist-real').textContent = '~268,770 UA del Sol';
+
+  const massEl = requireElement('pi-temp');
+  massEl.textContent = '0.12 M☉';
+  massEl.className = 'text-sm font-medium font-mono-tech text-orange-300 mt-0.5';
+  requireElement('pi-temp-note').textContent = '~40,600 M⊕';
+
+  const lumEl = requireElement('pi-speed');
+  lumEl.textContent = '0.0017× L☉';
+  lumEl.className = 'text-sm font-medium font-mono-tech text-slate-100 mt-0.5';
+  requireElement('pi-period').textContent = 'Invisible a simple vista';
+
+  requireElement('pi-rot-speed').textContent = '2,770 °C';
+  requireElement('pi-rot-period').textContent = 'Fotosfera · ~3,042 K';
+
+  requireElement('pi-ecc').textContent = '107,280 km';
+  requireElement('pi-mass-summary').textContent = '0.154 R☉ · ~1.5× Júpiter';
+
+  requireElement('pi-gravity').textContent = '~150 g';
+  requireElement('pi-radius-val').textContent = 'Rotación: ~83 días';
+
+  requireElement('pi-live-note').textContent =
+    'Estrella más cercana al Sol (sistema Alfa Centauri). Aquí no hay planetas simulados: gira la cámara para ver nuestro Sistema Solar a lo lejos y haz clic en él para regresar.';
+  requireElement('pi-fact').textContent =
+    'Al ser una enana roja de baja masa quema su hidrógeno muy lentamente: vivirá unos 4 billones de años. En la realidad la orbita el exoplaneta Próxima b.';
+
+  syncSwitcherActiveState(PROXIMA_BODY_NAME);
 }
 
 function renderSunInspector(state: SimulationState): void {
@@ -269,7 +321,7 @@ function renderSunInspector(state: SimulationState): void {
 
 export function syncPlanetInspectorControls(state: SimulationState): void {
   const name = state.selectedPlanetName;
-  if (!name || name === SUN_BODY_NAME) {
+  if (!name || name === SUN_BODY_NAME || name === PROXIMA_BODY_NAME) {
     return;
   }
   const body = state.solarPlanets.find((item) => item.name === name);
@@ -293,6 +345,11 @@ export function renderPlanetInspector(state: SimulationState): void {
   if (!name) {
     earthShell.classList.remove('hidden');
     inspectorPanel.classList.add('hidden');
+    return;
+  }
+
+  if (name === PROXIMA_BODY_NAME) {
+    renderProximaInspector();
     return;
   }
 

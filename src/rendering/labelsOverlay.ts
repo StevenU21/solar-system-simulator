@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { SOLAR_PLANETS, SUN_BODY_NAME } from '../config/catalogs';
+import { PROXIMA_BODY_NAME, SOLAR_PLANETS, SUN_BODY_NAME } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { isAtmosphereVacuum } from '../physics/climateEngine';
+import { getSolarPhaseLabel } from '../physics/solarEvolution';
 import { SimulationState } from '../types/simulation';
 import { AsteroidImpactVisuals } from './asteroidImpactVisuals';
 import { CollisionEffectsState } from './collisionEffects';
@@ -26,6 +27,7 @@ export interface LabelsOverlay {
   kuiper: HTMLDivElement;
   oort: HTMLDivElement;
   proxima: HTMLDivElement;
+  proximaText: HTMLSpanElement;
   intruder: HTMLDivElement;
   dinoAsteroid: HTMLDivElement;
   cme: HTMLDivElement;
@@ -121,7 +123,8 @@ export function createLabelsOverlay(
   const proxima = createLabelElement(
     'Próxima Centauri · 4.24 al',
     'w-1.5 h-1.5 rounded-full bg-orange-400',
-    'text-[10px] font-mono-tech text-orange-200/90 tracking-wider uppercase'
+    'text-[10px] font-mono-tech text-orange-200/90 tracking-wider uppercase',
+    onSelectBody ? () => onSelectBody(PROXIMA_BODY_NAME) : undefined
   );
   container.appendChild(proxima.root);
 
@@ -181,6 +184,7 @@ export function createLabelsOverlay(
     kuiper: kuiper.root,
     oort: oort.root,
     proxima: proxima.root,
+    proximaText: proxima.textSpan,
     intruder: intruder.root,
     dinoAsteroid: dinoAsteroid.root,
     cme: cme.root,
@@ -232,11 +236,17 @@ export function updateLabelsOverlay(
   overlay.container.style.display = 'block';
   const width = window.innerWidth;
   const height = window.innerHeight;
+  const isProximaFocused = state.selectedPlanetName === PROXIMA_BODY_NAME;
   const showSolarLabels =
     state.cameraMode !== CameraMode.Earth || state.selectedPlanetName !== null;
 
   if (showSolarLabels || state.cam.lockToSun) {
-    if (state.sun.phase === SolarPhase.BlackHole) {
+    if (isProximaFocused) {
+      overlay.sunText.textContent =
+        state.sun.phase === SolarPhase.MainSequence
+          ? 'Sistema Solar · 4.24 al'
+          : `Sistema Solar (${getSolarPhaseLabel(state.sun.phase)}) · 4.24 al`;
+    } else if (state.sun.phase === SolarPhase.BlackHole) {
       overlay.sunText.textContent = 'Agujero Negro · 1.00 M☉';
     } else if (state.sun.phase === SolarPhase.Supernova) {
       overlay.sunText.textContent = 'Supernova';
@@ -269,7 +279,7 @@ export function updateLabelsOverlay(
     overlay.sun.style.display = 'none';
   }
 
-  if (state.solar.engulfed) {
+  if (state.solar.engulfed || isProximaFocused) {
     overlay.earth.style.display = 'none';
     overlay.moon.style.display = 'none';
     overlay.protoMoon.style.display = 'none';
@@ -373,7 +383,7 @@ export function updateLabelsOverlay(
         ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
         : 'text-[10px] font-mono-tech text-slate-300 tracking-wider uppercase';
     }
-    if ((!showSolarLabels && !isSelected) || body.engulfed) {
+    if (isProximaFocused || (!showSolarLabels && !isSelected) || body.engulfed) {
       entry.root.style.display = 'none';
       continue;
     }
@@ -391,20 +401,30 @@ export function updateLabelsOverlay(
   const isSolar = state.cameraMode === CameraMode.Solar;
   const dist = state.cam.distance;
 
-  if (isSolar && dist >= 480 && dist < 1900) {
+  if (!isProximaFocused && isSolar && dist >= 480 && dist < 1900) {
     positionLabel(overlay.kuiper, ctx.deepSpace.kuiperLabelPos, ctx.camera, width, height, 0);
   } else {
     overlay.kuiper.style.display = 'none';
   }
 
-  if (isSolar && dist >= 1100) {
+  if (!isProximaFocused && isSolar && dist >= 1100) {
     positionLabel(overlay.oort, ctx.deepSpace.oortLabelPos, ctx.camera, width, height, 0);
   } else {
     overlay.oort.style.display = 'none';
   }
 
-  if (isSolar && dist >= 900) {
-    positionLabel(overlay.proxima, ctx.deepSpace.proximaWorldPos, ctx.camera, width, height, 65);
+  if (isProximaFocused || (isSolar && dist >= 750)) {
+    overlay.proximaText.className = isProximaFocused
+      ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
+      : 'text-[10px] font-mono-tech text-orange-200/90 tracking-wider uppercase';
+    positionLabel(
+      overlay.proxima,
+      ctx.deepSpace.proximaWorldPos,
+      ctx.camera,
+      width,
+      height,
+      isProximaFocused ? 6.2 : 65
+    );
   } else {
     overlay.proxima.style.display = 'none';
   }

@@ -1,4 +1,9 @@
-import { EXPERIMENTS, SOLAR_PLANETS, SUN_BODY_NAME } from '../config/catalogs';
+import {
+  EXPERIMENTS,
+  PROXIMA_BODY_NAME,
+  SOLAR_PLANETS,
+  SUN_BODY_NAME
+} from '../config/catalogs';
 import {
   BodyPresetId,
   CameraMode,
@@ -219,6 +224,19 @@ function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSigna
     btn.addEventListener('click', () => actions.planetInspector.select(planet.name), { signal });
     container.appendChild(btn);
   }
+
+  const proximaBtn = document.createElement('button');
+  proximaBtn.type = 'button';
+  proximaBtn.dataset.inspectPlanet = PROXIMA_BODY_NAME;
+  proximaBtn.className =
+    'col-span-3 py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-orange-200 bg-orange-500/12 hover:bg-orange-500/22 border border-orange-400/35 transition';
+  proximaBtn.textContent = 'Próxima Centauri · 4.24 al';
+  proximaBtn.addEventListener(
+    'click',
+    () => actions.planetInspector.select(PROXIMA_BODY_NAME),
+    { signal }
+  );
+  container.appendChild(proximaBtn);
 }
 
 export function bindControls(actions: ControlActions): () => void {

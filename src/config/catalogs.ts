@@ -14,6 +14,7 @@ import {
 } from './enums';
 
 export const SUN_BODY_NAME = 'Sol';
+export const PROXIMA_BODY_NAME = 'Próxima Centauri';
 
 export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
   Object.freeze({

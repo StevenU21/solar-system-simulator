@@ -65,15 +65,12 @@ export function getActiveMoonMassEarthUnits(state: SimulationState): number {
 
 export function getBinaryMuKm3PerDay2(state: SimulationState): number {
   const totalMass = state.earthMass + getActiveMoonMassEarthUnits(state);
-  return state.gravityMultiplier * totalMass * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
+  return totalMass * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
 }
 
 export function getSolarAngularVelocityRadPerDay(state: SimulationState): number {
   const rAU = Math.max(0.045, state.solar.rAU);
-  const muSun =
-    state.gravityMultiplier *
-    state.sun.massSolar *
-    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const muSun = state.sun.massSolar * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   return Math.sqrt(muSun / (rAU * rAU * rAU));
 }
 
@@ -128,12 +125,12 @@ export function computeTidalMultiplier(
       getProtoMoonMassEarthUnits(state) / PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
     const protoDistDL = getProtoMoonDistanceKm(state) / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
     return (
-      (state.gravityMultiplier * massRatio * state.earthRadius) /
+      (massRatio * state.earthRadius) /
       Math.pow(Math.max(0.08, protoDistDL), 3)
     );
   }
   return (
-    (state.gravityMultiplier * state.moonMassMultiplier * state.earthRadius) /
+    (state.moonMassMultiplier * state.earthRadius) /
     Math.pow(Math.max(0.2, currentDistanceDL), 3)
   );
 }
@@ -376,8 +373,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const currentDistanceDL = currentDistanceKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
   const hillOccupancyPct = (currentDistanceKm / Math.max(1, hillRadiusKm)) * 100;
 
-  const activeMu =
-    state.gravityMultiplier * totalMass * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
+  const activeMu = totalMass * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
   const orbitalPeriodDays = collidedNoMoon
     ? 0
     : 2 * Math.PI * Math.sqrt(Math.pow(currentDistanceKm, 3) / Math.max(1e6, activeMu));
@@ -387,8 +383,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     ? 0
     : currentDistanceKm * (moonMass / Math.max(1e-6, totalMass));
 
-  const earthSurfaceGravityRel =
-    state.gravityMultiplier * (primaryMass / (state.earthRadius * state.earthRadius));
+  const earthSurfaceGravityRel = primaryMass / (state.earthRadius * state.earthRadius);
   const earthDensityGcm3 =
     PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 * (primaryMass / Math.pow(state.earthRadius, 3));
 
@@ -398,7 +393,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const moonRadiusEarth = moonRadiusKm / PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
   const moonSurfaceGravityRel = collidedNoMoon
     ? 0
-    : state.gravityMultiplier * (moonMass / (moonRadiusEarth * moonRadiusEarth));
+    : moonMass / (moonRadiusEarth * moonRadiusEarth);
   const moonDensityGcm3 = collidedNoMoon
     ? 0
     : PHYSICS_CONSTANTS.EARTH_MEAN_DENSITY_GCM3 * (moonMass / Math.pow(moonRadiusEarth, 3));
@@ -406,7 +401,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const jupiterMassPct = (totalMass / PHYSICS_CONSTANTS.JUPITER_MASS_IN_EARTH_MASSES) * 100;
   const sunMassPct =
     (totalMass / (PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.sun.massSolar)) * 100;
-  const planetaryPullFactor = totalMass * state.gravityMultiplier;
+  const planetaryPullFactor = totalMass;
   const solarFlux = state.solar.engulfed
     ? 0
     : state.sun.luminositySolar / Math.max(0.002, state.solar.rAU * state.solar.rAU) +
@@ -432,10 +427,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const earthOrbitalSpeedKmS = state.solar.engulfed
     ? 0
     : (earthSpeedAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400;
-  const muSun =
-    state.gravityMultiplier *
-    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
-    state.sun.massSolar;
+  const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
   const earthSolarPeriodDays =
     state.solar.engulfed || state.solar.escaped
       ? 0
@@ -449,10 +441,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
       earthRotationPeriodHours;
   const earthEscapeVelocityKmS = state.solar.engulfed
     ? 0
-    : 11.186 *
-      Math.sqrt(
-        (state.gravityMultiplier * state.earthMass) / Math.max(0.1, state.earthRadius)
-      );
+    : 11.186 * Math.sqrt(state.earthMass / Math.max(0.1, state.earthRadius));
   const wind = computePlanetaryWind(state);
 
   const satelliteLabel = protoActive

@@ -8,7 +8,7 @@ import {
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { getMaxSafeLocalOrbitUnits, SceneContext } from './sceneSetup';
-import { createDebrisRingTexture, createStarDotTexture } from './textures';
+import { createDebrisRingTexture, createStarDotTexture } from './textures/effectsTextures';
 
 interface DebrisFragment {
   mesh: THREE.Mesh<THREE.DodecahedronGeometry, THREE.MeshStandardMaterial>;

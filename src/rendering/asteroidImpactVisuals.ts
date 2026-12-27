@@ -10,7 +10,7 @@ import {
   SceneContext,
   TrailBuffer
 } from './sceneSetup';
-import { createGlowSpriteTexture } from './textures';
+import { createGlowSpriteTexture } from './textures/effectsTextures';
 
 export interface AsteroidImpactVisuals {
   rootGroup: THREE.Group;

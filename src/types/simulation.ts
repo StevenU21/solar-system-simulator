@@ -18,7 +18,6 @@ export interface SolarEvolutionState {
   nebulaProgress: number;
   colorHex: number;
   lightIntensity: number;
-  saturnRingIntegrity: number;
 }
 
 export interface SolarEvolutionStepResult {
@@ -57,7 +56,6 @@ export interface AsteroidImpactState {
   craterU: number;
   craterV: number;
   impactEarthRotY: number;
-  lastVisualAge: number;
   minTempC: number;
   minLifeProb: number;
 }
@@ -187,14 +185,6 @@ export interface ClimateState {
   axialStability: number;
   lifeProb: number;
   factors: ClimateFactors;
-  lastTextureIce: number;
-  lastTextureHeat: number;
-  lastTextureWater: number;
-  lastTextureLife: number;
-  lastTextureAtmo: number;
-  lastTextureFlood: number;
-  lastTextureBanding: number;
-  lastTextureDustTint: number;
   history: ClimateHistoryPoint[];
 }
 
@@ -270,6 +260,7 @@ export interface SolarPlanetBodyState {
   engulfed: boolean;
   estimatedTempC: number;
   massMultiplier: number;
+  ringIntegrity: number;
 }
 
 export interface PlanetEncounterEvent {
@@ -294,15 +285,14 @@ export interface SupernovaState {
   flashIntensity: number;
   remnantIntensity: number;
   detonated: boolean;
-  mercuryVaporized: boolean;
+  vaporizedPlanets: string[];
   earthHit: boolean;
-  saturnRingsStripped: boolean;
   transitionedToPulsar: boolean;
 }
 
 export interface SupernovaStepResult {
   detonatedNow: boolean;
-  mercuryVaporizedNow: boolean;
+  vaporizedPlanetsNow: string[];
   earthHitNow: boolean;
   becamePulsarNow: boolean;
 }
@@ -316,7 +306,6 @@ export interface SimulationState {
   earthRotationMultiplier: number;
   atmosphereEnabled: boolean;
   magneticFieldEnabled: boolean;
-  gravityMultiplier: number;
   sunInitialDistanceAU: number;
   sun: SolarEvolutionState;
   supernova: SupernovaState;
@@ -347,6 +336,15 @@ export interface SimulationState {
   solarPlanets: SolarPlanetBodyState[];
 }
 
+export type PlanetSurfaceStyle =
+  | 'cratered'
+  | 'hazy'
+  | 'rust'
+  | 'banded'
+  | 'golden_gas'
+  | 'cyan_ice'
+  | 'deep_ice';
+
 export interface SolarPlanetConfig {
   readonly name: string;
   readonly au: number;
@@ -357,6 +355,11 @@ export interface SolarPlanetConfig {
   readonly massEarthUnits: number;
   readonly isInnerNBody: boolean;
   readonly hasRings?: boolean;
+  readonly albedo: number;
+  readonly greenhouseK: number;
+  readonly auScaleRatio: number;
+  readonly perturbsInnerPlanets: boolean;
+  readonly surfaceStyle: PlanetSurfaceStyle;
   readonly category: string;
   readonly realDistanceAU: number;
   readonly radiusEarthUnits: number;

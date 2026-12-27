@@ -67,7 +67,6 @@ export function resetBinaryOrbit(state: SimulationState): BinaryStepResult {
 export function applyBaselineMoonVelocity(state: SimulationState): void {
   const r0 = state.initialDistanceDL * PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
   const baselineMu =
-    state.gravityMultiplier *
     (1.0 + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES) *
     PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
   const muNow = getBinaryMuKm3PerDay2(state);

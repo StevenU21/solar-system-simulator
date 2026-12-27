@@ -9,26 +9,30 @@ import {
   refreshDeepSpaceTextures
 } from './deepSpace';
 import {
-  createAccretionDiskTexture,
+  createPlanetTexture,
+  createSolarPlanetTexture
+} from './textures/celestialTextures';
+import {
   createDynamicEarthSurface,
   createEarthCloudSurface,
-  createGlowSpriteTexture,
-  createPhotonRingTexture,
-  createPlanetTexture,
-  createSolarCoronaTexture,
-  createSolarPlanetTexture,
-  createStarDotTexture,
   DynamicEarthSurface,
   renderDynamicEarthTexture,
   renderEarthCloudTexture
-} from './textures';
+} from './textures/earthTextures';
+import {
+  createAccretionDiskTexture,
+  createGlowSpriteTexture,
+  createPhotonRingTexture,
+  createSolarCoronaTexture,
+  createStarDotTexture
+} from './textures/effectsTextures';
 
 export interface SolarPlanetEntity {
   config: SolarPlanetConfig;
   mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   texture: THREE.CanvasTexture;
   trail?: TrailBuffer;
-  saturnRingsMesh?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  ringsMesh?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
 }
 
 export interface TrailBuffer {
@@ -356,7 +360,7 @@ export function createSolarScene(
     );
     planetOrbitRings.push(orbitRing);
     scene.add(orbitRing);
-    const texture = createSolarPlanetTexture(config.name);
+    const texture = createSolarPlanetTexture(config);
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(config.visualRadius, 28, 24),
       new THREE.MeshStandardMaterial({
@@ -368,9 +372,9 @@ export function createSolarScene(
         metalness: 0.04
       })
     );
-    let saturnRingsMesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
+    let ringsMesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | undefined;
     if (config.hasRings) {
-      saturnRingsMesh = new THREE.Mesh(
+      ringsMesh = new THREE.Mesh(
         new THREE.RingGeometry(config.visualRadius * 1.35, config.visualRadius * 2.2, 48),
         new THREE.MeshBasicMaterial({
           color: 0xd6c79c,
@@ -379,13 +383,13 @@ export function createSolarScene(
           opacity: 0.55
         })
       );
-      saturnRingsMesh.rotation.x = Math.PI / 2.4;
-      mesh.add(saturnRingsMesh);
+      ringsMesh.rotation.x = Math.PI / 2.4;
+      mesh.add(ringsMesh);
     }
     scene.add(mesh);
     const trail = createTrail(config.colorHex, config.isInnerNBody ? 0.45 : 0.32, 220);
     scene.add(trail.line);
-    return { config, mesh, texture, trail, saturnRingsMesh };
+    return { config, mesh, texture, trail, ringsMesh };
   });
 
   const earthOrbitRing = createOrbitRing(VISUAL_SCALES.AU_TO_UNITS, 0x38bdf8, 0.14);
@@ -583,7 +587,7 @@ export function createSolarScene(
 
     for (const planet of planets) {
       const oldPlanetTex = planet.texture;
-      const nextPlanetTex = createSolarPlanetTexture(planet.config.name);
+      const nextPlanetTex = createSolarPlanetTexture(planet.config);
       planet.texture = nextPlanetTex;
       planet.mesh.material.map = nextPlanetTex;
       planet.mesh.material.needsUpdate = true;

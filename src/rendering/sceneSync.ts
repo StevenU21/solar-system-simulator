@@ -23,7 +23,62 @@ import {
   renderDynamicEarthTexture,
   renderEarthCloudTexture,
   renderPostCollisionEarthTexture
-} from './textures';
+} from './textures/earthTextures';
+
+interface EarthTextureCache {
+  mode: 'normal' | 'collided' | null;
+  ice: number;
+  heat: number;
+  water: number;
+  life: number;
+  atmo: number;
+  flood: number;
+  banding: number;
+  dustTint: number;
+  dustFactor: number;
+  impactVisualAge: number;
+  craterU: number;
+  craterV: number;
+}
+
+const earthTextureCaches = new WeakMap<SceneContext, EarthTextureCache>();
+
+function getEarthTextureCache(ctx: SceneContext): EarthTextureCache {
+  let cache = earthTextureCaches.get(ctx);
+  if (!cache) {
+    cache = {
+      mode: null,
+      ice: -1,
+      heat: -1,
+      water: -1,
+      life: -1,
+      atmo: -1,
+      flood: -1,
+      banding: -1,
+      dustTint: -1,
+      dustFactor: -1,
+      impactVisualAge: -1,
+      craterU: -1,
+      craterV: -1
+    };
+    earthTextureCaches.set(ctx, cache);
+  }
+  return cache;
+}
+
+export function invalidateEarthTextureCache(ctx: SceneContext): void {
+  earthTextureCaches.delete(ctx);
+}
+
+function syncPlanetRingsOpacity(ctx: SceneContext, state: SimulationState): void {
+  for (let i = 0; i < ctx.planets.length; i++) {
+    const planet = ctx.planets[i];
+    const body = state.solarPlanets[i];
+    if (planet.ringsMesh && body) {
+      planet.ringsMesh.material.opacity = 0.55 * body.ringIntegrity;
+    }
+  }
+}
 
 const moonWorldPosScratch = new THREE.Vector3();
 
@@ -51,11 +106,7 @@ export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): voi
     }
     ctx.nebulaInnerMesh.visible = false;
     ctx.nebulaOuterMesh.visible = false;
-    for (const planet of ctx.planets) {
-      if (planet.saturnRingsMesh) {
-        planet.saturnRingsMesh.material.opacity = 0.55 * sun.saturnRingIntegrity;
-      }
-    }
+    syncPlanetRingsOpacity(ctx, state);
     return;
   }
 
@@ -100,28 +151,29 @@ export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): voi
     ctx.nebulaOuterMesh.rotation.y -= 0.0009;
   }
 
-  for (const planet of ctx.planets) {
-    if (planet.saturnRingsMesh) {
-      planet.saturnRingsMesh.material.opacity = 0.55 * sun.saturnRingIntegrity;
-    }
-  }
+  syncPlanetRingsOpacity(ctx, state);
 }
 
-export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationState): void {
+export function syncEarthClimateVisuals(
+  ctx: SceneContext,
+  state: SimulationState,
+  force = false
+): void {
   const c = state.climate;
+  const cache = getEarthTextureCache(ctx);
   const isCollided = state.status === OrbitStatus.Collided;
   const { iceCover, heatFactor, dustFactor, magmaFactor } = computeClimateVisualFactors(state);
   const wind = computePlanetaryWind(state);
 
   if (isCollided) {
     if (
-      Math.abs(magmaFactor - c.lastTextureHeat) > 0.02 ||
-      Math.abs(iceCover - c.lastTextureIce) > 0.02 ||
-      Math.abs(c.liquidWater - c.lastTextureWater) > 0.02 ||
-      Math.abs(c.lifeProb - c.lastTextureLife) > 2.5 ||
-      Math.abs(wind.bandingFactor - c.lastTextureBanding) > 0.05 ||
-      c.lastTextureWater < 0 ||
-      c.lastTextureBanding < 0
+      force ||
+      cache.mode !== 'collided' ||
+      Math.abs(magmaFactor - cache.heat) > 0.02 ||
+      Math.abs(iceCover - cache.ice) > 0.02 ||
+      Math.abs(c.liquidWater - cache.water) > 0.02 ||
+      Math.abs(c.lifeProb - cache.life) > 2.5 ||
+      Math.abs(wind.bandingFactor - cache.banding) > 0.05
     ) {
       renderPostCollisionEarthTexture(
         ctx.earthSurface,
@@ -142,12 +194,14 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
         wind.dustTint,
         heatFactor
       );
-      c.lastTextureHeat = magmaFactor;
-      c.lastTextureIce = iceCover;
-      c.lastTextureWater = c.liquidWater;
-      c.lastTextureLife = c.lifeProb;
-      c.lastTextureBanding = wind.bandingFactor;
-      c.lastTextureDustTint = wind.dustTint;
+      cache.mode = 'collided';
+      cache.heat = magmaFactor;
+      cache.ice = iceCover;
+      cache.water = c.liquidWater;
+      cache.life = c.lifeProb;
+      cache.banding = wind.bandingFactor;
+      cache.dustTint = wind.dustTint;
+      cache.dustFactor = dustFactor;
     }
 
     ctx.earthCloudMesh.visible =
@@ -223,22 +277,22 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
         : atmoCloudBase * Math.max(effectiveDust, Math.min(1, c.liquidWater * 1.6 + c.iceCover * 0.35));
 
   if (
-    Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
-    Math.abs(heatFactor - c.lastTextureHeat) > 0.025 ||
-    Math.abs(c.liquidWater - c.lastTextureWater) > 0.025 ||
-    Math.abs(c.lifeProb - c.lastTextureLife) > 3.0 ||
-    Math.abs(c.atmosphere - c.lastTextureAtmo) > 0.04 ||
-    Math.abs(floodLevel - c.lastTextureFlood) > 0.025 ||
-    Math.abs(wind.bandingFactor - c.lastTextureBanding) > 0.05 ||
-    Math.abs(wind.dustTint - c.lastTextureDustTint) > 0.08 ||
-    c.lastTextureWater < 0 ||
-    c.lastTextureAtmo < 0 ||
-    c.lastTextureFlood < 0 ||
-    c.lastTextureBanding < 0 ||
+    force ||
+    cache.mode !== 'normal' ||
+    Math.abs(iceCover - cache.ice) > 0.025 ||
+    Math.abs(heatFactor - cache.heat) > 0.025 ||
+    Math.abs(c.liquidWater - cache.water) > 0.025 ||
+    Math.abs(c.lifeProb - cache.life) > 3.0 ||
+    Math.abs(c.atmosphere - cache.atmo) > 0.04 ||
+    Math.abs(floodLevel - cache.flood) > 0.025 ||
+    Math.abs(wind.bandingFactor - cache.banding) > 0.05 ||
+    Math.abs(wind.dustTint - cache.dustTint) > 0.08 ||
+    Math.abs(dustFactor - cache.dustFactor) > 0.015 ||
     (impact.impacted &&
-      (impact.lastVisualAge < 0 ||
-        Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
-    (!impact.impacted && dustFactor > 0.05)
+      (cache.impactVisualAge < 0 ||
+        Math.abs(impact.yearsSinceImpact - cache.impactVisualAge) > 0.35 ||
+        impact.craterU !== cache.craterU ||
+        impact.craterV !== cache.craterV))
   ) {
     renderDynamicEarthTexture(
       ctx.earthSurface,
@@ -268,17 +322,19 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
       wind.dustTint,
       heatFactor
     );
-    c.lastTextureIce = iceCover;
-    c.lastTextureHeat = heatFactor;
-    c.lastTextureWater = c.liquidWater;
-    c.lastTextureLife = c.lifeProb;
-    c.lastTextureAtmo = c.atmosphere;
-    c.lastTextureFlood = floodLevel;
-    c.lastTextureBanding = wind.bandingFactor;
-    c.lastTextureDustTint = wind.dustTint;
-    if (impact.impacted) {
-      impact.lastVisualAge = impact.yearsSinceImpact;
-    }
+    cache.mode = 'normal';
+    cache.ice = iceCover;
+    cache.heat = heatFactor;
+    cache.water = c.liquidWater;
+    cache.life = c.lifeProb;
+    cache.atmo = c.atmosphere;
+    cache.flood = floodLevel;
+    cache.banding = wind.bandingFactor;
+    cache.dustTint = wind.dustTint;
+    cache.dustFactor = dustFactor;
+    cache.impactVisualAge = impact.impacted ? impact.yearsSinceImpact : -1;
+    cache.craterU = impact.craterU;
+    cache.craterV = impact.craterV;
   }
 
   ctx.earthAtmoMesh.visible = c.atmosphere >= 0.05 || magmaFactor > 0.05;
@@ -359,7 +415,6 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
   const frameDays =
     (TIME_SCALES[state.timeScale].baseDaysPerSecond * state.speedMultiplier) / 60;
   const muSun =
-    state.gravityMultiplier *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     Math.max(0.05, state.sun.massSolar);
 

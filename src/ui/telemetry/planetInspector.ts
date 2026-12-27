@@ -117,10 +117,7 @@ export function renderPlanetInspector(state: SimulationState): void {
   const speedKmS =
     ((vAU * PHYSICS_CONSTANTS.ASTRONOMICAL_UNIT_KM) / 86400) /
     Math.sqrt(Math.max(0.01, scaleRatio));
-  const muSun =
-    state.gravityMultiplier *
-    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
-    state.sun.massSolar;
+  const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
   const realPeriodDays =
     2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.25, realAU), 3) / Math.max(1e-9, muSun));
   requireElement('pi-speed').textContent = `${speedKmS.toFixed(1)} km/s`;
@@ -164,10 +161,10 @@ export function renderPlanetInspector(state: SimulationState): void {
     liveNote = 'Al perder masa el Sol, su órbita se expande y la radiación extrema calienta su atmósfera.';
   } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
     liveNote = 'Orbita en penumbra eterna alrededor del núcleo compacto de 0.55 M☉.';
-  } else if (config.name === 'Júpiter') {
-    liveNote = `Su masa (${body.massMultiplier.toFixed(2)}×) modula directamente las perturbaciones de Mercurio, Venus y Marte.`;
-  } else if (config.name === 'Saturno') {
-    liveNote = `Integridad actual de sus anillos de hielo: ${Math.round(state.sun.saturnRingIntegrity * 100)}%.`;
+  } else if (config.perturbsInnerPlanets) {
+    liveNote = `Su masa (${body.massMultiplier.toFixed(2)}×) modula directamente las perturbaciones de los planetas interiores.`;
+  } else if (config.hasRings) {
+    liveNote = `Integridad actual de sus anillos de hielo: ${Math.round(body.ringIntegrity * 100)}%.`;
   } else if (body.closeEncounters > 0) {
     liveNote = `Acumula ${body.closeEncounters} encuentro(s) cercano(s) con el sistema Tierra-Luna.`;
   }

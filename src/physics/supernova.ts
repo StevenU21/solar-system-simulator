@@ -1,3 +1,4 @@
+import { SOLAR_PLANETS } from '../config/catalogs';
 import { SolarPhase } from '../config/enums';
 import {
   SimulationState,
@@ -17,9 +18,8 @@ export function createInitialSupernovaState(): SupernovaState {
     flashIntensity: 0,
     remnantIntensity: 0,
     detonated: false,
-    mercuryVaporized: false,
+    vaporizedPlanets: [],
     earthHit: false,
-    saturnRingsStripped: false,
     transitionedToPulsar: false
   };
 }
@@ -36,8 +36,7 @@ export function activateSupernova(state: SimulationState): void {
     engulfRadiusAU: 0,
     nebulaProgress: 0,
     colorHex: 0xe0f2fe,
-    lightIntensity: 4.5,
-    saturnRingIntegrity: state.sun.saturnRingIntegrity
+    lightIntensity: 4.5
   };
   state.supernova = {
     active: true,
@@ -46,9 +45,8 @@ export function activateSupernova(state: SimulationState): void {
     flashIntensity: 0,
     remnantIntensity: 0,
     detonated: false,
-    mercuryVaporized: false,
+    vaporizedPlanets: [],
     earthHit: false,
-    saturnRingsStripped: false,
     transitionedToPulsar: false
   };
   state.collision.shake = Math.max(state.collision.shake, 0.22);
@@ -62,7 +60,7 @@ export function stepSupernova(
   if (!sn.active || dtSec <= 0) {
     return {
       detonatedNow: false,
-      mercuryVaporizedNow: false,
+      vaporizedPlanetsNow: [],
       earthHitNow: false,
       becamePulsarNow: false
     };
@@ -71,7 +69,7 @@ export function stepSupernova(
   sn.elapsedSec += dtSec;
   const t = sn.elapsedSec;
   let detonatedNow = false;
-  let mercuryVaporizedNow = false;
+  const vaporizedPlanetsNow: string[] = [];
   let earthHitNow = false;
   let becamePulsarNow = false;
 
@@ -82,7 +80,7 @@ export function stepSupernova(
     state.sun.luminositySolar = 12 + 168 * s;
     state.sun.lightIntensity = 4.5 + 4.0 * s;
     state.sun.colorHex = 0xe0f2fe;
-    return { detonatedNow, mercuryVaporizedNow, earthHitNow, becamePulsarNow };
+    return { detonatedNow, vaporizedPlanetsNow, earthHitNow, becamePulsarNow };
   }
 
   if (!sn.detonated) {
@@ -99,16 +97,22 @@ export function stepSupernova(
   state.sun.luminositySolar = 12000 * Math.exp(-post * 0.9) + 0.002;
   state.sun.lightIntensity = 13.5 * Math.exp(-post * 0.85) + 0.55;
 
-  const mercury = state.solarPlanets.find((body) => body.name === 'Mercurio');
-  if (
-    !sn.mercuryVaporized &&
-    mercury &&
-    !mercury.engulfed &&
-    sn.shockwaveRadiusAU >= Math.hypot(mercury.xAU, mercury.zAU)
-  ) {
-    mercury.engulfed = true;
-    sn.mercuryVaporized = true;
-    mercuryVaporizedNow = true;
+  for (let i = 0; i < SOLAR_PLANETS.length; i++) {
+    const config = SOLAR_PLANETS[i];
+    const body = state.solarPlanets[i];
+    if (!body || body.engulfed) {
+      continue;
+    }
+    const rNow = Math.hypot(body.xAU, body.zAU);
+    if (config.isInnerNBody && body.initialAU <= 0.55 && sn.shockwaveRadiusAU >= rNow) {
+      body.engulfed = true;
+      sn.vaporizedPlanets.push(config.name);
+      vaporizedPlanetsNow.push(config.name);
+      continue;
+    }
+    if (config.hasRings && body.ringIntegrity > 0.04 && sn.shockwaveRadiusAU >= rNow) {
+      body.ringIntegrity = Math.min(body.ringIntegrity, 0.04);
+    }
   }
 
   if (!sn.earthHit && !state.solar.engulfed && sn.shockwaveRadiusAU >= state.solar.rAU) {
@@ -124,16 +128,6 @@ export function stepSupernova(
     state.climate.lifeProb = 0;
   }
 
-  const saturn = state.solarPlanets.find((body) => body.name === 'Saturno');
-  if (
-    !sn.saturnRingsStripped &&
-    saturn &&
-    sn.shockwaveRadiusAU >= Math.hypot(saturn.xAU, saturn.zAU)
-  ) {
-    sn.saturnRingsStripped = true;
-    state.sun.saturnRingIntegrity = Math.min(state.sun.saturnRingIntegrity, 0.04);
-  }
-
   if (!sn.transitionedToPulsar && t >= 5.5) {
     sn.transitionedToPulsar = true;
     becamePulsarNow = true;
@@ -144,7 +138,7 @@ export function stepSupernova(
 
   sn.remnantIntensity = Math.max(0, Math.min(1, (t - 2.4) / 4.2));
 
-  return { detonatedNow, mercuryVaporizedNow, earthHitNow, becamePulsarNow };
+  return { detonatedNow, vaporizedPlanetsNow, earthHitNow, becamePulsarNow };
 }
 
 export function completeSupernovaShockwaveNow(state: SimulationState): void {

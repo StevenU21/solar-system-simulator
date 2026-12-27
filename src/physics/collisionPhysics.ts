@@ -18,7 +18,7 @@ export function calculateCollisionMetrics(
     1000;
 
   const mutualEscapeMS = Math.sqrt(
-    (2 * PHYSICS_CONSTANTS.GRAVITATIONAL_CONSTANT_SI * state.gravityMultiplier * (m1Kg + m2Kg)) /
+    (2 * PHYSICS_CONSTANTS.GRAVITATIONAL_CONSTANT_SI * (m1Kg + m2Kg)) /
       Math.max(1e6, impactRadiusMeters)
   );
   const simulatedImpactMS = (relativeVelocityKmPerDay * 1000) / 86400;

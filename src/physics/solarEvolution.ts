@@ -1,3 +1,4 @@
+import { SOLAR_PLANETS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { SolarPhase } from '../config/enums';
 import {
@@ -44,8 +45,7 @@ export function createInitialSolarEvolutionState(): SolarEvolutionState {
     engulfRadiusAU: 0,
     nebulaProgress: 0,
     colorHex: 0xffd27d,
-    lightIntensity: 3.2,
-    saturnRingIntegrity: 1.0
+    lightIntensity: 3.2
   };
 }
 
@@ -82,8 +82,7 @@ export function activateBlackHoleSun(state: SimulationState): void {
     engulfRadiusAU: 0.028,
     nebulaProgress: 0,
     colorHex: 0x000000,
-    lightIntensity: 0.28,
-    saturnRingIntegrity: state.sun.saturnRingIntegrity
+    lightIntensity: 0.28
   };
 }
 
@@ -165,13 +164,20 @@ export function stepSolarEvolution(
     sun.lightIntensity = lerp(1.35, 0.62, s);
   }
 
-  const saturn = state.solarPlanets.find((body) => body.name === 'Saturno');
-  const satR = saturn ? Math.hypot(saturn.xAU, saturn.zAU) : 4.15;
-  const realSatR = satR * (9.5 / 4.15);
-  const satFlux = sun.luminositySolar / Math.max(1, realSatR * realSatR);
-  if (satFlux > 0.35) {
-    sun.saturnRingIntegrity +=
-      (0.12 - sun.saturnRingIntegrity) * (1 - Math.exp(-dtYears / 38));
+  for (let i = 0; i < SOLAR_PLANETS.length; i++) {
+    const config = SOLAR_PLANETS[i];
+    if (!config.hasRings) {
+      continue;
+    }
+    const body = state.solarPlanets[i];
+    if (!body || body.engulfed) {
+      continue;
+    }
+    const realR = Math.hypot(body.xAU, body.zAU) * config.auScaleRatio;
+    const flux = sun.luminositySolar / Math.max(1, realR * realR);
+    if (flux > 0.35) {
+      body.ringIntegrity += (0.12 - body.ringIntegrity) * (1 - Math.exp(-dtYears / 38));
+    }
   }
 
   return {

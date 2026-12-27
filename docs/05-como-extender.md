@@ -23,11 +23,16 @@ Object.freeze({
   rotationSpeedKmH: 9320,
   isInnerNBody: false,
   hasRings: true,
-  funFact: 'Su eje de rotación inclinado produce estaciones extremas de décadas.'
+  albedo: 0.3,
+  greenhouseK: 12,
+  auScaleRatio: 19.2 / 5.2,
+  perturbsInnerPlanets: false,
+  surfaceStyle: 'cyan_ice',
+  funFact: 'Su eje de rotación está inclinado 98°, por lo que rueda prácticamente de lado en su órbita.'
 })
 ```
 
-`createSolarScene`, `stepSolarPlanetsPhysics` y `updateSceneTransforms` (`src/rendering/sceneSync.ts`) lo dibujarán y moverán automáticamente.
+`createSolarScene`, `stepSolarPlanetsPhysics`, `updateSceneTransforms` (`src/rendering/sceneSync.ts`), el selector `#pi-switcher` y la pestaña `Planetas` (`src/ui/telemetry/planetsTab.ts`) lo dibujarán, simularán y mostrarán automáticamente.
 
 ## 2. Añadir un nuevo escenario climático
 

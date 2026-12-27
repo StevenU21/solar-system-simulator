@@ -7,7 +7,6 @@ export function resetSolarOrbit(state: SimulationState, auDistance: number): voi
   const minAU = state.sun.phase === SolarPhase.WhiteDwarf ? 0.05 : 0.35;
   const rAU = Math.max(minAU, Math.min(3.2, auDistance));
   const muSun =
-    state.gravityMultiplier *
     state.sun.massSolar *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const circularVelocity = Math.sqrt(muSun / rAU);
@@ -33,7 +32,6 @@ export function stepSolarOrbitRK4(
   }
 
   const muSun =
-    state.gravityMultiplier *
     state.sun.massSolar *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   let remaining = dtDays;
@@ -123,7 +121,6 @@ export function stepSolarOrbitRK4(
 
 export function applySolarEscapeImpulse(state: SimulationState): void {
   const muSun =
-    state.gravityMultiplier *
     state.sun.massSolar *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const r = Math.max(0.25, state.solar.rAU);

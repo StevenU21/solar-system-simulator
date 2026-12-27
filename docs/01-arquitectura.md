@@ -85,7 +85,6 @@ the earth/
     │   │   └── skyPrimitives.ts
     │   ├── solarStormVisuals.ts
     │   ├── supernovaVisuals.ts
-    │   ├── textures.ts
     │   └── textures/
     │       ├── celestialTextures.ts
     │       ├── earthTextures.ts
@@ -134,7 +133,6 @@ the earth/
 | Física (pura) | `src/physics/asteroidImpact.ts` | Aproximación frontal del bólido de 10 km (Chicxulub), disparo de `ClimateScenario.Winter` y métricas mínimas post-impacto. |
 | Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
 | Física (pura) | `src/physics/supernova.ts` | Supernova hipotética (pérdida súbita `1.00 → 0.22 M☉`), onda expansiva, vaporización de Mercurio y transición a Púlsar. |
-| Renderizado | `src/rendering/textures.ts` | Barril de reexportación que mantiene compatibilidad de imports hacia `src/rendering/textures/*.ts`. |
 | Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, capa independiente de nubes `createEarthCloudSurface`, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Esfera celeste GLSL 3D fBm sin costuras (Vía Láctea), campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |

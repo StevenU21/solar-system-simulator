@@ -21,7 +21,6 @@ export function createInitialAsteroidImpactState(): AsteroidImpactState {
     craterU: 0.25,
     craterV: 0.38,
     impactEarthRotY: 0,
-    lastVisualAge: -1,
     minTempC: 14.8,
     minLifeProb: 96
   };
@@ -50,7 +49,6 @@ export function launchChicxulubAsteroid(state: SimulationState): void {
     craterU: 0.25,
     craterV: 0.38,
     impactEarthRotY: 0,
-    lastVisualAge: -1,
     minTempC: state.climate.tempC,
     minLifeProb: state.climate.lifeProb
   };

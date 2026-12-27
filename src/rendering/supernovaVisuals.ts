@@ -3,7 +3,7 @@ import { VISUAL_SCALES } from '../config/constants';
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
-import { createGlowSpriteTexture, createStarDotTexture } from './textures';
+import { createGlowSpriteTexture, createStarDotTexture } from './textures/effectsTextures';
 
 export interface SupernovaVisuals {
   rootGroup: THREE.Group;

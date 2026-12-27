@@ -259,7 +259,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     state.collision = calculateCollisionMetrics(state, impactVelocityKmPerDay);
     initializePostCollisionClimate(state);
     spawnCollisionDebris(sceneCtx, collisionEffects, state.earthRadius);
-    syncEarthClimateVisuals(sceneCtx, state);
+    syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
     showToast(
       'Impacto lunar: nace una Tierra de magma rodeada por un anillo de escombros.',

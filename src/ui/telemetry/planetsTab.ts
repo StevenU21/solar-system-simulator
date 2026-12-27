@@ -1,21 +1,70 @@
+import { SOLAR_PLANETS } from '../../config/catalogs';
 import { SolarPhase } from '../../config/enums';
 import { getSolarPhaseLabel } from '../../physics/solarEvolution';
 import {
   SimulationState,
   SolarPlanetBodyState,
+  SolarPlanetConfig,
   TelemetrySnapshot
 } from '../../types/simulation';
 import { requireElement } from '../dom';
 import { formatRoundedCelsius } from './formatters';
 
-function formatPlanetStatus(body: SolarPlanetBodyState): { text: string; className: string } {
+interface PlanetCardRefs {
+  statusEl: HTMLSpanElement;
+  descEl: HTMLParagraphElement;
+}
+
+const planetCardCache = new Map<string, PlanetCardRefs>();
+
+function ensurePlanetCards(container: HTMLElement): void {
+  if (
+    container.childElementCount === SOLAR_PLANETS.length &&
+    planetCardCache.size === SOLAR_PLANETS.length
+  ) {
+    return;
+  }
+  container.innerHTML = '';
+  planetCardCache.clear();
+
+  for (const config of SOLAR_PLANETS) {
+    const card = document.createElement('div');
+    card.className = 'px-3.5 py-3 space-y-1';
+
+    const header = document.createElement('div');
+    header.className = 'flex justify-between items-baseline text-[11px]';
+
+    const titleEl = document.createElement('span');
+    titleEl.className = 'font-medium text-slate-100';
+    titleEl.textContent = `${config.name} (${config.au.toFixed(2)} UA)`;
+
+    const statusEl = document.createElement('span');
+    statusEl.className = 'font-mono-tech text-[#5eb8ff]';
+
+    header.appendChild(titleEl);
+    header.appendChild(statusEl);
+
+    const descEl = document.createElement('p');
+    descEl.className = 'text-[10px] text-slate-300 leading-relaxed';
+
+    card.appendChild(header);
+    card.appendChild(descEl);
+    container.appendChild(card);
+
+    planetCardCache.set(config.name, { statusEl, descEl });
+  }
+}
+
+function formatPlanetStatus(
+  body: SolarPlanetBodyState,
+  sunExpanding: boolean
+): { text: string; className: string } {
   if (body.engulfed) {
     return { text: 'Engullido', className: 'font-mono-tech text-red-300' };
   }
   if (body.ejected) {
     return { text: 'Expulsado', className: 'font-mono-tech text-red-300' };
   }
-  const rNow = Math.hypot(body.xAU, body.zAU);
   if (body.closeEncounters > 0 || body.eccentricity > 0.04) {
     return {
       text: `Desviado (e=${body.eccentricity.toFixed(3)})`,
@@ -28,10 +77,73 @@ function formatPlanetStatus(body: SolarPlanetBodyState): { text: string; classNa
       className: 'font-mono-tech text-[#f4b860]'
     };
   }
+  if (sunExpanding) {
+    return {
+      text: 'Expandiendo',
+      className: 'font-mono-tech text-[#f4b860]'
+    };
+  }
+  const rNow = Math.hypot(body.xAU, body.zAU);
   return {
     text: `${rNow.toFixed(2)} UA · e=${body.eccentricity.toFixed(3)}`,
     className: 'font-mono-tech text-[#5eb8ff]'
   };
+}
+
+function buildPlanetDescription(
+  config: SolarPlanetConfig,
+  body: SolarPlanetBodyState,
+  state: SimulationState,
+  pullFactor: number,
+  isSupernovaEra: boolean
+): string {
+  const sun = state.sun;
+  const rNow = Math.hypot(body.xAU, body.zAU);
+  const ringNote = config.hasRings
+    ? ` Anillos: ${Math.round(body.ringIntegrity * 100)}%.`
+    : '';
+
+  if (body.engulfed) {
+    return isSupernovaEra
+      ? 'Vaporizado al ser alcanzado por la onda expansiva de la supernova.'
+      : 'Vaporizado al quedar dentro de la fotosfera de la Gigante Roja.';
+  }
+  if (body.ejected) {
+    return isSupernovaEra
+      ? `Expulsado en ${rNow.toFixed(2)} UA tras la pérdida súbita de masa de la supernova.${ringNote}`
+      : `Un encuentro gravitatorio lo expulsó del Sistema Solar (${rNow.toFixed(2)} UA).${ringNote}`;
+  }
+  if (body.closeEncounters > 0) {
+    return `${body.closeEncounters} encuentro(s) cercano(s) con la Tierra alteraron su trayectoria (tirón ${pullFactor.toFixed(1)}×).${ringNote}`;
+  }
+
+  const tempStr = formatRoundedCelsius(body.estimatedTempC);
+  if (config.isInnerNBody) {
+    const zoneNote =
+      sun.active && body.estimatedTempC >= -5 && body.estimatedTempC <= 55
+        ? ' · Zona templada temporal.'
+        : sun.phase === SolarPhase.WhiteDwarf
+          ? ' · Congelado bajo la Enana Blanca.'
+          : sun.phase === SolarPhase.BlackHole
+            ? ' · Congelado en oscuridad total.'
+            : '';
+    return `Temp. aprox.: ${tempStr}${zoneNote} Órbita N-cuerpos activa.`;
+  }
+
+  if (sun.active && sun.massSolar < 0.98) {
+    const thawNote =
+      config.perturbsInnerPlanets &&
+      sun.phase === SolarPhase.RedGiant &&
+      sun.luminositySolar > 40
+        ? ' Sus lunas heladas se descongelan temporalmente.'
+        : '';
+    return `${rNow.toFixed(2)} UA · ${tempStr}. Órbita en expansión al perder masa el Sol.${ringNote}${thawNote}`;
+  }
+
+  const massNote = config.perturbsInnerPlanets
+    ? ` · ${Math.round(config.massEarthUnits * body.massMultiplier)} M⊕`
+    : '';
+  return `${rNow.toFixed(2)} UA · ${tempStr}${massNote}. Órbita RK4 estable.${ringNote}`;
 }
 
 export function renderPlanetsTab(
@@ -101,127 +213,28 @@ export function renderPlanetsTab(
 
   const isSupernovaEra =
     sun.phase === SolarPhase.Supernova || sun.phase === SolarPhase.NeutronStar;
+  const sunExpanding = sun.active && sun.massSolar < 0.98;
 
-  const mercury = state.solarPlanets.find((body) => body.name === 'Mercurio');
-  if (mercury) {
-    const status = formatPlanetStatus(mercury);
-    const el = requireElement('imp-mercury-pull');
-    el.textContent = status.text;
-    el.className = status.className;
-    requireElement('imp-mercury-desc').textContent = mercury.engulfed
-      ? isSupernovaEra
-        ? 'Vaporizado al ser alcanzado por la onda expansiva de la supernova.'
-        : 'Vaporizado al quedar dentro de la fotosfera de la Gigante Roja.'
-      : mercury.ejected
-        ? isSupernovaEra
-          ? 'Expulsado tras la pérdida súbita de masa de la supernova.'
-          : 'Un encuentro cercano expulsó a Mercurio del Sistema Solar.'
-        : `Temp. aprox.: ${formatRoundedCelsius(mercury.estimatedTempC)}. Órbita N-cuerpos activa.`;
-  }
+  const container = requireElement('planets-telemetry-list');
+  ensurePlanetCards(container);
 
-  const venus = state.solarPlanets.find((body) => body.name === 'Venus');
-  if (venus) {
-    const status = formatPlanetStatus(venus);
-    const el = requireElement('imp-venus-pull');
-    el.textContent = status.text;
-    el.className = status.className;
-    requireElement('imp-venus-desc').textContent = venus.engulfed
-      ? 'Pese a expandirse levemente, Venus fue engullido por la Gigante Roja.'
-      : venus.ejected
-        ? isSupernovaEra
-          ? 'Calcinado por la onda y expulsado al espacio interestelar.'
-          : 'Un encuentro cercano lanzó a Venus fuera de su órbita solar.'
-        : venus.closeEncounters > 0
-          ? `${venus.closeEncounters} encuentro(s) cercano(s) con la Tierra alteraron su trayectoria (tirón ${pull.toFixed(1)}×).`
-          : `Temp. aprox.: ${formatRoundedCelsius(venus.estimatedTempC)}. Física N-cuerpos activa.`;
-  }
-
-  const mars = state.solarPlanets.find((body) => body.name === 'Marte');
-  if (mars) {
-    const status = formatPlanetStatus(mars);
-    const el = requireElement('imp-mars-pull');
-    el.textContent = status.text;
-    el.className = status.className;
-    const marsTemp = mars.estimatedTempC;
-    const marsZoneNote =
-      sun.active && marsTemp >= -5 && marsTemp <= 55
-        ? ' · Zona templada temporal: sus casquetes se descongelan.'
-        : sun.phase === SolarPhase.WhiteDwarf
-          ? ' · Congelado bajo la Enana Blanca.'
-          : sun.phase === SolarPhase.BlackHole
-            ? ' · Congelado en oscuridad total.'
-            : '';
-    requireElement('imp-mars-desc').textContent = mars.engulfed
-      ? 'Absorbido por el Sol en expansión.'
-      : mars.ejected
-        ? isSupernovaEra
-          ? 'Expulsado al espacio exterior tras la caída súbita de masa solar.'
-          : 'Un encuentro cercano lanzó a Marte hacia el espacio exterior.'
-        : mars.closeEncounters > 0
-          ? `${mars.closeEncounters} encuentro(s) cercano(s) modificaron su excentricidad (tirón ${pull.toFixed(1)}×).`
-          : `Temp. aprox.: ${formatRoundedCelsius(marsTemp)}${marsZoneNote}`;
-  }
-
-  const jupiter = state.solarPlanets.find((body) => body.name === 'Júpiter');
-  const saturn = state.solarPlanets.find((body) => body.name === 'Saturno');
-  const jupStatus = requireElement('imp-jup-status');
-  const jupDesc = requireElement('imp-jup-desc');
-  if (jupiter && saturn) {
-    const jR = Math.hypot(jupiter.xAU, jupiter.zAU);
-    const sR = Math.hypot(saturn.xAU, saturn.zAU);
-    const ringPct = Math.round(sun.saturnRingIntegrity * 100);
-    if (jupiter.ejected || saturn.ejected) {
-      jupStatus.textContent = 'Expulsados';
-      jupStatus.className = 'font-mono-tech text-red-300';
-      jupDesc.textContent =
-        `Júpiter en ${jR.toFixed(2)} UA (${formatRoundedCelsius(jupiter.estimatedTempC)}) · Saturno en ${sR.toFixed(2)} UA (${formatRoundedCelsius(saturn.estimatedTempC)}). Anillos de Saturno: ${ringPct}%.`;
-    } else if (sun.active && sun.massSolar < 0.98) {
-      jupStatus.textContent = 'Expandiendo órbitas';
-      jupStatus.className = 'font-mono-tech text-[#f4b860]';
-      const moonThaw =
-        sun.phase === SolarPhase.RedGiant && sun.luminositySolar > 40
-          ? ' Europa y Encélado se descongelan temporalmente.'
-          : sun.phase === SolarPhase.WhiteDwarf
-            ? ' Sus lunas heladas vuelven a congelarse.'
-            : '';
-      jupDesc.textContent =
-        `Júpiter en ${jR.toFixed(2)} UA (${formatRoundedCelsius(jupiter.estimatedTempC)}) · Saturno en ${sR.toFixed(2)} UA (${formatRoundedCelsius(saturn.estimatedTempC)}). Hielo en anillos de Saturno: ${ringPct}%.${moonThaw}`;
-    } else {
-      jupStatus.textContent = 'Estables';
-      jupStatus.className = 'font-mono-tech text-emerald-300';
-      jupDesc.textContent =
-        `Júpiter (${jR.toFixed(2)} UA, 318 M⊕) y Saturno (${sR.toFixed(2)} UA) integran sus órbitas vía RK4. Anillos de Saturno: ${ringPct}%.`;
+  for (let i = 0; i < SOLAR_PLANETS.length; i++) {
+    const config = SOLAR_PLANETS[i];
+    const body = state.solarPlanets[i];
+    const refs = planetCardCache.get(config.name);
+    if (!body || !refs) {
+      continue;
     }
-  }
-
-  const uranus = state.solarPlanets.find((body) => body.name === 'Urano');
-  const neptune = state.solarPlanets.find((body) => body.name === 'Neptuno');
-  const iceStatus = requireElement('imp-ice-status');
-  const iceDesc = requireElement('imp-ice-desc');
-  if (uranus && neptune) {
-    const uR = Math.hypot(uranus.xAU, uranus.zAU);
-    const nR = Math.hypot(neptune.xAU, neptune.zAU);
-    if (uranus.ejected || neptune.ejected) {
-      iceStatus.textContent = 'Expulsado';
-      iceStatus.className = 'font-mono-tech text-red-300';
-      iceDesc.textContent =
-        `Urano en ${uR.toFixed(2)} UA (${formatRoundedCelsius(uranus.estimatedTempC)}) · Neptuno en ${nR.toFixed(2)} UA (${formatRoundedCelsius(neptune.estimatedTempC)}). Perturbación gravitacional severa.`;
-    } else if (sun.active && sun.massSolar < 0.98) {
-      iceStatus.textContent = 'Expandiendo órbitas';
-      iceStatus.className = 'font-mono-tech text-[#f4b860]';
-      iceDesc.textContent =
-        `Urano en ${uR.toFixed(2)} UA (${formatRoundedCelsius(uranus.estimatedTempC)}) · Neptuno en ${nR.toFixed(2)} UA (${formatRoundedCelsius(neptune.estimatedTempC)}). Se alejan al perder masa el Sol.`;
-    } else if (uranus.eccentricity > 0.04 || neptune.eccentricity > 0.04) {
-      iceStatus.textContent = 'Perturbados';
-      iceStatus.className = 'font-mono-tech text-[#f4b860]';
-      iceDesc.textContent =
-        `Urano (${uR.toFixed(2)} UA, e=${uranus.eccentricity.toFixed(3)}) y Neptuno (${nR.toFixed(2)} UA, e=${neptune.eccentricity.toFixed(3)}) presentan órbitas alteradas.`;
-    } else {
-      iceStatus.textContent = 'Estables';
-      iceStatus.className = 'font-mono-tech text-emerald-300';
-      iceDesc.textContent =
-        `Urano (${uR.toFixed(2)} UA, ${formatRoundedCelsius(uranus.estimatedTempC)}) y Neptuno (${nR.toFixed(2)} UA, ${formatRoundedCelsius(neptune.estimatedTempC)}) integran sus órbitas vía RK4.`;
-    }
+    const status = formatPlanetStatus(body, !config.isInnerNBody && sunExpanding);
+    refs.statusEl.textContent = status.text;
+    refs.statusEl.className = status.className;
+    refs.descEl.textContent = buildPlanetDescription(
+      config,
+      body,
+      state,
+      pull,
+      isSupernovaEra
+    );
   }
 
   requireElement('imp-asteroids').textContent = `${state.asteroidsDeflected} desvíos`;

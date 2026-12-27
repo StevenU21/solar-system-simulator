@@ -158,7 +158,8 @@ runTest('Muerte del Sol en 500 años (1.00 UA y 0.72 UA)', () => {
   assert(Boolean(venus?.engulfed), 'Venus debe ser engullido');
   assert(!normal.solar.engulfed, 'La Tierra a 1.00 UA debe sobrevivir');
   assert(normal.solar.rAU > 1.65, `Órbita expandida esperada > 1.65 UA, obtenida ${normal.solar.rAU.toFixed(2)}`);
-  assert(normal.sun.saturnRingIntegrity < 0.5, `Anillos de Saturno deben sublimar (< 0.5), obtenido ${normal.sun.saturnRingIntegrity.toFixed(2)}`);
+  const saturn = normal.solarPlanets.find((p) => p.name === 'Saturno')!;
+  assert(saturn.ringIntegrity < 0.5, `Anillos de Saturno deben sublimar (< 0.5), obtenido ${saturn.ringIntegrity.toFixed(2)}`);
   assert(
     normal.climate.atmosphere < 0.1,
     `La atmósfera de la Tierra a 1.00 UA debe haber sido erosionada (< 0.1 atm), obtenida ${normal.climate.atmosphere.toFixed(3)}`
@@ -245,7 +246,7 @@ runTest('Estrella intrusa hiperbólica (0.50 M☉, caos elíptico sin expulsar l
     assertFinite(state.solar.rAU, 'solar.rAU con intrusa');
   }
 
-  const muSun = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
+  const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
   const rE = Math.hypot(state.solar.xAU, state.solar.zAU);
   const v2E = state.solar.vxAU * state.solar.vxAU + state.solar.vzAU * state.solar.vzAU;
   const energyE = 0.5 * v2E - muSun / Math.max(0.1, rE);
@@ -536,7 +537,7 @@ runTest('Supernova hipotética: pérdida súbita de masa, expulsión y Púlsar',
     if (res.detonatedNow) {
       detonated = true;
     }
-    if (res.mercuryVaporizedNow) {
+    if (res.vaporizedPlanetsNow.includes('Mercurio')) {
       mercuryVap = true;
     }
     if (res.earthHitNow) {
@@ -559,8 +560,9 @@ runTest('Supernova hipotética: pérdida súbita de masa, expulsión y Púlsar',
   assert(becamePulsar && state.sun.phase === SolarPhase.NeutronStar, 'Debe quedar un Púlsar central');
   assert(Math.abs(state.sun.massSolar - SUPERNOVA_REMNANT_MASS_SOLAR) < 0.001, 'Masa final debe ser 0.22 M☉');
   assert(state.solar.escaped, 'La Tierra debe escapar hiperbólicamente al caer la masa >75%');
+  const saturn = state.solarPlanets.find((p) => p.name === 'Saturno')!;
   assert(jupiter.ejected && neptune.ejected, 'Los gigantes exteriores deben ser expulsados');
-  assert(state.sun.saturnRingIntegrity < 0.1, 'Los anillos de Saturno deben sublimarse');
+  assert(saturn.ringIntegrity < 0.1, 'Los anillos de Saturno deben sublimarse');
   assert(state.climate.atmosphere <= 0.05 && state.climate.lifeProb === 0, 'La onda debe esterilizar la Tierra');
 });
 

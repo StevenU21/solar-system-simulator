@@ -3,48 +3,22 @@ import { PHYSICS_CONSTANTS } from '../config/constants';
 import {
   PlanetEncounterEvent,
   SimulationState,
-  SolarPlanetBodyState
+  SolarPlanetBodyState,
+  SolarPlanetConfig
 } from '../types/simulation';
 import { computeIntruderHeliocentricAccel } from './intruderStar';
 import { estimatePlanetSurfaceTempC } from './solarEvolution';
 
 const EARTH_SOFTENING_SQ = 0.012 * 0.012;
-const JUPITER_SOFTENING_SQ = 0.05 * 0.05;
+const GIANT_SOFTENING_SQ = 0.05 * 0.05;
 const ENCOUNTER_DISTANCE_AU = 0.085;
 const ENCOUNTER_COOLDOWN_DAYS = 120;
-
-interface PlanetThermalProfile {
-  readonly albedo: number;
-  readonly greenhouseK: number;
-  readonly auScaleRatio: number;
-}
-
-const PLANET_THERMAL_PROFILES: Readonly<Record<string, PlanetThermalProfile>> = Object.freeze({
-  Mercurio: Object.freeze({ albedo: 0.12, greenhouseK: 0, auScaleRatio: 1.0 }),
-  Venus: Object.freeze({ albedo: 0.75, greenhouseK: 480, auScaleRatio: 1.0 }),
-  Marte: Object.freeze({ albedo: 0.25, greenhouseK: 6, auScaleRatio: 1.0 }),
-  Júpiter: Object.freeze({ albedo: 0.5, greenhouseK: 15, auScaleRatio: 5.2 / 2.85 }),
-  Saturno: Object.freeze({ albedo: 0.47, greenhouseK: 10, auScaleRatio: 9.5 / 4.15 }),
-  Urano: Object.freeze({ albedo: 0.3, greenhouseK: 12, auScaleRatio: 19.2 / 5.45 }),
-  Neptuno: Object.freeze({ albedo: 0.29, greenhouseK: 15, auScaleRatio: 30.1 / 6.65 })
-});
-
-const DEFAULT_THERMAL_PROFILE: PlanetThermalProfile = Object.freeze({
-  albedo: 0.3,
-  greenhouseK: 0,
-  auScaleRatio: 1.0
-});
-
-function getThermalProfile(name: string): PlanetThermalProfile {
-  return PLANET_THERMAL_PROFILES[name] ?? DEFAULT_THERMAL_PROFILE;
-}
 
 export function createInitialSolarPlanetsState(): SolarPlanetBodyState[] {
   return SOLAR_PLANETS.map((config) => {
     const vCirc = Math.sqrt(PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 / config.au);
     const cosA = Math.cos(config.initialAngle);
     const sinA = Math.sin(config.initialAngle);
-    const profile = getThermalProfile(config.name);
     return {
       name: config.name,
       xAU: config.au * cosA,
@@ -63,11 +37,12 @@ export function createInitialSolarPlanetsState(): SolarPlanetBodyState[] {
       estimatedTempC: estimatePlanetSurfaceTempC(
         config.au,
         1.0,
-        profile.albedo,
-        profile.greenhouseK,
-        profile.auScaleRatio
+        config.albedo,
+        config.greenhouseK,
+        config.auScaleRatio
       ),
-      massMultiplier: 1.0
+      massMultiplier: 1.0,
+      ringIntegrity: config.hasRings ? 1.0 : 0
     };
   });
 }
@@ -77,19 +52,17 @@ export function repositionSolarPlanet(
   planetName: string,
   targetAU: number
 ): boolean {
-  const body = state.solarPlanets.find((item) => item.name === planetName);
-  if (!body) {
+  const index = SOLAR_PLANETS.findIndex((item) => item.name === planetName);
+  const body = state.solarPlanets[index];
+  const config = SOLAR_PLANETS[index];
+  if (!body || !config) {
     return false;
   }
   const safeAU = Math.max(0.25, Math.min(8.0, targetAU));
-  const muSun =
-    state.gravityMultiplier *
-    PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
-    state.sun.massSolar;
+  const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
   const vCirc = Math.sqrt(Math.max(1e-9, muSun) / safeAU);
   const cosA = Math.cos(body.angle);
   const sinA = Math.sin(body.angle);
-  const profile = getThermalProfile(planetName);
 
   body.xAU = safeAU * cosA;
   body.zAU = -safeAU * sinA;
@@ -106,9 +79,9 @@ export function repositionSolarPlanet(
   body.estimatedTempC = estimatePlanetSurfaceTempC(
     safeAU,
     state.sun.luminositySolar,
-    profile.albedo,
-    profile.greenhouseK,
-    profile.auScaleRatio
+    config.albedo,
+    config.greenhouseK,
+    config.auScaleRatio
   );
   return true;
 }
@@ -137,10 +110,7 @@ export function ejectSolarPlanet(state: SimulationState, planetName: string): bo
     body.vzAU *= 1.48;
   } else {
     const r = Math.max(0.25, Math.hypot(body.xAU, body.zAU));
-    const muSun =
-      state.gravityMultiplier *
-      PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
-      state.sun.massSolar;
+    const muSun = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
     const vEsc = Math.sqrt((2 * Math.max(1e-9, muSun)) / r) * 1.1;
     body.vxAU = (-body.zAU / r) * vEsc;
     body.vzAU = (body.xAU / r) * vEsc;
@@ -159,6 +129,7 @@ export function resetSingleSolarPlanet(
     return false;
   }
   body.massMultiplier = 1.0;
+  body.ringIntegrity = config.hasRings ? 1.0 : 0;
   return repositionSolarPlanet(state, planetName, config.au);
 }
 
@@ -203,7 +174,7 @@ function integrateBodyRK4(
 
 function finalizeBodyState(
   body: SolarPlanetBodyState,
-  name: string,
+  config: SolarPlanetConfig,
   next: { x: number; z: number; vx: number; vz: number },
   muSun: number,
   state: SimulationState,
@@ -222,7 +193,7 @@ function finalizeBodyState(
     body.vxAU = vx;
     body.vzAU = vz;
     body.engulfed = true;
-    events.push({ planetName: name, type: 'engulfed' });
+    events.push({ planetName: config.name, type: 'engulfed' });
     return;
   }
 
@@ -233,7 +204,7 @@ function finalizeBodyState(
   if (specificEnergy >= 0 || rNow > 22.0) {
     body.ejected = true;
     if (!wasEjected) {
-      events.push({ planetName: name, type: 'ejected' });
+      events.push({ planetName: config.name, type: 'ejected' });
     }
   }
 
@@ -263,13 +234,12 @@ function finalizeBodyState(
   const eTerm = 1 + (2 * specificEnergy * hAng * hAng) / Math.max(1e-12, muSun * muSun);
   body.eccentricity = Math.sqrt(Math.max(0, eTerm));
 
-  const profile = getThermalProfile(name);
   body.estimatedTempC = estimatePlanetSurfaceTempC(
     rNow,
     state.sun.luminositySolar,
-    profile.albedo,
-    profile.greenhouseK,
-    profile.auScaleRatio
+    config.albedo,
+    config.greenhouseK,
+    config.auScaleRatio
   );
 }
 
@@ -282,7 +252,7 @@ export function stepSolarPlanetsPhysics(
   }
 
   const events: PlanetEncounterEvent[] = [];
-  const baseSunMu = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const baseSunMu = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const muSun = baseSunMu * state.sun.massSolar;
   const earthSystemMass =
     state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES * state.moonMassMultiplier;
@@ -307,18 +277,25 @@ export function stepSolarPlanetsPhysics(
     const localPeriod = 2 * Math.PI * Math.sqrt((rCur * rCur * rCur) / Math.max(1e-9, muSun));
     const hMax = Math.max(0.5, Math.min(18.0, localPeriod / 90));
     const next = integrateBodyRK4(body, dtDays, hMax, outerAcceleration);
-    finalizeBodyState(body, config.name, next, muSun, state, events);
+    finalizeBodyState(body, config, next, muSun, state, events);
   }
 
-  const jupiter = state.solarPlanets.find((body) => body.name === 'Júpiter');
-  const jx = jupiter ? jupiter.xAU : 2.85;
-  const jz = jupiter ? jupiter.zAU : 0;
-  const jupiterActive = jupiter ? !jupiter.engulfed : true;
-  const muJupiter =
-    baseSunMu *
-    ((PHYSICS_CONSTANTS.JUPITER_MASS_IN_EARTH_MASSES *
-      (jupiter ? jupiter.massMultiplier : 1.0)) /
-      PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES);
+  const perturbers: Array<{ x: number; z: number; mu: number }> = [];
+  for (let i = 0; i < SOLAR_PLANETS.length; i++) {
+    const config = SOLAR_PLANETS[i];
+    if (!config.perturbsInnerPlanets) {
+      continue;
+    }
+    const body = state.solarPlanets[i];
+    if (!body || body.engulfed) {
+      continue;
+    }
+    const mu =
+      baseSunMu *
+      ((config.massEarthUnits * body.massMultiplier) /
+        PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES);
+    perturbers.push({ x: body.xAU, z: body.zAU, mu });
+  }
   const earthActive = !state.solar.engulfed;
   const ex = state.solar.xAU;
   const ez = state.solar.zAU;
@@ -338,13 +315,13 @@ export function stepSolarPlanetsPhysics(
       az += dzE * invE3;
     }
 
-    if (jupiterActive) {
-      const dxJ = px - jx;
-      const dzJ = pz - jz;
-      const rJ2 = dxJ * dxJ + dzJ * dzJ + JUPITER_SOFTENING_SQ;
-      const invJ3 = -muJupiter / (rJ2 * Math.sqrt(rJ2));
-      ax += dxJ * invJ3;
-      az += dzJ * invJ3;
+    for (const perturber of perturbers) {
+      const dxP = px - perturber.x;
+      const dzP = pz - perturber.z;
+      const rP2 = dxP * dxP + dzP * dzP + GIANT_SOFTENING_SQ;
+      const invP3 = -perturber.mu / (rP2 * Math.sqrt(rP2));
+      ax += dxP * invP3;
+      az += dzP * invP3;
     }
 
     const intr = computeIntruderHeliocentricAccel(state, px, pz);
@@ -369,7 +346,7 @@ export function stepSolarPlanetsPhysics(
 
     const hMax = Math.max(0.08, Math.min(2.0, config.periodDays / 85));
     const next = integrateBodyRK4(body, dtDays, hMax, innerAcceleration);
-    finalizeBodyState(body, config.name, next, muSun, state, events);
+    finalizeBodyState(body, config, next, muSun, state, events);
 
     if (earthActive && !body.engulfed) {
       const distToEarth = Math.hypot(body.xAU - ex, body.zAU - ez);

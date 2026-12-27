@@ -72,7 +72,6 @@ export function createInitialCometState(): CometState {
 
 export function launchGiantComet(state: SimulationState): void {
   const muSun =
-    state.gravityMultiplier *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     Math.max(0.05, state.sun.massSolar);
   const nComet = Math.sqrt(
@@ -166,7 +165,6 @@ export function stepCometRK4(
   }
 
   const muSun =
-    state.gravityMultiplier *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     Math.max(0.05, state.sun.massSolar);
 

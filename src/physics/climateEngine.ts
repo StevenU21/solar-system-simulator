@@ -21,8 +21,7 @@ const MIN_HISTORY_STEP_YEARS = 0.08;
 const DRAPER_POINT_C = 525;
 
 function computePostCollisionAtmosphericRetention(state: SimulationState): number {
-  const earthGravityRel =
-    state.gravityMultiplier * (state.earthMass / (state.earthRadius * state.earthRadius));
+  const earthGravityRel = state.earthMass / (state.earthRadius * state.earthRadius);
   const rAU = Math.max(0.045, state.solar.rAU);
   const solarFlux =
     state.sun.luminositySolar / (rAU * rAU) +
@@ -169,14 +168,6 @@ export function initializePostCollisionClimate(state: SimulationState): void {
   c.axialStability = 0.18;
   c.lifeProb = 0;
   c.factors = { temp: 0, grav: 100, tides: 0, axial: 57 };
-  c.lastTextureIce = -1;
-  c.lastTextureHeat = -1;
-  c.lastTextureWater = -1;
-  c.lastTextureLife = -1;
-  c.lastTextureAtmo = -1;
-  c.lastTextureFlood = -1;
-  c.lastTextureBanding = -1;
-  c.lastTextureDustTint = -1;
   state.collision.postCollisionYears = 0;
   state.collision.protoMoonProgress = 0;
   state.collision.protoMoonAngleRad = -1.15;
@@ -186,8 +177,7 @@ export function initializePostCollisionClimate(state: SimulationState): void {
 }
 
 export function getTargetBaseAtmosphereAtm(state: SimulationState): number {
-  const earthGravityRel =
-    state.gravityMultiplier * (state.earthMass / (state.earthRadius * state.earthRadius));
+  const earthGravityRel = state.earthMass / (state.earthRadius * state.earthRadius);
   if (earthGravityRel < 0.45) {
     return Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8));
   }
@@ -267,8 +257,6 @@ export function deliverIceCometWater(
     c.liquidWater = Math.min(0.45, c.liquidWater + amount * 0.35);
   }
 
-  c.lastTextureWater = -1;
-  c.lastTextureFlood = -1;
   recordClimateHistoryPoint(state, true);
   return { prevInventory, nextInventory, added };
 }
@@ -298,7 +286,7 @@ export function stepClimateAndLife(
 
   const m1 = state.earthMass;
   const r1 = state.earthRadius;
-  const earthGravityRel = state.gravityMultiplier * (m1 / (r1 * r1));
+  const earthGravityRel = m1 / (r1 * r1);
   const rAU = Math.max(0.045, state.solar.rAU);
   const solarFlux =
     state.sun.luminositySolar / (rAU * rAU) +
@@ -330,8 +318,7 @@ export function stepClimateAndLife(
     if (state.collision.protoMoonProgress > 0.02) {
       const protoDistKm = getProtoMoonDistanceKm(state);
       const protoMass = getProtoMoonMassEarthUnits(state);
-      const mu =
-        state.gravityMultiplier * (m1 + protoMass) * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
+      const mu = (m1 + protoMass) * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
       const periodDays = Math.max(
         1.2,
         2 * Math.PI * Math.sqrt(Math.pow(protoDistKm, 3) / Math.max(1e6, mu))

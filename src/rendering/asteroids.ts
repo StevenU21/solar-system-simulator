@@ -121,7 +121,7 @@ export function stepAsteroids(
   }
 
   const step = Math.min(dtDays, 4.0);
-  const baseSunMu = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const baseSunMu = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const muSun = baseSunMu * state.sun.massSolar;
   const totalSystemMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
   const earthActive = !state.solar.engulfed;

@@ -229,7 +229,7 @@ export function createTimeJumpAndReset(
     core.rebuildBinaryOrbit();
     core.selectCameraMode(CameraMode.Earth);
     syncSolarVisuals(sceneCtx, state);
-    syncEarthClimateVisuals(sceneCtx, state);
+    syncEarthClimateVisuals(sceneCtx, state, true);
     sceneCtx.earthSystemGroup.visible = true;
     core.refreshTelemetry();
     showToast('Todo restaurado a condiciones iniciales.', ToastVariant.Info);
@@ -306,7 +306,7 @@ export function createTimeJumpAndReset(
     core.selectCameraMode(config.cameraMode);
     scenarios.applyExperimentPostCamera(config);
     syncSolarVisuals(sceneCtx, state);
-    syncEarthClimateVisuals(sceneCtx, state);
+    syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
 
     showToast(

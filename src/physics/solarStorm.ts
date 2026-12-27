@@ -84,8 +84,6 @@ export function stepSolarStorm(
       state.climate.radiationDamage = Math.min(1, state.climate.radiationDamage + 0.72);
       state.climate.lifeProb = Math.max(0, state.climate.lifeProb * 0.35);
       state.climate.tempC = Math.min(1650, state.climate.tempC + 6.5);
-      state.climate.lastTextureWater = -1;
-      state.climate.lastTextureAtmo = -1;
       recordClimateHistoryPoint(state, true);
     }
   }

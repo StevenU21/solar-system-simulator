@@ -33,7 +33,7 @@ export function launchIntruderStar(
 ): void {
   const r0 = 7.5;
   const q = 1.85;
-  const muBase = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const muBase = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const muTot = muBase * (state.sun.massSolar + INTRUDER_MASS_SOLAR);
   const vInf = 1.05 * Math.sqrt(muBase);
   const vq = Math.sqrt(vInf * vInf + (2 * muTot) / q);
@@ -77,8 +77,7 @@ export function computeIntruderHeliocentricAccel(
     return { ax: 0, az: 0 };
   }
 
-  const muInt =
-    state.gravityMultiplier * intr.massSolar * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
+  const muInt = intr.massSolar * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const ix = intr.xAU;
   const iz = intr.zAU;
 
@@ -120,7 +119,6 @@ export function stepIntruderStarRK4(
   }
 
   const muTot =
-    state.gravityMultiplier *
     (state.sun.massSolar + intr.massSolar) *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
 

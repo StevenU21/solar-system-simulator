@@ -241,7 +241,7 @@ function bootstrap(): () => void {
           state.speedMultiplier = 1.2;
           syncTimeControls(state);
         }
-        syncEarthClimateVisuals(sceneCtx, state);
+        syncEarthClimateVisuals(sceneCtx, state, true);
         coordinator.refreshTelemetry();
         showToast(
           'Impacto tipo Chicxulub (10 km): nube global de hollín y extinción parcial; observa la recuperación en décadas.',
@@ -259,11 +259,11 @@ function bootstrap(): () => void {
         ToastVariant.Danger
       );
     }
-    if (snRes.mercuryVaporizedNow) {
-      showToast('La onda de supernova vaporizó a Mercurio.', ToastVariant.Danger);
+    for (const planetName of snRes.vaporizedPlanetsNow) {
+      showToast(`La onda de supernova vaporizó a ${planetName}.`, ToastVariant.Danger);
     }
     if (snRes.earthHitNow) {
-      syncEarthClimateVisuals(sceneCtx, state);
+      syncEarthClimateVisuals(sceneCtx, state, true);
       showToast(
         'La onda impactó la Tierra: océanos y atmósfera evaporados; escapa junto a la Luna hacia el frío interestelar.',
         ToastVariant.Danger
@@ -280,7 +280,7 @@ function bootstrap(): () => void {
     if (stormRes.hitEarthNow) {
       if (state.solarStorm.unshieldedImpact) {
         state.collision.shake = Math.max(state.collision.shake, 0.35);
-        syncEarthClimateVisuals(sceneCtx, state);
+        syncEarthClimateVisuals(sceneCtx, state, true);
         coordinator.refreshTelemetry();
         showToast(
           'Impacto solar sin magnetosfera: la CME arranca atmósfera y dispara radiación letal en superficie.',
@@ -311,7 +311,7 @@ function bootstrap(): () => void {
     const iceRes = stepIceComet(state, dtSec);
     if (iceRes.impactedNow) {
       state.collision.shake = Math.max(state.collision.shake, 0.2);
-      syncEarthClimateVisuals(sceneCtx, state);
+      syncEarthClimateVisuals(sceneCtx, state, true);
       coordinator.refreshTelemetry();
       const inv = state.climate.waterInventory;
       if (!state.atmosphereEnabled || state.climate.atmosphere < 0.08) {

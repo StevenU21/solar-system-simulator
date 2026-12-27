@@ -4,7 +4,7 @@ import { ICE_COMET_IMPACT_SEC } from '../physics/climateEngine';
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
-import { createGlowSpriteTexture, createStarDotTexture } from './textures';
+import { createGlowSpriteTexture, createStarDotTexture } from './textures/effectsTextures';
 
 const IMPACT_RAND = createSeededRandom(5101);
 const EJECTA_RAND = createSeededRandom(5109);

@@ -1,4 +1,4 @@
-import { EXPERIMENTS } from '../config/catalogs';
+import { EXPERIMENTS, SOLAR_PLANETS } from '../config/catalogs';
 import {
   BodyPresetId,
   CameraMode,
@@ -27,7 +27,6 @@ export interface ControlActions {
   onToggleMagneticField: () => void;
   onLaunchIceComet: () => void;
   onApplyBodyPreset: (presetId: BodyPresetId) => void;
-  onResetPhysics: () => void;
   onChangeSunDistance: (au: number) => void;
   onEjectSolarOrbit: () => void;
   onStartSolarDeath: () => void;
@@ -172,11 +171,37 @@ function bindLabAccordions(signal: AbortSignal): void {
   });
 }
 
+function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSignal): void {
+  const container = requireElement('pi-switcher');
+  container.innerHTML = '';
+
+  const earthBtn = document.createElement('button');
+  earthBtn.type = 'button';
+  earthBtn.dataset.inspectPlanet = '__earth__';
+  earthBtn.className =
+    'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-[#bae6fd] bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/22 border border-[#5eb8ff]/35 transition';
+  earthBtn.textContent = 'Tierra';
+  earthBtn.addEventListener('click', () => actions.onSelectPlanet(null), { signal });
+  container.appendChild(earthBtn);
+
+  for (const planet of SOLAR_PLANETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.inspectPlanet = planet.name;
+    btn.className =
+      'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition';
+    btn.textContent = planet.name;
+    btn.addEventListener('click', () => actions.onSelectPlanet(planet.name), { signal });
+    container.appendChild(btn);
+  }
+}
+
 export function bindControls(actions: ControlActions): () => void {
   const controller = new AbortController();
   const { signal } = controller;
 
   renderExperimentCards(actions, signal);
+  renderPlanetSwitcherButtons(actions, signal);
   bindLabAccordions(signal);
 
   requireElement('btn-left-explore').addEventListener('click', () => setLeftTab('explore'), {
@@ -420,7 +445,7 @@ export function bindControls(actions: ControlActions): () => void {
     );
   });
 
-  requireElement('btn-reset-phys').addEventListener('click', () => actions.onResetPhysics(), {
+  requireElement('btn-reset-phys').addEventListener('click', () => actions.onResetSimulation(), {
     signal
   });
 
@@ -603,20 +628,6 @@ export function bindControls(actions: ControlActions): () => void {
     },
     { signal }
   );
-
-  document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
-    btn.addEventListener(
-      'click',
-      () => {
-        const target = btn.dataset.inspectPlanet;
-        if (!target) {
-          return;
-        }
-        actions.onSelectPlanet(target === '__earth__' ? null : target);
-      },
-      { signal }
-    );
-  });
 
   requireElement('mobile-toggle-left').addEventListener(
     'click',

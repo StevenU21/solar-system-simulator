@@ -45,7 +45,10 @@ import {
   clearTrailBuffer,
   syncEarthScale
 } from '../rendering/sceneSetup';
-import { syncEarthClimateVisuals } from '../rendering/sceneSync';
+import {
+  invalidateEarthTextureCache,
+  syncEarthClimateVisuals
+} from '../rendering/sceneSync';
 import { renderSkyPreview } from '../rendering/skyCanvas';
 import {
   ControlActions,
@@ -184,8 +187,7 @@ export function createSimulationCoordinator(
     impact.craterU = ((Math.atan2(lz, -lx) / (Math.PI * 2)) + 1) % 1;
     impact.craterV = Math.acos(ny) / Math.PI;
     impact.impactEarthRotY = rotY;
-    impact.lastVisualAge = -1;
-    state.climate.lastTextureIce = -1;
+    invalidateEarthTextureCache(sceneCtx);
   };
 
   const core: CoordinatorCore = {
@@ -305,8 +307,6 @@ export function createSimulationCoordinator(
         state.atmosphereEnabled = true;
         state.climate.solarAtmoRetention = 1.0;
         state.climate.atmosphere = getTargetBaseAtmosphereAtm(state);
-        state.climate.lastTextureAtmo = -1;
-        state.climate.lastTextureWater = -1;
         recordClimateHistoryPoint(state, true);
         showToast(
           state.magneticFieldEnabled
@@ -317,8 +317,6 @@ export function createSimulationCoordinator(
       } else {
         state.atmosphereEnabled = false;
         state.climate.atmosphere = 0;
-        state.climate.lastTextureAtmo = -1;
-        state.climate.lastTextureWater = -1;
         recordClimateHistoryPoint(state, true);
         showToast(
           'Atmósfera arrancada a 0.00 atm: observa cómo se enfría el planeta y desaparecen los océanos.',
@@ -326,7 +324,7 @@ export function createSimulationCoordinator(
         );
       }
       syncEarthProtectionButtons(state);
-      syncEarthClimateVisuals(sceneCtx, state);
+      syncEarthClimateVisuals(sceneCtx, state, true);
       refreshTelemetry();
     },
 
@@ -372,8 +370,6 @@ export function createSimulationCoordinator(
       syncEarthScale(sceneCtx, state);
       refreshTelemetry();
     },
-
-    onResetPhysics: lifecycle.resetSimulation,
 
     onChangeSunDistance: (au) => {
       clearExperimentHighlight();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VISUAL_SCALES } from '../config/constants';
 import { createSeededRandom } from '../utils/random';
-import { createGlowSpriteTexture } from './textures';
+import { createGlowSpriteTexture } from './textures/effectsTextures';
 
 export interface DeepSpaceContext {
   group: THREE.Group;

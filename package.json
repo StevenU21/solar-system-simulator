@@ -1,12 +1,22 @@
 {
   "name": "sistema-solar-tierra-luna",
+  "version": "1.0.0",
+  "description": "Simulador astrofísico y climático interactivo en 3D del sistema Tierra-Luna",
+  "author": "Sistema Tierra",
   "private": true,
   "type": "module",
+  "main": "dist-electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "typecheck:electron": "tsc -p tsconfig.electron.json --noEmit",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "electron:dev": "concurrently -k -n vite,electron -c cyan,yellow \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && npm run build:electron && electron . --dev-url=http://localhost:5173\"",
+    "electron:start": "npm run build && npm run build:electron && electron .",
+    "electron:pack": "npm run build && npm run build:electron && electron-builder --dir",
+    "electron:dist": "npm run build && npm run build:electron && electron-builder",
     "test:physics": "node scripts/run-physics-tests.mjs"
   },
   "dependencies": {
@@ -16,9 +26,14 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
     "@types/three": "^0.172.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.3",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "wait-on": "^9.5.1"
   }
 }

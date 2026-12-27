@@ -23,9 +23,27 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Inicia el servidor de desarrollo Vite con HMR. |
 | `npm run typecheck` | Valida tipos con `tsc --noEmit`. |
+| `npm run typecheck:electron` | Valida tipos de los archivos de Electron (`tsconfig.electron.json`). |
 | `npm run test:physics` | Ejecuta las 21 suites de regresión física en `tests/physics.test.ts`. |
 | `npm run build` | Valida tipos y genera el paquete de producción en `dist/`. |
+| `npm run build:electron` | Compila el proceso principal y preload de Electron en `dist-electron/`. |
 | `npm run preview` | Sirve localmente el contenido de `dist/`. |
+| `npm run electron:dev` | Inicia Vite y abre Electron apuntando al servidor de desarrollo con HMR. |
+| `npm run electron:start` | Compila la web y Electron, y ejecuta la app en modo producción local. |
+| `npm run electron:pack` | Genera el ejecutable desempaquetado en `release/win-unpacked/`. |
+| `npm run electron:dist` | Genera el instalador de escritorio en `release/`. |
+
+## Aplicación de escritorio (Electron)
+
+El empaquetado de escritorio vive en `electron/` (`main.cts`, `preload.cts`), compilado a CommonJS en `dist-electron/` con `tsconfig.electron.json` y empaquetado mediante `electron-builder.yml`.
+
+```bash
+npm run electron:dev   # Desarrollo con Vite HMR
+npm run electron:start # Ejecución local de la build de producción
+npm run electron:dist  # Generación del instalador (.exe en Windows) en release/
+```
+
+En Windows, el menú superior está oculto por defecto (`autoHideMenuBar: true`) para aprovechar todo el viewport 3D; puedes mostrarlo pulsando `Alt`.
 
 ## Documentación
 

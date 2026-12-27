@@ -933,6 +933,96 @@ runTest('Conservación de agua, Cometa de Hielo, Mundo Oceánico y evaporación 
   );
 });
 
+runTest('Viento planetario: rotación, vacío, Mundo Oceánico, Supertierra, Agujero Negro y tormentas de polvo', () => {
+  const base = createBaselineState(1.0);
+  const baseWind = computeTelemetrySnapshot(base).wind;
+  assert(
+    baseWind.surfaceSpeedKmH >= 25 && baseWind.surfaceSpeedKmH <= 42,
+    `Viento base esperado en [25, 42] km/h, obtenido ${baseWind.surfaceSpeedKmH.toFixed(1)}`
+  );
+  assert(
+    baseWind.regime === 'Alisios templados',
+    `Régimen base esperado 'Alisios templados', obtenido '${baseWind.regime}'`
+  );
+
+  const fastSpin = createBaselineState(1.0);
+  fastSpin.earthRotationMultiplier = 4.0;
+  const fastWind = computeTelemetrySnapshot(fastSpin).wind;
+  assert(
+    fastWind.surfaceSpeedKmH > 120 && fastWind.bandingFactor > 0.5,
+    `Rotación 4× debe generar bandas zonales > 120 km/h (v=${fastWind.surfaceSpeedKmH.toFixed(1)}, band=${fastWind.bandingFactor.toFixed(2)})`
+  );
+  assert(
+    fastWind.regime === 'Bandas zonales',
+    `Régimen a 4× esperado 'Bandas zonales', obtenido '${fastWind.regime}'`
+  );
+
+  const slowSpin = createBaselineState(1.0);
+  slowSpin.earthRotationMultiplier = 0.2;
+  const slowWind = computeTelemetrySnapshot(slowSpin).wind;
+  assert(
+    slowWind.surfaceSpeedKmH < baseWind.surfaceSpeedKmH && slowWind.regime === 'Brisa día-noche',
+    `Rotación 0.2× esperada 'Brisa día-noche' menor al base (v=${slowWind.surfaceSpeedKmH.toFixed(1)}, r='${slowWind.regime}')`
+  );
+
+  const airless = createBaselineState(1.0);
+  airless.atmosphereEnabled = false;
+  const airlessWind = computeTelemetrySnapshot(airless).wind;
+  assert(
+    airlessWind.surfaceSpeedKmH === 0 && airlessWind.regime === 'Vacío (sin aire)',
+    `Sin atmósfera el viento debe ser 0 km/h (v=${airlessWind.surfaceSpeedKmH}, r='${airlessWind.regime}')`
+  );
+
+  const ocean = createBaselineState(1.0);
+  ocean.climate.waterInventory = 2.0;
+  ocean.climate.liquidWater = 1.0;
+  const oceanWind = computeTelemetrySnapshot(ocean).wind;
+  assert(
+    oceanWind.surfaceSpeedKmH > baseWind.surfaceSpeedKmH * 1.25,
+    `Mundo Oceánico esperado > 1.25× viento base (v=${oceanWind.surfaceSpeedKmH.toFixed(1)}, base=${baseWind.surfaceSpeedKmH.toFixed(1)})`
+  );
+
+  const superEarth = createBaselineState(1.0);
+  superEarth.earthMass = 4.5;
+  superEarth.earthRadius = 1.52;
+  superEarth.climate.atmosphere = 4.4;
+  superEarth.climate.tempC = 36;
+  const seWind = computeTelemetrySnapshot(superEarth).wind;
+  assert(
+    seWind.equivalentSpeedKmH > seWind.surfaceSpeedKmH * 1.6,
+    `Supertierra debe amplificar fuerza equivalente por densidad (eq=${seWind.equivalentSpeedKmH.toFixed(1)}, sup=${seWind.surfaceSpeedKmH.toFixed(1)})`
+  );
+
+  const blackHole = createBaselineState(1.0);
+  blackHole.sun.phase = SolarPhase.BlackHole;
+  blackHole.sun.luminositySolar = 0;
+  blackHole.climate.tempC = -180;
+  const bhWind = computeTelemetrySnapshot(blackHole).wind;
+  assert(
+    bhWind.surfaceSpeedKmH < 8 && bhWind.regime === 'Calma helada',
+    `Agujero Negro debe llevar a 'Calma helada' < 8 km/h (v=${bhWind.surfaceSpeedKmH.toFixed(1)}, r='${bhWind.regime}')`
+  );
+
+  const dusty = createBaselineState(1.0);
+  dusty.climate.waterInventory = 0;
+  dusty.climate.liquidWater = 0;
+  dusty.climate.iceCover = 0;
+  dusty.climate.atmosphere = 1.0;
+  const dustWind = computeTelemetrySnapshot(dusty).wind;
+  assert(
+    dustWind.dustTint > 0.5 && dustWind.regime === 'Tormenta de polvo',
+    `Planeta seco con aire esperado 'Tormenta de polvo' (tint=${dustWind.dustTint.toFixed(2)}, r='${dustWind.regime}')`
+  );
+
+  const superMoon = createBaselineState(1.0);
+  superMoon.moonMassMultiplier = 9.0;
+  const smWind = computeTelemetrySnapshot(superMoon).wind;
+  assert(
+    smWind.surfaceSpeedKmH <= baseWind.surfaceSpeedKmH * 1.05,
+    `Súper-Luna no debe inflar el viento superficial (v=${smWind.surfaceSpeedKmH.toFixed(1)}, base=${baseWind.surfaceSpeedKmH.toFixed(1)})`
+  );
+});
+
 console.log(`\nResumen: ${passed} pasaron, ${failed} fallaron.`);
 if (failed > 0) {
   throw new Error(`${failed} prueba(s) de física fallaron.`);

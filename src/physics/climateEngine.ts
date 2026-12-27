@@ -175,6 +175,8 @@ export function initializePostCollisionClimate(state: SimulationState): void {
   c.lastTextureLife = -1;
   c.lastTextureAtmo = -1;
   c.lastTextureFlood = -1;
+  c.lastTextureBanding = -1;
+  c.lastTextureDustTint = -1;
   state.collision.postCollisionYears = 0;
   state.collision.protoMoonProgress = 0;
   state.collision.protoMoonAngleRad = -1.15;

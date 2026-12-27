@@ -2,6 +2,7 @@ import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
 import { OrbitStatus, SolarPhase } from '../config/enums';
 import {
   MoonPhaseInfo,
+  PlanetaryWindInfo,
   SimulationState,
   TelemetrySnapshot
 } from '../types/simulation';
@@ -248,6 +249,112 @@ export function getEarthRotationPeriodHours(state: SimulationState): number {
   );
 }
 
+export function computePlanetaryWind(state: SimulationState): PlanetaryWindInfo {
+  if (state.solar.engulfed) {
+    return {
+      surfaceSpeedKmH: 0,
+      equivalentSpeedKmH: 0,
+      regime: 'Planeta engullido',
+      bandingFactor: 0,
+      dustTint: 0
+    };
+  }
+
+  const atm = state.climate.atmosphere;
+  if (!state.atmosphereEnabled || atm < 0.05) {
+    return {
+      surfaceSpeedKmH: 0,
+      equivalentSpeedKmH: 0,
+      regime: 'Vacío (sin aire)',
+      bandingFactor: 0,
+      dustTint: 0
+    };
+  }
+
+  const solarFlux =
+    state.sun.luminositySolar / Math.max(0.002, state.solar.rAU * state.solar.rAU) +
+    computeIntruderFluxAt(state, state.solar.xAU, state.solar.zAU);
+  const dayHours = getEarthRotationPeriodHours(state);
+  const spinRatio = 23.9345 / Math.max(1.5, dayHours);
+  const tempC = state.climate.tempC;
+  const liquidWater = state.climate.liquidWater;
+  const waterInventory = state.climate.waterInventory;
+  const axialStability = state.climate.axialStability;
+
+  let thermalFactor = 1.0;
+  if (solarFlux < 0.005) {
+    thermalFactor =
+      tempC < -140 ? 0.08 : 0.08 + 0.28 * Math.max(0, (tempC + 140) / 155);
+  } else {
+    const solarDrive = Math.max(0.18, Math.min(2.65, Math.pow(Math.max(0.02, solarFlux), 0.34)));
+    const latentBoost =
+      liquidWater > 0.08 && tempC > 22
+        ? 1 + Math.min(0.45, ((tempC - 22) / 55) * Math.min(1, liquidWater / 0.4))
+        : 1.0;
+    const magmaBoost =
+      tempC > 450 ? 1 + Math.min(0.85, (tempC - 450) / 1400) : 1.0;
+    thermalFactor = Math.min(3.2, solarDrive * latentBoost * magmaBoost);
+  }
+
+  const spinFactor =
+    spinRatio >= 1.0
+      ? 1 + Math.pow(spinRatio - 1, 0.88) * 1.45
+      : 0.58 + 0.42 * spinRatio;
+  const atmoDamping =
+    atm < 0.4
+      ? 1 + (0.4 - atm) * 0.45
+      : atm > 1.0
+        ? 1 / Math.pow(atm, 0.28)
+        : 1.0;
+  const floodLevel = Math.max(0, Math.min(1, (waterInventory - 1.0) / 0.85));
+  const oceanBoost = 1 + floodLevel * 0.42;
+  const axialBoost = 1 + Math.max(0, 0.96 - axialStability) * 0.48;
+
+  const surfaceSpeedKmH = Math.min(
+    620,
+    32 * thermalFactor * spinFactor * atmoDamping * oceanBoost * axialBoost
+  );
+  const equivalentSpeedKmH = Math.min(
+    950,
+    surfaceSpeedKmH * Math.sqrt(Math.max(0.05, atm))
+  );
+
+  const bandingFactor = Math.max(0, Math.min(1, (spinRatio - 1.35) / 4.2));
+  const dustTint =
+    liquidWater < 0.04 && state.climate.iceCover < 0.1 && atm >= 0.08
+      ? Math.max(0, Math.min(1, (0.04 - liquidWater) / 0.04))
+      : 0;
+
+  let regime = 'Alisios templados';
+  if (solarFlux < 0.01 && tempC < -120) {
+    regime = 'Calma helada';
+  } else if (tempC > 525) {
+    regime = 'Viento de silicato';
+  } else if (dustTint > 0.5 && surfaceSpeedKmH >= 20) {
+    regime = 'Tormenta de polvo';
+  } else if (spinRatio >= 3.2 && surfaceSpeedKmH >= 120) {
+    regime = 'Bandas zonales';
+  } else if (equivalentSpeedKmH >= 200) {
+    regime = 'Super-huracán';
+  } else if (equivalentSpeedKmH >= 110) {
+    regime = 'Tormentas severas';
+  } else if (atm > 1.8 && surfaceSpeedKmH < 75) {
+    regime = 'Viento denso';
+  } else if (spinRatio <= 0.4) {
+    regime = 'Brisa día-noche';
+  } else if (surfaceSpeedKmH < 14) {
+    regime = 'Brisa muy débil';
+  }
+
+  return {
+    surfaceSpeedKmH,
+    equivalentSpeedKmH,
+    regime,
+    bandingFactor,
+    dustTint
+  };
+}
+
 export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnapshot {
   const primaryMass = state.earthMass;
   const protoActive = hasActiveProtoMoon(state);
@@ -346,6 +453,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
       Math.sqrt(
         (state.gravityMultiplier * state.earthMass) / Math.max(0.1, state.earthRadius)
       );
+  const wind = computePlanetaryWind(state);
 
   const satelliteLabel = protoActive
     ? 'Proto-Luna'
@@ -386,6 +494,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     earthSolarPeriodDays,
     earthRotationPeriodHours,
     earthRotationSpeedKmH,
-    earthEscapeVelocityKmS
+    earthEscapeVelocityKmS,
+    wind
   };
 }

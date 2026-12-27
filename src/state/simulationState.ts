@@ -37,6 +37,8 @@ export function createInitialClimateState(): ClimateState {
     lastTextureLife: -1,
     lastTextureAtmo: -1,
     lastTextureFlood: -1,
+    lastTextureBanding: -1,
+    lastTextureDustTint: -1,
     history: [{ years: 0, tempC: 14.8, lifeProb: 96 }]
   };
 }

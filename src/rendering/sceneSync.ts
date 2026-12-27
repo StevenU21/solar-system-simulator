@@ -4,6 +4,7 @@ import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { computeClimateVisualFactors } from '../physics/climateEngine';
 import {
+  computePlanetaryWind,
   computeTidalMultiplier,
   getBinaryMuKm3PerDay2,
   getEarthRotationPeriodHours,
@@ -20,6 +21,7 @@ import {
 } from './sceneSetup';
 import {
   renderDynamicEarthTexture,
+  renderEarthCloudTexture,
   renderPostCollisionEarthTexture
 } from './textures';
 
@@ -109,6 +111,7 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
   const c = state.climate;
   const isCollided = state.status === OrbitStatus.Collided;
   const { iceCover, heatFactor, dustFactor, magmaFactor } = computeClimateVisualFactors(state);
+  const wind = computePlanetaryWind(state);
 
   if (isCollided) {
     if (
@@ -116,7 +119,9 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
       Math.abs(iceCover - c.lastTextureIce) > 0.02 ||
       Math.abs(c.liquidWater - c.lastTextureWater) > 0.02 ||
       Math.abs(c.lifeProb - c.lastTextureLife) > 2.5 ||
-      c.lastTextureWater < 0
+      Math.abs(wind.bandingFactor - c.lastTextureBanding) > 0.05 ||
+      c.lastTextureWater < 0 ||
+      c.lastTextureBanding < 0
     ) {
       renderPostCollisionEarthTexture(
         ctx.earthSurface,
@@ -125,11 +130,34 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
         c.liquidWater,
         c.lifeProb
       );
+      const postCloudFactor =
+        magmaFactor > 0.05 || c.atmosphere < 0.08
+          ? 0
+          : Math.min(1.3, (c.atmosphere / 0.85) * Math.max(0.25, c.liquidWater * 1.4 + c.iceCover * 0.3));
+      renderEarthCloudTexture(
+        ctx.earthCloudSurface,
+        postCloudFactor,
+        dustFactor,
+        wind.bandingFactor,
+        wind.dustTint,
+        heatFactor
+      );
       c.lastTextureHeat = magmaFactor;
       c.lastTextureIce = iceCover;
       c.lastTextureWater = c.liquidWater;
       c.lastTextureLife = c.lifeProb;
+      c.lastTextureBanding = wind.bandingFactor;
+      c.lastTextureDustTint = wind.dustTint;
     }
+
+    ctx.earthCloudMesh.visible =
+      !state.solar.engulfed && magmaFactor <= 0.05 && c.atmosphere >= 0.08;
+    const oblatePost = Math.min(0.14, Math.max(0, (state.earthRotationMultiplier - 1.2) * 0.018));
+    ctx.earthCloudMesh.scale.set(
+      state.earthRadius * (1 + oblatePost),
+      state.earthRadius * (1 - oblatePost * 0.72),
+      state.earthRadius * (1 + oblatePost)
+    );
 
     if (magmaFactor > 0.005) {
       ctx.earthMesh.material.emissive.setHex(0xd9380a);
@@ -188,7 +216,11 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     )
   );
   const cloudFactor =
-    atmoCloudBase * Math.max(effectiveDust, Math.min(1, c.liquidWater * 1.6 + c.iceCover * 0.35));
+    c.atmosphere < 0.05
+      ? 0
+      : wind.dustTint > 0.35
+        ? Math.max(effectiveDust * atmoCloudBase, Math.min(0.68, c.atmosphere * 0.52))
+        : atmoCloudBase * Math.max(effectiveDust, Math.min(1, c.liquidWater * 1.6 + c.iceCover * 0.35));
 
   if (
     Math.abs(iceCover - c.lastTextureIce) > 0.025 ||
@@ -197,9 +229,12 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     Math.abs(c.lifeProb - c.lastTextureLife) > 3.0 ||
     Math.abs(c.atmosphere - c.lastTextureAtmo) > 0.04 ||
     Math.abs(floodLevel - c.lastTextureFlood) > 0.025 ||
+    Math.abs(wind.bandingFactor - c.lastTextureBanding) > 0.05 ||
+    Math.abs(wind.dustTint - c.lastTextureDustTint) > 0.08 ||
     c.lastTextureWater < 0 ||
     c.lastTextureAtmo < 0 ||
     c.lastTextureFlood < 0 ||
+    c.lastTextureBanding < 0 ||
     (impact.impacted &&
       (impact.lastVisualAge < 0 ||
         Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
@@ -225,19 +260,35 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
         floodLevel
       }
     );
+    renderEarthCloudTexture(
+      ctx.earthCloudSurface,
+      cloudFactor,
+      effectiveDust,
+      wind.bandingFactor,
+      wind.dustTint,
+      heatFactor
+    );
     c.lastTextureIce = iceCover;
     c.lastTextureHeat = heatFactor;
     c.lastTextureWater = c.liquidWater;
     c.lastTextureLife = c.lifeProb;
     c.lastTextureAtmo = c.atmosphere;
     c.lastTextureFlood = floodLevel;
+    c.lastTextureBanding = wind.bandingFactor;
+    c.lastTextureDustTint = wind.dustTint;
     if (impact.impacted) {
       impact.lastVisualAge = impact.yearsSinceImpact;
     }
   }
 
   ctx.earthAtmoMesh.visible = c.atmosphere >= 0.05 || magmaFactor > 0.05;
+  ctx.earthCloudMesh.visible = !state.solar.engulfed && cloudFactor > 0.03 && c.atmosphere >= 0.05;
   const oblate = Math.min(0.14, Math.max(0, (state.earthRotationMultiplier - 1.2) * 0.018));
+  ctx.earthCloudMesh.scale.set(
+    state.earthRadius * (1 + oblate),
+    state.earthRadius * (1 - oblate * 0.72),
+    state.earthRadius * (1 + oblate)
+  );
   const thickMult =
     c.atmosphere > 1.8 && magmaFactor <= 0.05 && heatFactor <= 0.35 && effectiveDust <= 0.14
       ? 1 + Math.min(0.08, (c.atmosphere - 1.0) * 0.025)
@@ -441,6 +492,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       relVisZ * earthFactor
     );
     ctx.earthAtmoMesh.position.copy(ctx.earthMesh.position);
+    ctx.earthCloudMesh.position.copy(ctx.earthMesh.position);
     ctx.earthTideBulge.position.copy(ctx.earthMesh.position);
 
     ctx.moonMesh.position.set(
@@ -477,7 +529,13 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     }
 
     const spinScale = 23.9345 / Math.max(4, getEarthRotationPeriodHours(state));
+    const wind = computePlanetaryWind(state);
+    const windDrift =
+      wind.surfaceSpeedKmH > 0
+        ? Math.min(0.036, 0.0024 * Math.pow(wind.surfaceSpeedKmH / 32, 0.76))
+        : 0;
     ctx.earthMesh.rotation.y += 0.012 * spinScale;
+    ctx.earthCloudMesh.rotation.y += 0.012 * spinScale + windDrift;
     ctx.moonMesh.rotation.y += 0.01;
 
     const rRel = Math.max(
@@ -506,8 +564,15 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     ctx.earthTrail.line.visible = false;
     ctx.moonTrail.line.visible = false;
     ctx.earthMesh.position.set(0, 0, 0);
+    ctx.earthCloudMesh.position.set(0, 0, 0);
     ctx.earthAtmoMesh.position.set(0, 0, 0);
+    const wind = computePlanetaryWind(state);
+    const windDrift =
+      wind.surfaceSpeedKmH > 0
+        ? Math.min(0.036, 0.0024 * Math.pow(wind.surfaceSpeedKmH / 32, 0.76))
+        : 0;
     ctx.earthMesh.rotation.y += 0.018;
+    ctx.earthCloudMesh.rotation.y += 0.018 + windDrift;
   }
 
   const rHillVis = getHillRadiusKm(state) * kmToVis;

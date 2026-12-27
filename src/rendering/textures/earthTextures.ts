@@ -17,7 +17,7 @@ export interface EarthImpactScar {
 export interface EarthSurfaceVisualState {
   readonly waterPresence: number;
   readonly vegetation: number;
-  readonly cloudFactor: number;
+  readonly cloudFactor?: number;
   readonly floodLevel?: number;
 }
 
@@ -72,7 +72,6 @@ export function renderDynamicEarthTexture(
   const effectiveDust = Math.max(dustFactor, impactScar ? impactScar.sootIntensity : 0);
   const waterPresence = Math.max(0, Math.min(1, surfaceState ? surfaceState.waterPresence : 1));
   const vegetation = Math.max(0, Math.min(1, surfaceState ? surfaceState.vegetation : 1));
-  const cloudFactor = Math.max(0, Math.min(1.85, surfaceState ? surfaceState.cloudFactor : 1));
   const floodLevel = Math.max(0, Math.min(1, surfaceState?.floodLevel ?? 0));
 
   const wetR = (11 + heatFactor * 145 - floodLevel * 6) * (1 - effectiveDust * 0.28) + effectiveDust * 28;
@@ -269,23 +268,78 @@ export function renderDynamicEarthTexture(
     }
   }
 
-  if (cloudFactor > 0.04) {
-    const randC = createSeededRandom(101);
-    const cloudAlpha =
-      effectiveDust > 0.12
-        ? Math.min(0.88, (0.32 + effectiveDust * 0.48) * cloudFactor)
-        : Math.min(0.62, (0.22 + (1 - heatFactor) * 0.14) * cloudFactor);
-    const cloudColor =
-      effectiveDust > 0.12
-        ? `rgba(58, 52, 48, ${cloudAlpha.toFixed(2)})`
-        : `rgba(255, 255, 255, ${cloudAlpha.toFixed(2)})`;
-    const cloudCount = Math.round(36 * Math.min(1.85, Math.max(0.5, cloudFactor)));
-    ctx.fillStyle = cloudColor;
-    for (let i = 0; i < cloudCount; i++) {
-      const cx = randC() * w;
-      const cy = randC() * h;
+  texture.needsUpdate = true;
+}
+
+export function createEarthCloudSurface(): DynamicEarthSurface {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    throw new Error('Could not acquire 2D canvas context for Earth clouds texture');
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { canvas, context, texture };
+}
+
+export function renderEarthCloudTexture(
+  surface: DynamicEarthSurface,
+  cloudFactor: number,
+  dustFactor: number,
+  bandingFactor: number,
+  dustTint: number,
+  heatFactor: number
+): void {
+  const { canvas, context: ctx, texture } = surface;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  if (cloudFactor <= 0.03) {
+    texture.needsUpdate = true;
+    return;
+  }
+
+  const band = Math.max(0, Math.min(1, bandingFactor));
+  const dust = Math.max(0, Math.min(1, dustTint));
+  const heat = Math.max(0, Math.min(1, heatFactor));
+  const randC = createSeededRandom(101);
+  const baseAlpha =
+    dustFactor > 0.12
+      ? Math.min(0.86, (0.34 + dustFactor * 0.46) * cloudFactor)
+      : dust > 0.4
+        ? Math.min(0.72, (0.28 + dust * 0.34) * cloudFactor)
+        : Math.min(0.68, (0.24 + (1 - heat) * 0.16) * cloudFactor);
+
+  const cloudCount = Math.round(38 * Math.min(1.85, Math.max(0.45, cloudFactor)));
+  const bandCenters = [0.16, 0.3, 0.44, 0.56, 0.7, 0.84];
+  const rCol = dustFactor > 0.12 ? 74 : dust > 0.4 ? 214 : 255;
+  const gCol = dustFactor > 0.12 ? 62 : dust > 0.4 ? 162 : Math.round(255 - heat * 18);
+  const bCol = dustFactor > 0.12 ? 54 : dust > 0.4 ? 112 : Math.round(255 - heat * 36);
+
+  for (let i = 0; i < cloudCount; i++) {
+    const cx = randC() * w;
+    const rawY = randC();
+    const targetBelt = bandCenters[i % bandCenters.length];
+    const cy = (rawY * (1 - band * 0.72) + targetBelt * (band * 0.72)) * h;
+    const rx = (16 + randC() * 38) * (1 + band * 2.3);
+    const ry = (3.2 + randC() * 6.8) * (1 - band * 0.42);
+    const offsets = cx < rx + 8 ? [0, w] : cx > w - (rx + 8) ? [0, -w] : [0];
+    const outerAlpha = baseAlpha * 0.46;
+    const innerAlpha = baseAlpha * 0.78;
+
+    for (const dx of offsets) {
+      ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${outerAlpha.toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 18 + randC() * 42, 3 + randC() * 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + dx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${innerAlpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(cx + dx, cy, rx * 0.62, ry * 0.58, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }

@@ -132,6 +132,40 @@ export function renderClimateTab(
   requireElement('clim-atmo-val').textContent = `${c.atmosphere.toFixed(2)} atm`;
   requireElement('clim-axial-val').textContent = `${Math.round(c.axialStability * 100)}%`;
 
+  const wind = telemetry.wind;
+  requireElement('clim-wind-val').textContent = `${Math.round(wind.surfaceSpeedKmH)} km/h`;
+  const windRegimeEl = requireElement('clim-wind-regime');
+  windRegimeEl.textContent = wind.regime;
+  if (
+    wind.regime === 'Super-huracán' ||
+    wind.regime === 'Viento de silicato'
+  ) {
+    windRegimeEl.className = 'text-[10px] text-red-300 mt-0.5 truncate';
+  } else if (
+    wind.regime === 'Bandas zonales' ||
+    wind.regime === 'Tormentas severas' ||
+    wind.regime === 'Tormenta de polvo'
+  ) {
+    windRegimeEl.className = 'text-[10px] text-[#f4b860] mt-0.5 truncate';
+  } else if (
+    wind.regime === 'Vacío (sin aire)' ||
+    wind.regime === 'Planeta engullido'
+  ) {
+    windRegimeEl.className = 'text-[10px] text-slate-400 mt-0.5 truncate';
+  } else {
+    windRegimeEl.className = 'text-[10px] text-[#5eb8ff] mt-0.5 truncate';
+  }
+  const windEquivEl = requireElement('clim-wind-equiv');
+  if (state.solar.engulfed) {
+    windEquivEl.textContent = 'Interior solar';
+  } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
+    windEquivEl.textContent = 'Sin fluido atmosférico';
+  } else if (Math.abs(c.atmosphere - 1.0) > 0.35) {
+    windEquivEl.textContent = `Fuerza equiv. ${Math.round(wind.equivalentSpeedKmH)} km/h`;
+  } else {
+    windEquivEl.textContent = `Superficie · ${c.atmosphere.toFixed(2)} atm`;
+  }
+
   let summary = 'Ecosistemas estables con océanos líquidos y clima moderado.';
   if (state.solar.engulfed) {
     summary =
@@ -220,6 +254,9 @@ export function renderClimateTab(
   } else if (!state.magneticFieldEnabled) {
     summary =
       'Sin campo magnético el viento solar arranca poco a poco la atmósfera. Si lanzas una Tormenta Solar desde el Laboratorio, el impacto será directo.';
+  } else if (wind.equivalentSpeedKmH >= 180) {
+    summary =
+      'Vientos globales extremos: la rápida rotación o la alta presión atmosférica organizan tormentas continuas y bandas zonales alrededor del planeta.';
   } else if (c.atmosphere < 0.35) {
     summary =
       'La baja gravedad superficial permite el escape atmosférico al espacio, desprotegiendo el agua líquida.';

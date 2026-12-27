@@ -193,6 +193,8 @@ export interface ClimateState {
   lastTextureLife: number;
   lastTextureAtmo: number;
   lastTextureFlood: number;
+  lastTextureBanding: number;
+  lastTextureDustTint: number;
   history: ClimateHistoryPoint[];
 }
 
@@ -395,6 +397,14 @@ export interface MoonPhaseInfo {
   isSolarEclipse: boolean;
 }
 
+export interface PlanetaryWindInfo {
+  surfaceSpeedKmH: number;
+  equivalentSpeedKmH: number;
+  regime: string;
+  bandingFactor: number;
+  dustTint: number;
+}
+
 export interface TelemetrySnapshot {
   yearsElapsed: number;
   primaryMass: number;
@@ -427,6 +437,7 @@ export interface TelemetrySnapshot {
   earthRotationPeriodHours: number;
   earthRotationSpeedKmH: number;
   earthEscapeVelocityKmS: number;
+  wind: PlanetaryWindInfo;
 }
 
 export interface SolarStepResult {

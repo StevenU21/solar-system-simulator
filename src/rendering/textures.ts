@@ -3,7 +3,9 @@ export {
   type EarthImpactScar,
   type EarthSurfaceVisualState,
   createDynamicEarthSurface,
+  createEarthCloudSurface,
   renderDynamicEarthTexture,
+  renderEarthCloudTexture,
   renderPostCollisionEarthTexture
 } from './textures/earthTextures';
 export {

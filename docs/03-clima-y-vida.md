@@ -96,3 +96,13 @@ Tras una colisión lunar, la Tierra **no desaparece**: la energía de la Luna (`
 - **Tierra engullida:** si `state.solar.engulfed` es verdadero (por ejemplo si la Tierra fue acercada a `<= 0.72 UA`), el clima se fija en `3,200 °C`, sin atmósfera, agua ni vida (`0%` en todos los factores).
 - **Agujero Negro Solar (`L = 0`):** conserva las órbitas y la atmósfera (`1.00 atm`) mientras la temperatura cae hacia `-240 °C`, manteniendo un piso extremófilo geotérmico de `3.5%` porque no pierde su hidrosfera.
 - **Impacto de onda de Supernova (`supernova.earthHit`):** elimina por completo la retención atmosférica (`solarAtmoRetention = 0`), evaporando océanos y llevando hielo, agua y vida estrictamente a `0%` mientras el planeta escapa al espacio interestelar.
+
+## 5. Viento planetario en superficie (`computePlanetaryWind`)
+
+El modelo de viento vive en `src/physics/orbitalMath.ts` y usa **velocidad superficial (`km/h`)** (referencia Tierra: `~32 km/h`) junto con la **fuerza equivalente por densidad** ($\sqrt{\text{atm}}$):
+
+- **Requisitos base:** si el planeta fue engullido o la atmósfera cae bajo `0.05 atm`, el viento es `0 km/h` (`Vacío (sin aire)`).
+- **Motor térmico:** escala con el flujo solar y el calor latente de los océanos; en `Agujero Negro` o `Púlsar` sin radiación cae a `Calma helada`.
+- **Rotación / Coriolis:** a rotación rápida (`3× – 8×`) forma **bandas zonales** tipo Júpiter (`bandingFactor`); a rotación lenta (`0.2×`) domina una `Brisa día-noche`.
+- **Densidad y fricción:** en Supertierras densas la presión amortigua levemente los `km/h` en suelo pero multiplica la **fuerza equivalente**; en **Mundo Oceánico** la ausencia de continentes eleva la velocidad (`+42%` máximo); en planetas secos con aire se activan **tormentas de polvo** ocres (`dustTint`).
+- **Súper-Luna y Tormenta Solar:** no inflan artificialmente el viento superficial; la Luna solo incide indirectamente cuando su pérdida desestabiliza el eje axial (`axialStability`).

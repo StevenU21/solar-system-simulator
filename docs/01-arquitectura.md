@@ -15,7 +15,7 @@ Comandos disponibles en [package.json](file:///c:/laragon/www/the%20earth/packag
 | --- | --- |
 | `npm run dev` | Levanta el servidor local de desarrollo con HMR (Vite). |
 | `npm run typecheck` | Ejecuta `tsc --noEmit` con modo estricto para validar tipos. |
-| `npm run test:physics` | Empaqueta y ejecuta las 16 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
+| `npm run test:physics` | Empaqueta y ejecuta las 17 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
 | `npm run build` | Valida tipos y genera el paquete optimizado en `dist/` con rutas relativas (`base: './'`). |
 | `npm run preview` | Sirve el contenido compilado de `dist/` para probar la build final. |
 
@@ -122,7 +122,7 @@ the earth/
 | Tipos | `src/types/simulation.ts` | Interfaces compartidas para el estado, configuración, resultados de física y snapshot de telemetría. |
 | Estado | `src/state/simulationState.ts` | Fábrica única del estado inicial y función de reinicio sin duplicar valores. |
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |
-| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, fase iluminada, rotación dinámica, velocidad de escape y `TelemetrySnapshot`. |
+| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, viento planetario (`computePlanetaryWind`), fase iluminada, rotación dinámica, velocidad de escape y `TelemetrySnapshot`. |
 | Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo con masa solar dinámica, escape hiperbólico y engullimiento. |
 | Física (pura) | `src/physics/solarPlanetsPhysics.ts` | Gravedad N-cuerpos (Sol, Tierra y Júpiter) para Mercurio, Venus y Marte, y RK4 con masa solar dinámica para gigantes exteriores. |
 | Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna), rumbo de colisión, captura elíptica súbita (`applyBaselineMoonVelocity`) y circularización por mareas seculares (`applySecularTidalCircularization`). |
@@ -135,7 +135,7 @@ the earth/
 | Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
 | Física (pura) | `src/physics/supernova.ts` | Supernova hipotética (pérdida súbita `1.00 → 0.22 M☉`), onda expansiva, vaporización de Mercurio y transición a Púlsar. |
 | Renderizado | `src/rendering/textures.ts` | Barril de reexportación que mantiene compatibilidad de imports hacia `src/rendering/textures/*.ts`. |
-| Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
+| Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, capa independiente de nubes `createEarthCloudSurface`, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Esfera celeste GLSL 3D fBm sin costuras (Vía Láctea), campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
 | Renderizado | `src/rendering/iceCometVisuals.ts` | Núcleo helado, coma aditiva, cola GLSL difuminada, destello, doble anillo tangente y `56` partículas de eyecta glacial sincronizados con `state.iceComet` (con recuperación `webglcontextrestored`). |

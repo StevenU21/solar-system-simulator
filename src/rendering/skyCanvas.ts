@@ -708,6 +708,124 @@ function drawMeteorShower(
   ctx.restore();
 }
 
+function drawSkyComet(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  state: SimulationState
+): void {
+  const apparent = Math.min(
+    1,
+    (state.comet.activity * 0.72) / Math.max(0.16, state.comet.earthDistanceAU)
+  );
+  if (apparent < 0.04) {
+    return;
+  }
+
+  const headX = w * 0.465;
+  const headY = h * (0.64 - apparent * 0.06);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  const dustLen = 18 + apparent * 42;
+  const dustEndX = headX + dustLen * 0.56;
+  const dustEndY = headY - dustLen * 0.82;
+  const dustGrad = ctx.createLinearGradient(headX, headY, dustEndX, dustEndY);
+  dustGrad.addColorStop(0, `rgba(254, 243, 199, ${(0.68 * apparent).toFixed(3)})`);
+  dustGrad.addColorStop(0.55, `rgba(245, 158, 11, ${(0.36 * apparent).toFixed(3)})`);
+  dustGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+
+  const dustOuterGrad = ctx.createLinearGradient(headX, headY, dustEndX, dustEndY);
+  dustOuterGrad.addColorStop(0, `rgba(253, 224, 71, ${(0.24 * apparent).toFixed(3)})`);
+  dustOuterGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+
+  const spreadEnd = 10 + apparent * 14;
+  ctx.fillStyle = dustOuterGrad;
+  ctx.beginPath();
+  ctx.moveTo(headX - 2, headY + 2);
+  ctx.quadraticCurveTo(
+    headX + dustLen * 0.14,
+    headY - dustLen * 0.52,
+    dustEndX - spreadEnd * 0.9,
+    dustEndY - spreadEnd * 0.25
+  );
+  ctx.lineTo(dustEndX + spreadEnd * 0.85, dustEndY + spreadEnd * 0.55);
+  ctx.quadraticCurveTo(
+    headX + dustLen * 0.36,
+    headY - dustLen * 0.28,
+    headX + 2,
+    headY + 2
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = dustGrad;
+  ctx.beginPath();
+  ctx.moveTo(headX - 1.2, headY + 1);
+  ctx.quadraticCurveTo(
+    headX + dustLen * 0.18,
+    headY - dustLen * 0.5,
+    dustEndX - spreadEnd * 0.45,
+    dustEndY - spreadEnd * 0.1
+  );
+  ctx.lineTo(dustEndX + spreadEnd * 0.48, dustEndY + spreadEnd * 0.38);
+  ctx.quadraticCurveTo(
+    headX + dustLen * 0.32,
+    headY - dustLen * 0.3,
+    headX + 1.5,
+    headY + 1
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  const ionLen = 22 + apparent * 52;
+  const ionEndX = headX - ionLen * 0.32;
+  const ionEndY = headY - ionLen * 0.94;
+  const ionOuter = ctx.createLinearGradient(headX, headY, ionEndX, ionEndY);
+  ionOuter.addColorStop(0, `rgba(125, 211, 252, ${(0.52 * apparent).toFixed(3)})`);
+  ionOuter.addColorStop(0.55, `rgba(56, 189, 248, ${(0.28 * apparent).toFixed(3)})`);
+  ionOuter.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+  ctx.strokeStyle = ionOuter;
+  ctx.lineWidth = 4.2 + apparent * 4.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(headX, headY);
+  ctx.lineTo(ionEndX, ionEndY);
+  ctx.stroke();
+
+  const ionInner = ctx.createLinearGradient(headX, headY, ionEndX, ionEndY);
+  ionInner.addColorStop(0, `rgba(224, 242, 254, ${(0.95 * apparent).toFixed(3)})`);
+  ionInner.addColorStop(0.5, `rgba(125, 211, 252, ${(0.65 * apparent).toFixed(3)})`);
+  ionInner.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+  ctx.strokeStyle = ionInner;
+  ctx.lineWidth = 1.6 + apparent * 2.0;
+  ctx.beginPath();
+  ctx.moveTo(headX, headY);
+  ctx.lineTo(ionEndX, ionEndY);
+  ctx.stroke();
+
+  const comaRadius = 4 + apparent * 9;
+  const comaGrad = ctx.createRadialGradient(headX, headY, 0.5, headX, headY, comaRadius);
+  comaGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.98 * apparent).toFixed(3)})`);
+  comaGrad.addColorStop(0.28, `rgba(186, 230, 253, ${(0.85 * apparent).toFixed(3)})`);
+  comaGrad.addColorStop(0.62, `rgba(56, 189, 248, ${(0.35 * apparent).toFixed(3)})`);
+  comaGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = comaGrad;
+  ctx.beginPath();
+  ctx.arc(headX, headY, comaRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, 0.65 + apparent * 0.35).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(headX, headY, 1.2 + apparent * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 export function renderSkyPreview(
   canvas: HTMLCanvasElement,
   state: SimulationState,
@@ -879,6 +997,17 @@ export function renderSkyPreview(
       state.comet.meteorShowerIntensity,
       state.comet.elapsedDays * 0.08 + state.daysElapsed * 0.02
     );
+  }
+
+  if (
+    state.comet.active &&
+    !state.solar.engulfed &&
+    state.comet.activity > 0.04 &&
+    state.comet.earthDistanceAU < 2.4 &&
+    magmaIntensity < 0.6 &&
+    asteroidSootIntensity < 0.7
+  ) {
+    drawSkyComet(ctx, w, h, state);
   }
 
   const ringHeat = isCollided ? Math.exp(-state.collision.postCollisionYears / 9.0) : 0;
@@ -1244,7 +1373,15 @@ export function renderSkyPreview(
     !state.solar.engulfed &&
     magmaIntensity < 0.6
   ) {
-    drawCrispCaption('Lluvia de meteoros · Estela cometaria', w * 0.5, 16, '#bae6fd');
+    drawCrispCaption('Cometa visible · Lluvia de meteoros', w * 0.5, 16, '#bae6fd');
+  } else if (
+    state.comet.active &&
+    state.comet.activity > 0.12 &&
+    state.comet.earthDistanceAU < 1.8 &&
+    !state.solar.engulfed &&
+    magmaIntensity < 0.6
+  ) {
+    drawCrispCaption('Cometa Gigante visible en el cielo', w * 0.5, 16, '#bae6fd');
   }
 
   if (isCollided && !telemetry.hasActiveSatellite) {

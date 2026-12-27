@@ -124,8 +124,13 @@ export function renderSkyTab(
             : isAsteroidWinter
               ? 'Cielo cubierto por un denso velo de hollín y ceniza: las estrellas desaparecen y la luz lunar se atenúa durante décadas.'
               : state.comet.meteorShowerIntensity > 0.12 && !state.solar.engulfed
-                ? 'Lluvia de meteoros: la Tierra cruza la estela de polvo del Cometa Gigante; los granos se vaporizan al rozar la atmósfera.'
-                : state.status !== OrbitStatus.Collided &&
+                ? 'Cometa Gigante y lluvia de meteoros visibles en el cielo: distingue su doble cola mientras los granos de polvo se vaporizan en la atmósfera.'
+                : state.comet.active &&
+                    state.comet.activity > 0.12 &&
+                    state.comet.earthDistanceAU < 1.8 &&
+                    !state.solar.engulfed
+                  ? 'Cometa Gigante visible a simple vista: su cola recta azul de iones apunta contra el Sol y su abanico dorado curvo brilla en la noche.'
+                  : state.status !== OrbitStatus.Collided &&
         state.status !== OrbitStatus.Ruptured &&
         telemetry.currentDistanceDL < 0.2
           ? 'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'

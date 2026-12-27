@@ -297,6 +297,9 @@ function bootstrap(): () => void {
       !requireElement('tab-sky').classList.contains('hidden') &&
       (state.solarStorm.auroraIntensity > 0.02 ||
         state.comet.meteorShowerIntensity > 0.02 ||
+        (state.comet.active &&
+          state.comet.activity > 0.04 &&
+          state.comet.earthDistanceAU < 2.4) ||
         (state.status === OrbitStatus.Collided &&
           (state.collision.timer < 6.0 || state.climate.tempC > 460)) ||
         (state.status !== OrbitStatus.Collided &&

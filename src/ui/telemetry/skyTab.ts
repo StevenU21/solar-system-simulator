@@ -1,4 +1,5 @@
 import { ClimateScenario, OrbitStatus, SolarPhase } from '../../config/enums';
+import { ICE_COMET_IMPACT_SEC } from '../../physics/climateEngine';
 import { renderSkyPreview } from '../../rendering/skyCanvas';
 import { SimulationState, TelemetrySnapshot } from '../../types/simulation';
 import { requireElement } from '../dom';
@@ -41,6 +42,15 @@ export function renderSkyTab(
       state.asteroidImpact.impacted &&
       state.asteroidImpact.yearsSinceImpact < 25 &&
       state.climate.event === ClimateScenario.Winter;
+    const isIceCometActive =
+      state.iceComet.active &&
+      state.status !== OrbitStatus.Collided &&
+      !isAsteroidEntering &&
+      !isFreshAsteroidBlast;
+    const isIceCometEntering =
+      isIceCometActive && state.iceComet.elapsedSec < ICE_COMET_IMPACT_SEC;
+    const isIceCometImpact =
+      isIceCometActive && state.iceComet.elapsedSec >= ICE_COMET_IMPACT_SEC;
 
     if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
       badge.textContent = isFreshImpact
@@ -52,6 +62,10 @@ export function renderSkyTab(
       badge.textContent = 'Bólido 10 km';
     } else if (isFreshAsteroidBlast) {
       badge.textContent = 'Impacto Chicxulub';
+    } else if (isIceCometEntering) {
+      badge.textContent = 'Cometa de hielo';
+    } else if (isIceCometImpact) {
+      badge.textContent = 'Impacto glacial';
     } else if (isAsteroidWinter) {
       badge.textContent = 'Invierno de Impacto';
     } else if (
@@ -142,7 +156,11 @@ export function renderSkyTab(
           ? 'Un asteroide de 10 km atraviesa la atmósfera como una bola de fuego cegadora en rumbo directo hacia el horizonte.'
           : isFreshAsteroidBlast
             ? 'Destello de impacto y columna de eyecta: el choque proyecta polvo y hollín incandescentes hacia la estratosfera.'
-            : isAsteroidWinter
+            : isIceCometEntering
+              ? 'Un cometa de hielo entra a gran velocidad ionizando la atmósfera en tonos cian antes de liberar su reserva de agua.'
+              : isIceCometImpact
+                ? 'Impacto glacial en el horizonte: una onda de choque y una enorme columna de vapor alimentan la hidrosfera terrestre.'
+                : isAsteroidWinter
               ? 'Cielo cubierto por un denso velo de hollín y ceniza: las estrellas desaparecen y la luz lunar se atenúa durante décadas.'
               : state.comet.meteorShowerIntensity > 0.12 && !state.solar.engulfed
                 ? 'Cometa Gigante y lluvia de meteoros visibles en el cielo: distingue su doble cola mientras los granos de polvo se vaporizan en la atmósfera.'

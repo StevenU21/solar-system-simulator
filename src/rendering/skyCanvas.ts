@@ -1,5 +1,6 @@
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { ClimateScenario, OrbitStatus, SolarPhase } from '../config/enums';
+import { ICE_COMET_IMPACT_SEC } from '../physics/climateEngine';
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import {
@@ -17,6 +18,8 @@ import {
 } from './sky/skyImpactLayers';
 import {
   drawAuroraBorealis,
+  drawIceCometSkyEntry,
+  drawIceCometSkyImpact,
   drawIntruderStarInSky,
   drawMeteorShower,
   drawSkyComet,
@@ -92,6 +95,20 @@ export function renderSkyPreview(
   const asteroidFlash = isFreshAsteroidBlast ? Math.exp(-impact.flashTimer * 1.45) : 0;
   const sootTimeSec = impact.impacted ? impact.flashTimer : state.daysElapsed * 0.35;
 
+  const isIceCometActive =
+    state.iceComet.active &&
+    !isCollided &&
+    !isAsteroidEntering &&
+    !isFreshAsteroidBlast;
+  const isIceCometEntering =
+    isIceCometActive && state.iceComet.elapsedSec < ICE_COMET_IMPACT_SEC;
+  const isIceCometImpact =
+    isIceCometActive && state.iceComet.elapsedSec >= ICE_COMET_IMPACT_SEC;
+  const iceCometPostSec = isIceCometImpact
+    ? Math.max(0, state.iceComet.elapsedSec - ICE_COMET_IMPACT_SEC)
+    : 0;
+  const iceCometFlash = isIceCometImpact ? Math.exp(-iceCometPostSec * 2.15) : 0;
+
   const noSunlight =
     state.sun.phase === SolarPhase.BlackHole ||
     state.sun.phase === SolarPhase.NeutronStar ||
@@ -109,6 +126,12 @@ export function renderSkyPreview(
     ctx.translate(
       Math.sin(impact.flashTimer * 49.1) * shakeAmp,
       Math.cos(impact.flashTimer * 57.3) * shakeAmp
+    );
+  } else if (isIceCometImpact && iceCometPostSec < 1.0) {
+    const shakeAmp = Math.exp(-iceCometPostSec * 2.8) * 1.9;
+    ctx.translate(
+      Math.sin(iceCometPostSec * 52.7) * shakeAmp,
+      Math.cos(iceCometPostSec * 61.3) * shakeAmp
     );
   }
 
@@ -298,12 +321,22 @@ export function renderSkyPreview(
     drawBolideEntry(ctx, w, h, impact.progress, state.daysElapsed * 0.5);
   }
 
+  if (isIceCometEntering) {
+    drawIceCometSkyEntry(
+      ctx,
+      w,
+      h,
+      state.iceComet.elapsedSec / ICE_COMET_IMPACT_SEC,
+      state.iceComet.elapsedSec
+    );
+  }
+
   drawHorizonSilhouette(
     ctx,
     w,
     h,
     Math.max(magmaIntensity, approachGlow * 0.3),
-    Math.max(impactFlash, asteroidFlash * 0.7),
+    Math.max(impactFlash, asteroidFlash * 0.7, iceCometFlash * 0.5),
     animTimeSec
   );
 
@@ -313,6 +346,10 @@ export function renderSkyPreview(
 
   if (isFreshAsteroidBlast) {
     drawAsteroidBlastPlume(ctx, w, h, impact.flashTimer);
+  }
+
+  if (isIceCometImpact) {
+    drawIceCometSkyImpact(ctx, w, h, iceCometPostSec, state.iceComet.elapsedSec);
   }
 
   ctx.font = '10px Inter, sans-serif';
@@ -334,6 +371,10 @@ export function renderSkyPreview(
     drawCrispCaption(ctx, 'Bólido 10 km · Reentrada atmosférica', w * 0.5, 16, '#fef08a');
   } else if (isFreshAsteroidBlast && impact.flashTimer < 2.6) {
     drawCrispCaption(ctx, 'Impacto Chicxulub · Columna de eyecta', w * 0.5, 16, '#fed7aa');
+  } else if (isIceCometEntering) {
+    drawCrispCaption(ctx, 'Cometa de hielo · Entrada atmosférica', w * 0.5, 16, '#bae6fd');
+  } else if (isIceCometImpact) {
+    drawCrispCaption(ctx, 'Impacto glacial · Nube de vapor (+Agua)', w * 0.5, 16, '#e0f2fe');
   } else if (asteroidSootIntensity > 0.15) {
     drawCrispCaption(ctx, 'Invierno de Impacto · Velo de hollín', w * 0.5, 16, '#d6c3b3');
   } else if (

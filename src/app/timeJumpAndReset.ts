@@ -15,7 +15,7 @@ import {
   applySecularTidalCircularization,
   stepBinaryHillRK4
 } from '../physics/binaryOrbit';
-import { stepClimateAndLife } from '../physics/climateEngine';
+import { completeIceCometNow, stepClimateAndLife } from '../physics/climateEngine';
 import { stepCometRK4 } from '../physics/comet';
 import { stepIntruderStarRK4 } from '../physics/intruderStar';
 import { getBinaryMuKm3PerDay2 } from '../physics/orbitalMath';
@@ -100,6 +100,10 @@ export function createTimeJumpAndReset(
       state.collision.shake = 0.45;
       core.syncCraterSurfaceCoords();
       syncClimateButtons(ClimateScenario.Winter);
+    }
+
+    if (state.iceComet.active && !state.iceComet.impacted) {
+      completeIceCometNow(state);
     }
 
     const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();

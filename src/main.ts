@@ -23,7 +23,7 @@ import {
   applySecularTidalCircularization,
   stepBinaryHillRK4
 } from './physics/binaryOrbit';
-import { stepClimateAndLife } from './physics/climateEngine';
+import { stepClimateAndLife, stepIceComet } from './physics/climateEngine';
 import { stepCometRK4 } from './physics/comet';
 import { stepIntruderStarRK4 } from './physics/intruderStar';
 import { computeTelemetrySnapshot } from './physics/orbitalMath';
@@ -308,6 +308,38 @@ function bootstrap(): () => void {
     updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
     updateSupernovaVisuals(supernovaVisuals, state, state.paused ? 0 : dtSec);
     updateCometVisuals(cometVisuals, state, state.paused ? 0 : dtSec);
+    const iceRes = stepIceComet(state, dtSec);
+    if (iceRes.impactedNow) {
+      state.collision.shake = Math.max(state.collision.shake, 0.2);
+      syncEarthClimateVisuals(sceneCtx, state);
+      coordinator.refreshTelemetry();
+      const inv = state.climate.waterInventory;
+      if (!state.atmosphereEnabled || state.climate.atmosphere < 0.08) {
+        showToast(
+          'Cometa de hielo impactó (+agua), pero sin atmósfera se sublimará al vacío.',
+          ToastVariant.Warn,
+          'ice_comet'
+        );
+      } else if (inv >= 1.85) {
+        showToast(
+          'Mundo Oceánico (200% agua): los continentes quedaron cubiertos; calienta el planeta para evaporar el exceso.',
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      } else if (inv > 1.05) {
+        showToast(
+          `Cometa de hielo impactó: exceso hídrico (${Math.round(inv * 100)}%) inundando continentes.`,
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      } else {
+        showToast(
+          `Cometa de hielo impactó: reserva de agua al ${Math.round(inv * 100)}%.`,
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      }
+    }
     updateIceCometVisuals(iceCometVisuals, sceneCtx, state, dtSec);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
@@ -323,6 +355,7 @@ function bootstrap(): () => void {
       !requireElement('tab-sky').classList.contains('hidden') &&
       (state.solarStorm.auroraIntensity > 0.02 ||
         state.solarStorm.impactIntensity > 0.02 ||
+        state.iceComet.active ||
         state.comet.meteorShowerIntensity > 0.02 ||
         (state.comet.active &&
           state.comet.activity > 0.04 &&

@@ -16,8 +16,9 @@ import {
   setCollisionCourseVelocity
 } from '../physics/binaryOrbit';
 import {
-  deliverIceCometWater,
+  completeIceCometNow,
   getTargetBaseAtmosphereAtm,
+  launchIceComet,
   recordClimateHistoryPoint
 } from '../physics/climateEngine';
 import {
@@ -348,36 +349,18 @@ export function createSimulationCoordinator(
         return;
       }
       clearExperimentHighlight();
-      const res = deliverIceCometWater(state, 0.42);
-      triggerIceCometImpactVisual(iceCometVisuals);
-      state.collision.shake = Math.max(state.collision.shake, 0.16);
+      if (state.iceComet.active && !state.iceComet.impacted) {
+        completeIceCometNow(state);
+      }
+      launchIceComet(state);
+      triggerIceCometImpactVisual(iceCometVisuals, sceneCtx);
       syncEarthClimateVisuals(sceneCtx, state);
       refreshTelemetry();
-      if (!state.atmosphereEnabled || state.climate.atmosphere < 0.08) {
-        showToast(
-          'Cometa de hielo impactó (+agua), pero sin atmósfera se sublimará al vacío.',
-          ToastVariant.Warn,
-          'ice_comet'
-        );
-      } else if (res.nextInventory >= 1.85) {
-        showToast(
-          'Mundo Oceánico (200% agua): los continentes quedaron cubiertos; calienta el planeta para evaporar el exceso.',
-          ToastVariant.Info,
-          'ice_comet'
-        );
-      } else if (res.nextInventory > 1.05) {
-        showToast(
-          `Cometa de hielo impactó: exceso hídrico (${Math.round(res.nextInventory * 100)}%) inundando continentes.`,
-          ToastVariant.Info,
-          'ice_comet'
-        );
-      } else {
-        showToast(
-          `Cometa de hielo impactó: reserva de agua al ${Math.round(res.nextInventory * 100)}%.`,
-          ToastVariant.Info,
-          'ice_comet'
-        );
-      }
+      showToast(
+        'Cometa de hielo en rumbo de impacto (+agua): observa el choque en 3D y en la pestaña Cielo.',
+        ToastVariant.Info,
+        'ice_comet'
+      );
     },
 
     onApplyBodyPreset: (presetId) => {

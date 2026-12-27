@@ -5,6 +5,7 @@ import {
   ClimateFactors,
   ClimateState,
   ClimateVisualFactors,
+  IceCometStepResult,
   SimulationState
 } from '../types/simulation';
 import {
@@ -192,6 +193,57 @@ export function getTargetBaseAtmosphereAtm(state: SimulationState): number {
     return Math.min(6.0, 1.0 + Math.pow(earthGravityRel - 1.1, 1.25) * 3.1);
   }
   return 1.0;
+}
+
+export const ICE_COMET_IMPACT_SEC = 0.75;
+export const ICE_COMET_TOTAL_SEC = 2.6;
+
+export function launchIceComet(state: SimulationState): void {
+  state.iceComet.active = true;
+  state.iceComet.elapsedSec = 0;
+  state.iceComet.durationSec = ICE_COMET_TOTAL_SEC;
+  state.iceComet.impacted = false;
+}
+
+export function completeIceCometNow(
+  state: SimulationState
+): { prevInventory: number; nextInventory: number; added: number } | null {
+  if (!state.iceComet.active || state.iceComet.impacted) {
+    return null;
+  }
+  state.iceComet.impacted = true;
+  return deliverIceCometWater(state, 0.42);
+}
+
+export function stepIceComet(
+  state: SimulationState,
+  dtSec: number
+): IceCometStepResult {
+  if (!state.iceComet.active) {
+    return { impactedNow: false, finishedNow: false };
+  }
+  if (state.solar.engulfed) {
+    state.iceComet.active = false;
+    state.iceComet.elapsedSec = 0;
+    state.iceComet.impacted = false;
+    return { impactedNow: false, finishedNow: true };
+  }
+
+  state.iceComet.elapsedSec += Math.max(0, dtSec);
+  let impactedNow = false;
+  if (!state.iceComet.impacted && state.iceComet.elapsedSec >= ICE_COMET_IMPACT_SEC) {
+    state.iceComet.impacted = true;
+    deliverIceCometWater(state, 0.42);
+    impactedNow = true;
+  }
+
+  let finishedNow = false;
+  if (state.iceComet.elapsedSec >= state.iceComet.durationSec) {
+    state.iceComet.active = false;
+    finishedNow = true;
+  }
+
+  return { impactedNow, finishedNow };
 }
 
 export function deliverIceCometWater(

@@ -138,7 +138,7 @@ the earth/
 | Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Esfera celeste GLSL 3D fBm sin costuras (Vía Láctea), campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
-| Renderizado | `src/rendering/iceCometVisuals.ts` | Estela cian, destello y onda de vapor de agua para el impacto del cometa de hielo (`+Agua`) en `Laboratorio → Planeta Tierra`. |
+| Renderizado | `src/rendering/iceCometVisuals.ts` | Núcleo helado, coma aditiva, cola GLSL difuminada, destello, doble anillo tangente y `56` partículas de eyecta glacial sincronizados con `state.iceComet` (con recuperación `webglcontextrestored`). |
 | Renderizado | `src/rendering/postProcessing.ts` | Overlay aditivo HDR selectivo de 3 octavas a un cuarto de resolución (tope `480×270`) con aislamiento de emisivos y MSAA nativo del backbuffer, conmutable con `B`. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
 | Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |

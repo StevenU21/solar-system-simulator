@@ -366,3 +366,224 @@ export function drawIntruderStarInSky(
 
   ctx.restore();
 }
+
+export function drawIceCometSkyEntry(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  progress: number,
+  timeSec: number
+): void {
+  const p = Math.max(0, Math.min(1, progress));
+  const eased = p * (0.58 + 0.42 * p);
+  const startX = w * 0.14;
+  const startY = 24;
+  const endX = w * 0.54;
+  const endY = h - 18;
+  const headX = startX + (endX - startX) * eased;
+  const headY = startY + (endY - startY) * eased;
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const dist = Math.max(1, Math.hypot(dx, dy));
+  const ux = dx / dist;
+  const uy = dy / dist;
+
+  const wakeLen = 34 + p * 74;
+  const tailX = headX - ux * wakeLen;
+  const tailY = headY - uy * wakeLen;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  if (p > 0.25) {
+    const glowAlpha = Math.min(0.42, ((p - 0.25) / 0.75) * 0.4);
+    const atmGlow = ctx.createRadialGradient(headX, headY, 3, headX, headY, 56 + p * 46);
+    atmGlow.addColorStop(0, `rgba(224, 242, 254, ${glowAlpha.toFixed(3)})`);
+    atmGlow.addColorStop(0.46, `rgba(56, 189, 248, ${(glowAlpha * 0.55).toFixed(3)})`);
+    atmGlow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    ctx.fillStyle = atmGlow;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 56 + p * 46, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const outerWake = ctx.createLinearGradient(tailX, tailY, headX, headY);
+  outerWake.addColorStop(0, 'rgba(14, 165, 233, 0)');
+  outerWake.addColorStop(0.48, 'rgba(56, 189, 248, 0.52)');
+  outerWake.addColorStop(0.84, 'rgba(186, 230, 253, 0.85)');
+  outerWake.addColorStop(1, 'rgba(240, 249, 255, 0.98)');
+  ctx.strokeStyle = outerWake;
+  ctx.lineWidth = 4.6 + p * 6.0;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(tailX, tailY);
+  ctx.lineTo(headX, headY);
+  ctx.stroke();
+
+  const innerWake = ctx.createLinearGradient(
+    tailX + ux * wakeLen * 0.3,
+    tailY + uy * wakeLen * 0.3,
+    headX,
+    headY
+  );
+  innerWake.addColorStop(0, 'rgba(186, 230, 253, 0)');
+  innerWake.addColorStop(0.65, 'rgba(224, 242, 254, 0.85)');
+  innerWake.addColorStop(1, 'rgba(255, 255, 255, 1)');
+  ctx.strokeStyle = innerWake;
+  ctx.lineWidth = 1.8 + p * 2.8;
+  ctx.beginPath();
+  ctx.moveTo(tailX + ux * wakeLen * 0.3, tailY + uy * wakeLen * 0.3);
+  ctx.lineTo(headX, headY);
+  ctx.stroke();
+
+  const rand = createSeededRandom(733);
+  for (let i = 0; i < 12; i++) {
+    const along = 0.08 + rand() * 0.84;
+    const spread = (rand() - 0.5) * 16 * (1 - along);
+    const flicker = 0.55 + 0.45 * Math.sin(timeSec * 14 + i * 2.1);
+    const sx = headX - ux * wakeLen * along - uy * spread;
+    const sy = headY - uy * wakeLen * along + ux * spread;
+    ctx.fillStyle = `rgba(224, 242, 254, ${(0.88 * (1 - along * 0.62) * flicker).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 0.85 + rand() * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const headRadius = 2.6 + p * 5.8;
+  const headGlow = ctx.createRadialGradient(headX, headY, 0.4, headX, headY, headRadius * 2.9);
+  headGlow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  headGlow.addColorStop(0.32, 'rgba(186, 230, 253, 0.94)');
+  headGlow.addColorStop(0.68, 'rgba(56, 189, 248, 0.58)');
+  headGlow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  ctx.fillStyle = headGlow;
+  ctx.beginPath();
+  ctx.arc(headX, headY, headRadius * 2.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawIceCometSkyImpact(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  postSec: number,
+  timeSec: number
+): void {
+  const cx = w * 0.54;
+  const cy = h - 18;
+  const flash = Math.exp(-postSec * 2.15);
+
+  if (flash > 0.01) {
+    ctx.fillStyle = `rgba(224, 242, 254, ${(flash * 0.58).toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const domeFade = Math.exp(-postSec * 1.18);
+  if (domeFade > 0.015) {
+    const domeR = 14 + postSec * 52;
+    const dome = ctx.createRadialGradient(cx, cy, 2, cx, cy, domeR);
+    dome.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, domeFade * 0.96).toFixed(3)})`);
+    dome.addColorStop(0.32, `rgba(186, 230, 253, ${(domeFade * 0.84).toFixed(3)})`);
+    dome.addColorStop(0.68, `rgba(56, 189, 248, ${(domeFade * 0.56).toFixed(3)})`);
+    dome.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    ctx.fillStyle = dome;
+    ctx.beginPath();
+    ctx.arc(cx, cy, domeR, Math.PI, 0, false);
+    ctx.lineTo(cx + domeR, h);
+    ctx.lineTo(cx - domeR, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const plumeFade = Math.max(0, Math.min(1, (1.85 - postSec) / 0.72));
+  if (plumeFade > 0.02) {
+    const stemH = Math.min(h * 0.56, 14 + postSec * 46);
+    const stemTop = cy - stemH;
+    const capRx = 22 + Math.min(54, postSec * 28);
+    const capRy = 11 + Math.min(20, postSec * 11);
+
+    ctx.save();
+    ctx.globalAlpha = plumeFade;
+
+    const puffs = [
+      { ox: 0, oy: -capRy * 0.14, rx: capRx * 0.78, ry: capRy * 0.88 },
+      { ox: -capRx * 0.44, oy: capRy * 0.12, rx: capRx * 0.56, ry: capRy * 0.64 },
+      { ox: capRx * 0.44, oy: capRy * 0.12, rx: capRx * 0.56, ry: capRy * 0.64 }
+    ];
+    for (let i = 0; i < puffs.length; i++) {
+      const pf = puffs[i];
+      const puffGrad = ctx.createRadialGradient(
+        cx + pf.ox,
+        stemTop + pf.oy,
+        3,
+        cx + pf.ox,
+        stemTop + pf.oy,
+        pf.rx * 1.15
+      );
+      puffGrad.addColorStop(0, 'rgba(240, 249, 255, 0.88)');
+      puffGrad.addColorStop(0.55, 'rgba(186, 230, 253, 0.58)');
+      puffGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = puffGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx + pf.ox, stemTop + pf.oy, pf.rx, pf.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const stemW = 10 + Math.min(16, postSec * 10);
+    const stemGrad = ctx.createLinearGradient(cx - stemW, cy, cx + stemW, cy);
+    stemGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    stemGrad.addColorStop(0.32, 'rgba(186, 230, 253, 0.52)');
+    stemGrad.addColorStop(0.5, 'rgba(240, 249, 255, 0.78)');
+    stemGrad.addColorStop(0.68, 'rgba(186, 230, 253, 0.52)');
+    stemGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = stemGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - stemW * 1.2, cy);
+    ctx.quadraticCurveTo(cx - stemW * 0.55, (cy + stemTop) * 0.5, cx - stemW * 0.8, stemTop);
+    ctx.lineTo(cx + stemW * 0.8, stemTop);
+    ctx.quadraticCurveTo(cx + stemW * 0.55, (cy + stemTop) * 0.5, cx + stemW * 1.2, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  const ringFade = Math.exp(-postSec * 1.25);
+  if (ringFade > 0.02) {
+    ctx.save();
+    const r = 12 + postSec * 96;
+    const shockGrad = ctx.createRadialGradient(cx, cy, Math.max(1, r - 9), cx, cy, r + 4);
+    shockGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    shockGrad.addColorStop(0.62, `rgba(186, 230, 253, ${(ringFade * 0.68).toFixed(3)})`);
+    shockGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.strokeStyle = shockGrad;
+    ctx.lineWidth = Math.max(2.0, 8.5 * ringFade);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI, 0, false);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const sparkFade = Math.exp(-postSec * 1.15);
+  if (sparkFade > 0.03) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rand = createSeededRandom(751);
+    for (let i = 0; i < 18; i++) {
+      const ang = Math.PI + 0.14 + rand() * (Math.PI - 0.28);
+      const speed = 34 + rand() * 82;
+      const sx = cx + Math.cos(ang) * speed * postSec;
+      const sy = cy + Math.sin(ang) * speed * postSec + 28 * postSec * postSec;
+      if (sy > cy + 4) {
+        continue;
+      }
+      const twinkle = 0.6 + 0.4 * Math.sin(timeSec * 12 + i * 1.9);
+      ctx.fillStyle = `rgba(224, 242, 254, ${(sparkFade * twinkle * 0.92).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 0.9 + rand() * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}

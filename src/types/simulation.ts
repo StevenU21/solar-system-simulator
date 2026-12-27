@@ -115,6 +115,18 @@ export interface CometStepResult {
   meteorShowerNow: boolean;
 }
 
+export interface IceCometState {
+  active: boolean;
+  elapsedSec: number;
+  durationSec: number;
+  impacted: boolean;
+}
+
+export interface IceCometStepResult {
+  impactedNow: boolean;
+  finishedNow: boolean;
+}
+
 export interface SolarOrbitState {
   xAU: number;
   zAU: number;
@@ -310,6 +322,7 @@ export interface SimulationState {
   asteroidImpact: AsteroidImpactState;
   solarStorm: SolarStormState;
   comet: CometState;
+  iceComet: IceCometState;
   solar: SolarOrbitState;
   earthHelioAngle: number;
   rel: RelativeOrbitState;

@@ -94,7 +94,7 @@ Compara a la izquierda la Luna de referencia (`0.52°`) y a la derecha el astro 
 - `isWaxing = y < 0` (movimiento prógrado antihorario).
 - Si `illum < 0.015` y el satélite sigue ligado, se dibuja una corona solar representando un eclipse.
 - El brillo y el halo del satélite se escalan con `fullBrightnessMultiplier` (penumbra tenue bajo Enana Blanca lejana vs. negro absoluto en Agujero Negro o Púlsar).
-- Incluye vistas de superficie en primera persona para: aproximación/impacto lunar y cielo de magma con grietas de lava + lluvia ígnea, reentrada/explosión/invierno de hollín de Chicxulub, auroras boreales animadas y lluvia de meteoros cometaria.
+- Incluye vistas de superficie en primera persona para: aproximación/impacto lunar y cielo de magma con grietas de lava + lluvia ígnea, reentrada/explosión/invierno de hollín de Chicxulub, entrada atmosférica y columna de vapor glacial del cometa de hielo (`+Agua`), auroras boreales animadas y lluvia de meteoros cometaria.
 - Solo se redibuja cuando la pestaña **Cielo** está visible (cada 2 fotogramas mientras haya animación activa).
 
 ## 7. Sistema visual Planetario y UX progresiva (`src/ui/`)

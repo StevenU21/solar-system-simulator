@@ -66,6 +66,12 @@ export function renderClimateTab(
   } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
     climateLabel = 'Vacío Sin Atmósfera';
     climateClass = 'font-medium text-red-300';
+  } else if (c.waterInventory >= 1.55 && c.liquidWater >= 0.85) {
+    climateLabel = 'Mundo Oceánico';
+    climateClass = 'font-medium text-[#5eb8ff]';
+  } else if (c.waterInventory < 0.01 && c.atmosphere >= 0.15 && c.tempC <= 85) {
+    climateLabel = 'Planeta Sin Agua';
+    climateClass = 'font-medium text-[#f4b860]';
   } else if (c.liquidWater < 0.01 && c.iceCover < 0.02 && c.tempC > 85) {
     climateLabel = 'Desierto Árido Estéril';
     climateClass = 'font-medium text-orange-300';
@@ -119,7 +125,10 @@ export function renderClimateTab(
   requireElement('fac-axial-bar').style.width = `${c.factors.axial}%`;
 
   requireElement('clim-ice-val').textContent = `${Math.round(c.iceCover * 100)}%`;
-  requireElement('clim-water-val').textContent = `${Math.round(c.liquidWater * 100)}%`;
+  requireElement('clim-water-val').textContent =
+    c.waterInventory > 1.05 && c.liquidWater >= 0.85
+      ? `100% (+${Math.round((c.waterInventory - 1) * 100)}%)`
+      : `${Math.round(c.liquidWater * 100)}%`;
   requireElement('clim-atmo-val').textContent = `${c.atmosphere.toFixed(2)} atm`;
   requireElement('clim-axial-val').textContent = `${Math.round(c.axialStability * 100)}%`;
 
@@ -199,6 +208,12 @@ export function renderClimateTab(
   } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
     summary =
       'Sin atmósfera protectora la presión cae al vacío: los océanos hierven o se subliman al espacio dejando roca árida y 0% de habitabilidad.';
+  } else if (c.waterInventory >= 1.55 && c.liquidWater >= 0.85) {
+    summary =
+      'Exceso hídrico: el agua aportada por cometas de hielo sumergió los continentes. Acerca la Tierra al Sol para hervir primero el exceso y luego los océanos normales.';
+  } else if (c.waterInventory < 0.01 && c.atmosphere >= 0.15 && c.tempC <= 85) {
+    summary =
+      'Aunque haya atmósfera y temperatura templada, el planeta perdió todo su hielo y océanos. Solo volverá a tener agua si lanzas cometas de hielo desde Laboratorio.';
   } else if (c.liquidWater < 0.01 && c.iceCover < 0.02 && c.tempC > 85) {
     summary =
       'Las altas temperaturas evaporaron los océanos por completo; las cuencas oceánicas quedan expuestas como roca árida y agrietada.';

@@ -177,6 +177,7 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     c.liquidWater < 0.015 && c.iceCover < 0.02
       ? 0
       : Math.max(0, Math.min(1, c.liquidWater / 0.35 + c.iceCover * 0.45));
+  const floodLevel = Math.max(0, Math.min(1, (c.waterInventory - 1.0) / 0.85));
   const vegetation = Math.max(0, Math.min(1, (c.lifeProb - 8) / 42));
   const atmoCloudBase = Math.max(
     0,
@@ -195,8 +196,10 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     Math.abs(c.liquidWater - c.lastTextureWater) > 0.025 ||
     Math.abs(c.lifeProb - c.lastTextureLife) > 3.0 ||
     Math.abs(c.atmosphere - c.lastTextureAtmo) > 0.04 ||
+    Math.abs(floodLevel - c.lastTextureFlood) > 0.025 ||
     c.lastTextureWater < 0 ||
     c.lastTextureAtmo < 0 ||
+    c.lastTextureFlood < 0 ||
     (impact.impacted &&
       (impact.lastVisualAge < 0 ||
         Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
@@ -218,7 +221,8 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
       {
         waterPresence,
         vegetation,
-        cloudFactor
+        cloudFactor,
+        floodLevel
       }
     );
     c.lastTextureIce = iceCover;
@@ -226,6 +230,7 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     c.lastTextureWater = c.liquidWater;
     c.lastTextureLife = c.lifeProb;
     c.lastTextureAtmo = c.atmosphere;
+    c.lastTextureFlood = floodLevel;
     if (impact.impacted) {
       impact.lastVisualAge = impact.yearsSinceImpact;
     }

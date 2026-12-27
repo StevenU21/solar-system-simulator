@@ -118,6 +118,7 @@ export function stepSupernova(
     state.climate.tempC = Math.max(state.climate.tempC, 1850);
     state.climate.liquidWater = 0;
     state.climate.iceCover = 0;
+    state.climate.waterInventory = 0;
     state.climate.atmosphere = Math.min(state.climate.atmosphere, 0.02);
     state.climate.solarAtmoRetention = 0.02;
     state.climate.lifeProb = 0;

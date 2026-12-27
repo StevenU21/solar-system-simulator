@@ -15,7 +15,7 @@ Comandos disponibles en [package.json](file:///c:/laragon/www/the%20earth/packag
 | --- | --- |
 | `npm run dev` | Levanta el servidor local de desarrollo con HMR (Vite). |
 | `npm run typecheck` | Ejecuta `tsc --noEmit` con modo estricto para validar tipos. |
-| `npm run test:physics` | Empaqueta y ejecuta las 15 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
+| `npm run test:physics` | Empaqueta y ejecuta las 16 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
 | `npm run build` | Valida tipos y genera el paquete optimizado en `dist/` con rutas relativas (`base: './'`). |
 | `npm run preview` | Sirve el contenido compilado de `dist/` para probar la build final. |
 
@@ -72,6 +72,7 @@ the earth/
     │   ├── collisionEffects.ts
     │   ├── cometVisuals.ts
     │   ├── deepSpace.ts
+    │   ├── iceCometVisuals.ts
     │   ├── labelsOverlay.ts
     │   ├── postProcessing.ts
     │   ├── sceneSetup.ts
@@ -137,6 +138,7 @@ the earth/
 | Renderizado | `src/rendering/textures/*.ts` | Texturas procedurales en Canvas 2D (`SRGBColorSpace`): `earthTextures.ts` (Tierra dinámica, cicatriz Chicxulub, post-colisión), `celestialTextures.ts` (Luna, Sol y 7 planetas) y `effectsTextures.ts` (sprites, corona solar, anillo de escombros, anillo de fotones y disco de acreción). |
 | Renderizado | `src/rendering/atmosphere.ts` | Shader GLSL Fresnel para el halo atmosférico direccional de la Tierra. |
 | Renderizado | `src/rendering/deepSpace.ts` | Esfera celeste GLSL 3D fBm sin costuras (Vía Láctea), campo estelar de ley de potencias, cinturón principal, Kuiper, Nube de Oort y Próxima Centauri. |
+| Renderizado | `src/rendering/iceCometVisuals.ts` | Estela cian, destello y onda de vapor de agua para el impacto del cometa de hielo (`+Agua`) en `Laboratorio → Planeta Tierra`. |
 | Renderizado | `src/rendering/postProcessing.ts` | Overlay aditivo HDR selectivo de 3 octavas a un cuarto de resolución (tope `480×270`) con aislamiento de emisivos y MSAA nativo del backbuffer, conmutable con `B`. |
 | Renderizado | `src/rendering/sceneSetup.ts` | Construcción de la escena Three.js, mallas base, `blackHoleGroup`, `webglcontextrestored` y limpieza de estelas. |
 | Renderizado | `src/rendering/sceneSync.ts` | Sincronización por frame: `syncSolarVisuals`, `syncEarthClimateVisuals` y `updateSceneTransforms`. |

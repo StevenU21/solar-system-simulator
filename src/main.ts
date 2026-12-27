@@ -53,6 +53,11 @@ import {
   updateCometVisuals
 } from './rendering/cometVisuals';
 import {
+  clearIceCometVisuals,
+  createIceCometVisuals,
+  updateIceCometVisuals
+} from './rendering/iceCometVisuals';
+import {
   createLabelsOverlay,
   updateLabelsOverlay
 } from './rendering/labelsOverlay';
@@ -110,6 +115,7 @@ function bootstrap(): () => void {
   const solarStormVisuals = createSolarStormVisuals(sceneCtx);
   const supernovaVisuals = createSupernovaVisuals(sceneCtx);
   const cometVisuals = createCometVisuals(sceneCtx);
+  const iceCometVisuals = createIceCometVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
   const postProcessing = createPostProcessing(sceneCtx, true);
@@ -129,6 +135,7 @@ function bootstrap(): () => void {
     solarStormVisuals,
     supernovaVisuals,
     cometVisuals,
+    iceCometVisuals,
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -301,6 +308,7 @@ function bootstrap(): () => void {
     updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
     updateSupernovaVisuals(supernovaVisuals, state, state.paused ? 0 : dtSec);
     updateCometVisuals(cometVisuals, state, state.paused ? 0 : dtSec);
+    updateIceCometVisuals(iceCometVisuals, sceneCtx, state, dtSec);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     postProcessing.render();
@@ -362,6 +370,7 @@ function bootstrap(): () => void {
   clearSolarStormVisuals(solarStormVisuals);
   clearSupernovaVisuals(supernovaVisuals);
   clearCometVisuals(cometVisuals);
+  clearIceCometVisuals(iceCometVisuals);
   syncLabelsButton(state.showLabels);
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);

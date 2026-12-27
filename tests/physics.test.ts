@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PHYSICS_CONSTANTS, VISUAL_SCALES } from '../src/config/constants';
-import { OrbitStatus, SolarPhase } from '../src/config/enums';
+import { ClimateScenario, OrbitStatus, SolarPhase } from '../src/config/enums';
 import {
   launchChicxulubAsteroid,
   stepAsteroidImpact,
@@ -14,6 +14,7 @@ import {
 } from '../src/physics/binaryOrbit';
 import {
   computeClimateVisualFactors,
+  deliverIceCometWater,
   getTargetBaseAtmosphereAtm,
   initializePostCollisionClimate,
   stepClimateAndLife
@@ -838,6 +839,97 @@ runTest('Laboratorio Tierra: rotación, vacío atmosférico, desecación térmic
   assert(
     stormState.climate.lifeProb < lifeBefore * 0.5,
     `Caída de vida esperada tras CME sin escudo, obtenida ${stormState.climate.lifeProb.toFixed(1)}%`
+  );
+});
+
+runTest('Conservación de agua, Cometa de Hielo, Mundo Oceánico y evaporación del exceso', () => {
+  const dryState = createInitialSimulationState();
+  resetSolarOrbit(dryState, 1.0);
+  resetBinaryOrbit(dryState);
+  dryState.atmosphereEnabled = false;
+  dryState.climate.atmosphere = 0;
+  for (let i = 0; i < 300; i++) {
+    stepClimateAndLife(dryState, 36.525, true);
+  }
+  assert(
+    dryState.climate.waterInventory === 0,
+    `waterInventory esperado 0 en vacío prolongado, obtenido ${dryState.climate.waterInventory.toFixed(3)}`
+  );
+
+  dryState.atmosphereEnabled = true;
+  dryState.climate.solarAtmoRetention = 1.0;
+  dryState.climate.atmosphere = getTargetBaseAtmosphereAtm(dryState);
+  for (let i = 0; i < 200; i++) {
+    stepClimateAndLife(dryState, 36.525, true);
+  }
+  assert(
+    dryState.climate.liquidWater === 0 && dryState.climate.iceCover === 0,
+    `Sin hielo ni agua, restaurar aire no debe crear océanos, obtenidos ${dryState.climate.liquidWater.toFixed(3)} / ${dryState.climate.iceCover.toFixed(3)}`
+  );
+  assert(
+    dryState.climate.lifeProb === 0,
+    `Vida esperada 0% sin agua aunque exista 1 atm, obtenida ${dryState.climate.lifeProb.toFixed(2)}%`
+  );
+
+  const iceWorld = createInitialSimulationState();
+  resetSolarOrbit(iceWorld, 1.6);
+  resetBinaryOrbit(iceWorld);
+  for (let i = 0; i < 300; i++) {
+    stepClimateAndLife(iceWorld, 36.525, true);
+  }
+  assert(
+    iceWorld.climate.waterInventory >= 0.99 && iceWorld.climate.iceCover > 0.9,
+    `Un mundo congelado debe conservar el agua como hielo (inv=${iceWorld.climate.waterInventory.toFixed(2)}, hielo=${iceWorld.climate.iceCover.toFixed(2)})`
+  );
+  resetSolarOrbit(iceWorld, 1.0);
+  iceWorld.climate.event = ClimateScenario.HotEarth;
+  for (let i = 0; i < 300; i++) {
+    stepClimateAndLife(iceWorld, 36.525, true);
+  }
+  assert(
+    iceWorld.climate.liquidWater > 0.7,
+    `Al calentarse desde hielo debe recuperar océanos (> 0.70), obtenido ${iceWorld.climate.liquidWater.toFixed(3)}`
+  );
+
+  deliverIceCometWater(dryState, 0.42);
+  deliverIceCometWater(dryState, 0.42);
+  deliverIceCometWater(dryState, 0.42);
+  assert(
+    dryState.climate.waterInventory > 1.0,
+    `3 cometas de hielo deben superar 1.00 de agua, obtenido ${dryState.climate.waterInventory.toFixed(2)}`
+  );
+  for (let i = 0; i < 200; i++) {
+    stepClimateAndLife(dryState, 36.525, true);
+  }
+  assert(
+    dryState.climate.liquidWater > 0.7 && dryState.climate.lifeProb > 60,
+    `Tras cometas de hielo deben volver océanos y vida (agua=${dryState.climate.liquidWater.toFixed(2)}, vida=${dryState.climate.lifeProb.toFixed(1)}%)`
+  );
+
+  const oceanWorld = createInitialSimulationState();
+  resetSolarOrbit(oceanWorld, 1.0);
+  resetBinaryOrbit(oceanWorld);
+  for (let i = 0; i < 4; i++) {
+    deliverIceCometWater(oceanWorld, 0.42);
+  }
+  assert(
+    oceanWorld.climate.waterInventory === 2.0,
+    `Mundo oceánico esperado al tope 2.0, obtenido ${oceanWorld.climate.waterInventory.toFixed(2)}`
+  );
+  resetSolarOrbit(oceanWorld, 0.72);
+  for (let i = 0; i < 160; i++) {
+    stepClimateAndLife(oceanWorld, 36.525, true);
+  }
+  assert(
+    oceanWorld.climate.waterInventory < 1.5,
+    `Calentar a 0.72 UA debe hervir el exceso de agua (< 1.5), obtenido ${oceanWorld.climate.waterInventory.toFixed(2)}`
+  );
+  for (let i = 0; i < 600; i++) {
+    stepClimateAndLife(oceanWorld, 36.525, true);
+  }
+  assert(
+    oceanWorld.climate.waterInventory === 0 && oceanWorld.climate.liquidWater === 0,
+    `Tras hervir el exceso debe perderse el agua normal hasta 0 (inv=${oceanWorld.climate.waterInventory.toFixed(3)}, agua=${oceanWorld.climate.liquidWater.toFixed(3)})`
   );
 });
 

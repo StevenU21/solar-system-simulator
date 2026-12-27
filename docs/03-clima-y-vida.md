@@ -62,6 +62,8 @@ En modos lentos (`Días/s`, `Meses/s`) se añade una onda estacional `sin(2 × e
 - **Inercia térmica:** `tau = 4.2 años` con océanos (`liquidWater > 0.2`) y `1.4 años` en planeta seco o helado.
 - **Cobertura de hielo:** curva logística centrada en `1.5 °C` (`100%` bajo `-28 °C`, `0%` sobre `32 °C`, `tau = 7.5 años`).
 - **Ebullición:** empieza en `64 + min(30, atm × 20) °C` y se completa `32 °C` después (`tau = 5.5 años`).
+- **Conservación del agua (`waterInventory`):** el planeta rastrea su reserva total de agua (`0.0 – 2.0`). Congelar conserva el agua como hielo (al calentarse vuelven los océanos), pero la ebullición o el vacío la pierden permanentemente (`waterInventory → 0`): aunque se restaure la atmósfera y una temperatura templada, **no vuelve a aparecer agua** hasta inyectarla con cometas de hielo (`deliverIceCometWater`, `+0.42` por impacto).
+- **Exceso hídrico y Mundo Oceánico (`waterInventory > 1.0`):** lanzar cometas de hielo sobre un planeta con agua inunda gradualmente los continentes hasta cubrir el 100% del globo (`200%`). Calentar el planeta hierve primero el exceso hídrico y luego los océanos normales hasta `0`.
 
 ## 5. Probabilidad de vida (0% a 100%)
 

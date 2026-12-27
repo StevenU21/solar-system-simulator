@@ -168,6 +168,7 @@ export interface ClimateState {
   seasonalWaveC: number;
   iceCover: number;
   liquidWater: number;
+  waterInventory: number;
   atmosphere: number;
   solarAtmoRetention: number;
   radiationDamage: number;
@@ -179,6 +180,7 @@ export interface ClimateState {
   lastTextureWater: number;
   lastTextureLife: number;
   lastTextureAtmo: number;
+  lastTextureFlood: number;
   history: ClimateHistoryPoint[];
 }
 

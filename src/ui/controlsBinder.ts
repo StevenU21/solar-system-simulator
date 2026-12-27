@@ -25,6 +25,7 @@ export interface ControlActions {
   onChangeEarthRotation: (multiplier: number) => void;
   onToggleAtmosphere: () => void;
   onToggleMagneticField: () => void;
+  onLaunchIceComet: () => void;
   onApplyBodyPreset: (presetId: BodyPresetId) => void;
   onResetPhysics: () => void;
   onChangeSunDistance: (au: number) => void;
@@ -397,6 +398,12 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-toggle-mag').addEventListener(
     'click',
     () => actions.onToggleMagneticField(),
+    { signal }
+  );
+
+  requireElement('btn-ice-comet').addEventListener(
+    'click',
+    () => actions.onLaunchIceComet(),
     { signal }
   );
 

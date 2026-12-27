@@ -35,6 +35,7 @@ import {
   clearCometVisuals,
   CometVisuals
 } from '../rendering/cometVisuals';
+import { IceCometVisuals } from '../rendering/iceCometVisuals';
 import { PostProcessingContext } from '../rendering/postProcessing';
 import {
   clearIntruderTrail,
@@ -74,6 +75,7 @@ export interface CoordinatorDeps {
   solarStormVisuals: SolarStormVisuals;
   supernovaVisuals: SupernovaVisuals;
   cometVisuals: CometVisuals;
+  iceCometVisuals: IceCometVisuals;
   collisionEffects: CollisionEffectsState;
   perfMonitor: PerfMonitor;
   postProcessing: PostProcessingContext;

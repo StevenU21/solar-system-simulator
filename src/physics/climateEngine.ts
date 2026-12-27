@@ -173,6 +173,7 @@ export function initializePostCollisionClimate(state: SimulationState): void {
   c.lastTextureWater = -1;
   c.lastTextureLife = -1;
   c.lastTextureAtmo = -1;
+  c.lastTextureFlood = -1;
   state.collision.postCollisionYears = 0;
   state.collision.protoMoonProgress = 0;
   state.collision.protoMoonAngleRad = -1.15;
@@ -193,6 +194,31 @@ export function getTargetBaseAtmosphereAtm(state: SimulationState): number {
   return 1.0;
 }
 
+export function deliverIceCometWater(
+  state: SimulationState,
+  amount = 0.42
+): { prevInventory: number; nextInventory: number; added: number } {
+  const c = state.climate;
+  const prevInventory = c.waterInventory;
+  const nextInventory = Math.min(2.0, prevInventory + amount);
+  const added = nextInventory - prevInventory;
+  c.waterInventory = nextInventory;
+
+  const boilFullC = 64 + Math.min(30, c.atmosphere * 20) + 32;
+  if (c.tempC <= -20) {
+    c.iceCover = Math.min(1.0, c.iceCover + amount * 0.65);
+  } else if (c.tempC < boilFullC && c.atmosphere >= 0.08) {
+    c.liquidWater = Math.min(1.0, c.liquidWater + amount * 0.72);
+  } else if (c.tempC < boilFullC) {
+    c.liquidWater = Math.min(0.45, c.liquidWater + amount * 0.35);
+  }
+
+  c.lastTextureWater = -1;
+  c.lastTextureFlood = -1;
+  recordClimateHistoryPoint(state, true);
+  return { prevInventory, nextInventory, added };
+}
+
 export function stepClimateAndLife(
   state: SimulationState,
   dtDays: number,
@@ -208,6 +234,7 @@ export function stepClimateAndLife(
     c.seasonalWaveC = 0;
     c.iceCover = 0;
     c.liquidWater = 0;
+    c.waterInventory = 0;
     c.atmosphere = 0;
     c.lifeProb = 0;
     c.factors = { temp: 0, grav: 0, tides: 0, axial: 0 };
@@ -317,6 +344,7 @@ export function stepClimateAndLife(
       Math.min(0.78, (1 - c.iceCover * 0.96) * unboiled * vaporAvailability * 0.78)
     );
     c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / 28.0));
+    c.waterInventory = Math.max(c.waterInventory, Math.min(1, c.liquidWater + c.iceCover));
 
     c.axialStability = 0.18 + 0.56 * state.collision.protoMoonProgress;
 
@@ -431,10 +459,41 @@ export function stepClimateAndLife(
   c.tempC += (equilibriumTempC - c.tempC) * (1 - Math.exp(-dtYears / thermalTauYears));
   const effectiveTempC = c.tempC + c.seasonalWaveC * 0.35;
 
-  const waterRetention =
-    !state.atmosphereEnabled || c.solarAtmoRetention < 0.45 || c.atmosphere < 0.12
-      ? Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.28))
-      : 1.0;
+  const boilStartC = 64 + Math.min(30, c.atmosphere * 20);
+  const boilFullC = boilStartC + 32;
+  let unboiledFraction = 1.0;
+  if (effectiveTempC > boilStartC) {
+    unboiledFraction = Math.max(0, 1 - (effectiveTempC - boilStartC) / (boilFullC - boilStartC));
+  }
+
+  const boilLossFactor = effectiveTempC > boilStartC ? 1 - unboiledFraction : 0;
+  const vacuumLossFactor = !state.atmosphereEnabled
+    ? 1.0
+    : c.atmosphere < 0.08
+      ? 1.0
+      : c.atmosphere < 0.12 && c.solarAtmoRetention < 0.45
+        ? Math.max(0, 1 - Math.max(0, c.atmosphere - 0.08) / 0.04)
+        : 0;
+  if (boilLossFactor > 0.01) {
+    const boilDropPerYear =
+      (0.14 + boilLossFactor * 0.26) * Math.max(0.25, boilLossFactor);
+    const canLoseBaseWater =
+      state.sun.phase === SolarPhase.MainSequence || c.solarAtmoRetention < 0.45;
+    const minFloor = canLoseBaseWater ? 0 : 1.0;
+    if (c.waterInventory > minFloor) {
+      c.waterInventory = Math.max(minFloor, c.waterInventory - boilDropPerYear * dtYears);
+    }
+  }
+  if (vacuumLossFactor > 0.01) {
+    const vacTau = !state.atmosphereEnabled ? 2.0 : 6.0;
+    c.waterInventory *= Math.exp((-dtYears * vacuumLossFactor) / vacTau);
+  }
+  if (c.waterInventory < 0.004) {
+    c.waterInventory = 0;
+  }
+
+  const availableHydrosphere = Math.min(1.0, c.waterInventory);
+  const excessWater = Math.max(0, c.waterInventory - 1.0);
 
   let rawTargetIce = 0.12;
   if (effectiveTempC <= -28) {
@@ -444,9 +503,9 @@ export function stepClimateAndLife(
   } else {
     rawTargetIce = 1 / (1 + Math.exp((effectiveTempC - 1.5) / 6.8));
   }
-  const targetIce = rawTargetIce * waterRetention;
+  const targetIce = rawTargetIce * availableHydrosphere;
   const iceTau = !state.atmosphereEnabled
-    ? 2.8
+    ? 1.8
     : c.event === ClimateScenario.Winter && targetIce > c.iceCover
       ? 22.0
       : 7.5;
@@ -455,17 +514,13 @@ export function stepClimateAndLife(
     c.iceCover = 0;
   }
 
-  const boilStartC = 64 + Math.min(30, c.atmosphere * 20);
-  const boilFullC = boilStartC + 32;
-  let unboiledFraction = 1.0;
-  if (effectiveTempC > boilStartC) {
-    unboiledFraction = Math.max(0, 1 - (effectiveTempC - boilStartC) / (boilFullC - boilStartC));
-  }
   const liquidPotential =
-    effectiveTempC <= -20 ? 0 : Math.max(0, 1 - rawTargetIce * 0.96);
+    effectiveTempC <= -20
+      ? 0
+      : Math.max(0, Math.min(1, 1 - rawTargetIce * 0.96 + excessWater * 0.25));
   const targetWater =
-    Math.max(0, Math.min(1, liquidPotential * unboiledFraction)) * waterRetention;
-  const waterTau = state.atmosphereEnabled ? 5.5 : 2.2;
+    Math.max(0, Math.min(1, liquidPotential * unboiledFraction)) * availableHydrosphere;
+  const waterTau = state.atmosphereEnabled ? 5.5 : 1.8;
   c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / waterTau));
   if (targetWater === 0 && c.liquidWater < 0.004) {
     c.liquidWater = 0;
@@ -483,6 +538,9 @@ export function stepClimateAndLife(
   c.factors = habitability.factors;
 
   let targetLife = habitability.potentialLife;
+  if (c.waterInventory > 1.45 && c.liquidWater >= 0.85) {
+    targetLife *= Math.max(0.76, 1 - (c.waterInventory - 1.45) * 0.42);
+  }
   const dayHours = getEarthRotationPeriodHours(state);
   let spinFactor = 1.0;
   if (dayHours < 8) {
@@ -500,6 +558,10 @@ export function stepClimateAndLife(
   }
   if (c.radiationDamage > 0.01) {
     targetLife *= Math.max(0.05, 1 - c.radiationDamage * 0.78);
+  }
+  if (c.waterInventory < 0.01 && c.liquidWater < 0.01 && c.iceCover < 0.01) {
+    targetLife = 0;
+    c.factors.temp = 0;
   }
   if (c.solarAtmoRetention < 0.15 && c.liquidWater < 0.02) {
     targetLife = 0;

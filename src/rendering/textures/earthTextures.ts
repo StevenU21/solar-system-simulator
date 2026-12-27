@@ -18,6 +18,7 @@ export interface EarthSurfaceVisualState {
   readonly waterPresence: number;
   readonly vegetation: number;
   readonly cloudFactor: number;
+  readonly floodLevel?: number;
 }
 
 interface ContinentPatch {
@@ -72,16 +73,17 @@ export function renderDynamicEarthTexture(
   const waterPresence = Math.max(0, Math.min(1, surfaceState ? surfaceState.waterPresence : 1));
   const vegetation = Math.max(0, Math.min(1, surfaceState ? surfaceState.vegetation : 1));
   const cloudFactor = Math.max(0, Math.min(1.85, surfaceState ? surfaceState.cloudFactor : 1));
+  const floodLevel = Math.max(0, Math.min(1, surfaceState?.floodLevel ?? 0));
 
-  const wetR = (11 + heatFactor * 145) * (1 - effectiveDust * 0.28) + effectiveDust * 28;
-  const wetG = (58 + heatFactor * 38) * (1 - effectiveDust * 0.34) + effectiveDust * 22;
-  const wetB = (135 - heatFactor * 95) * (1 - effectiveDust * 0.38) + effectiveDust * 16;
+  const wetR = (11 + heatFactor * 145 - floodLevel * 6) * (1 - effectiveDust * 0.28) + effectiveDust * 28;
+  const wetG = (58 + heatFactor * 38 - floodLevel * 20) * (1 - effectiveDust * 0.34) + effectiveDust * 22;
+  const wetB = (135 - heatFactor * 95 + floodLevel * 18) * (1 - effectiveDust * 0.38) + effectiveDust * 16;
   const dryR = 48 + heatFactor * 95 + effectiveDust * 22;
   const dryG = 44 + heatFactor * 36 + effectiveDust * 14;
   const dryB = 46 - heatFactor * 16 + effectiveDust * 8;
-  const oceanR = Math.round(dryR + (wetR - dryR) * waterPresence);
-  const oceanG = Math.round(dryG + (wetG - dryG) * waterPresence);
-  const oceanB = Math.round(dryB + (wetB - dryB) * waterPresence);
+  const oceanR = Math.max(0, Math.round(dryR + (wetR - dryR) * waterPresence));
+  const oceanG = Math.max(0, Math.round(dryG + (wetG - dryG) * waterPresence));
+  const oceanB = Math.max(0, Math.min(255, Math.round(dryB + (wetB - dryB) * waterPresence)));
   ctx.fillStyle = `rgb(${oceanR},${oceanG},${oceanB})`;
   ctx.fillRect(0, 0, w, h);
 
@@ -96,14 +98,17 @@ export function renderDynamicEarthTexture(
   const landB = Math.round(barrenB + (lushB - barrenB) * vegetation);
   ctx.fillStyle = `rgb(${landR},${Math.max(24, landG)},${Math.max(18, landB)})`;
 
-  for (const patch of EARTH_CONTINENT_PATCHES) {
-    ctx.save();
-    ctx.translate(patch.x * w, patch.y * h);
-    ctx.rotate(patch.rot);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, patch.rx * w, patch.ry * h, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  const landScale = Math.max(0, 1 - floodLevel);
+  if (landScale > 0.02) {
+    for (const patch of EARTH_CONTINENT_PATCHES) {
+      ctx.save();
+      ctx.translate(patch.x * w, patch.y * h);
+      ctx.rotate(patch.rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, patch.rx * w * landScale, patch.ry * h * landScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   if (waterPresence < 0.45 && iceCover < 0.6) {

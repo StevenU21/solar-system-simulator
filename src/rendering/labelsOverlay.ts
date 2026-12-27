@@ -281,6 +281,18 @@ export function updateLabelsOverlay(
     } else if (state.climate.solarAtmoRetention < 0.15) {
       overlay.earthText.textContent = 'Tierra · Roca estéril';
     } else if (
+      state.climate.waterInventory >= 1.8 &&
+      state.climate.liquidWater >= 0.9 &&
+      state.climate.iceCover < 0.25
+    ) {
+      overlay.earthText.textContent = 'Tierra · Mundo oceánico';
+    } else if (
+      state.climate.waterInventory < 0.01 &&
+      state.climate.atmosphere >= 0.15 &&
+      state.climate.tempC <= 525
+    ) {
+      overlay.earthText.textContent = 'Tierra · Sin agua';
+    } else if (
       state.climate.liquidWater < 0.01 &&
       state.climate.iceCover < 0.02 &&
       state.climate.tempC > 85

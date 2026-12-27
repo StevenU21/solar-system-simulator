@@ -16,6 +16,7 @@ import {
   setCollisionCourseVelocity
 } from '../physics/binaryOrbit';
 import {
+  deliverIceCometWater,
   getTargetBaseAtmosphereAtm,
   recordClimateHistoryPoint
 } from '../physics/climateEngine';
@@ -36,6 +37,7 @@ import {
 } from '../physics/solarPlanetsPhysics';
 import { renderClimateChart } from '../rendering/climateChart';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
+import { triggerIceCometImpactVisual } from '../rendering/iceCometVisuals';
 import {
   clearBinaryTrails,
   clearHelioTrail,
@@ -95,6 +97,7 @@ export function createSimulationCoordinator(
   const {
     state,
     sceneCtx,
+    iceCometVisuals,
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -337,6 +340,44 @@ export function createSimulationCoordinator(
           : 'Campo magnético desactivado: el viento solar erosiona la atmósfera y las tormentas solares impactarán directo.',
         state.magneticFieldEnabled ? ToastVariant.Info : ToastVariant.Warn
       );
+    },
+
+    onLaunchIceComet: () => {
+      if (state.solar.engulfed) {
+        showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
+        return;
+      }
+      clearExperimentHighlight();
+      const res = deliverIceCometWater(state, 0.42);
+      triggerIceCometImpactVisual(iceCometVisuals);
+      state.collision.shake = Math.max(state.collision.shake, 0.16);
+      syncEarthClimateVisuals(sceneCtx, state);
+      refreshTelemetry();
+      if (!state.atmosphereEnabled || state.climate.atmosphere < 0.08) {
+        showToast(
+          'Cometa de hielo impactó (+agua), pero sin atmósfera se sublimará al vacío.',
+          ToastVariant.Warn,
+          'ice_comet'
+        );
+      } else if (res.nextInventory >= 1.85) {
+        showToast(
+          'Mundo Oceánico (200% agua): los continentes quedaron cubiertos; calienta el planeta para evaporar el exceso.',
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      } else if (res.nextInventory > 1.05) {
+        showToast(
+          `Cometa de hielo impactó: exceso hídrico (${Math.round(res.nextInventory * 100)}%) inundando continentes.`,
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      } else {
+        showToast(
+          `Cometa de hielo impactó: reserva de agua al ${Math.round(res.nextInventory * 100)}%.`,
+          ToastVariant.Info,
+          'ice_comet'
+        );
+      }
     },
 
     onApplyBodyPreset: (presetId) => {

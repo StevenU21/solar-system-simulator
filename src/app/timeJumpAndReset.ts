@@ -26,6 +26,7 @@ import { completeSupernovaShockwaveNow } from '../physics/supernova';
 import { clearAsteroidImpactVisuals } from '../rendering/asteroidImpactVisuals';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
 import { clearCometVisuals } from '../rendering/cometVisuals';
+import { clearIceCometVisuals } from '../rendering/iceCometVisuals';
 import {
   clearBinaryTrails,
   clearHelioTrail,
@@ -78,6 +79,7 @@ export function createTimeJumpAndReset(
     solarStormVisuals,
     supernovaVisuals,
     cometVisuals,
+    iceCometVisuals,
     collisionEffects
   } = core.deps;
 
@@ -191,6 +193,7 @@ export function createTimeJumpAndReset(
     clearSolarStormVisuals(solarStormVisuals);
     clearSupernovaVisuals(supernovaVisuals);
     clearCometVisuals(cometVisuals);
+    clearIceCometVisuals(iceCometVisuals);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -244,6 +247,7 @@ export function createTimeJumpAndReset(
     clearSolarStormVisuals(solarStormVisuals);
     clearSupernovaVisuals(supernovaVisuals);
     clearCometVisuals(cometVisuals);
+    clearIceCometVisuals(iceCometVisuals);
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;

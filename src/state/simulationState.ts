@@ -23,6 +23,7 @@ export function createInitialClimateState(): ClimateState {
     seasonalWaveC: 0,
     iceCover: 0.12,
     liquidWater: 0.88,
+    waterInventory: 1.0,
     atmosphere: 1.0,
     solarAtmoRetention: 1.0,
     radiationDamage: 0,
@@ -34,6 +35,7 @@ export function createInitialClimateState(): ClimateState {
     lastTextureWater: -1,
     lastTextureLife: -1,
     lastTextureAtmo: -1,
+    lastTextureFlood: -1,
     history: [{ years: 0, tempC: 14.8, lifeProb: 96 }]
   };
 }

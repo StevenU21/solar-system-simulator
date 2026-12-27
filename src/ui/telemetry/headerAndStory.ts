@@ -262,6 +262,14 @@ export function renderLiveStoryAndHints(
     title = 'Tierra sin atmósfera';
     text = 'En vacío superficial los océanos hierven o se subliman al espacio, la vida cae a 0% y el cielo es negro con estrellas.';
     borderClass = 'border-l-red-400';
+  } else if (state.climate.waterInventory >= 1.55 && state.climate.liquidWater >= 0.85) {
+    title = 'Mundo oceánico global';
+    text = `Reserva de agua al ${Math.round(state.climate.waterInventory * 100)}%: el exceso inundó los continentes. Calienta el planeta para hervir primero el exceso.`;
+    borderClass = 'border-l-[#5eb8ff]';
+  } else if (state.climate.waterInventory < 0.01 && state.climate.atmosphere >= 0.15 && state.climate.tempC <= 85) {
+    title = 'Planeta sin agua';
+    text = 'No quedó ni agua ni hielo superficial; aunque exista aire, solo regresarán los océanos lanzando cometas de hielo.';
+    borderClass = 'border-l-[#f4b860]';
   } else if (
     state.climate.liquidWater < 0.01 &&
     state.climate.iceCover < 0.02 &&
@@ -345,6 +353,10 @@ export function renderLiveStoryAndHints(
   const g = telemetry.earthSurfaceGravityRel;
   if (!state.atmosphereEnabled) {
     earthHint.textContent = 'Sin atmósfera: el agua líquida desaparece y el planeta se convierte en roca estéril.';
+  } else if (state.climate.waterInventory > 1.1 && state.climate.liquidWater >= 0.85) {
+    earthHint.textContent = `Reserva de agua ${Math.round(state.climate.waterInventory * 100)}%: los continentes se inundan; calienta la Tierra para evaporar el exceso.`;
+  } else if (state.climate.waterInventory < 0.01) {
+    earthHint.textContent = 'Sin reserva de agua ni hielo: lanza cometas de hielo para restaurar océanos.';
   } else if (!state.magneticFieldEnabled) {
     earthHint.textContent = 'Escudo magnético apagado: el viento solar erosiona el aire y las CME impactan directo.';
   } else if (telemetry.earthRotationPeriodHours < 8) {

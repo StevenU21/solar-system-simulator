@@ -23,6 +23,8 @@ import {
   renderPostCollisionEarthTexture
 } from './textures';
 
+const moonWorldPosScratch = new THREE.Vector3();
+
 export function syncSolarVisuals(ctx: SceneContext, state: SimulationState): void {
   const sun = state.sun;
   const isBlackHole = sun.phase === SolarPhase.BlackHole;
@@ -424,7 +426,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
       relVisZ * moonFactor
     );
 
-    const moonWorldPos = ctx.moonMesh.getWorldPosition(new THREE.Vector3());
+    const moonWorldPos = ctx.moonMesh.getWorldPosition(moonWorldPosScratch);
     ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
     ctx.moonMesh.visible =
       !state.solar.engulfed &&

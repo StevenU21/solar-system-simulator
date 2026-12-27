@@ -157,12 +157,14 @@ the earth/
 ```mermaid
 flowchart TD
     Frame["requestAnimationFrame (src/main.ts)"] --> Pause{"¿Pausado?"}
-    Pause -- "No" --> Sun["stepSolarEvolution"]
+    Pause -- "No" --> Sun["stepSolarEvolution + stepSupernova"]
     Sun --> Int["stepIntruderStarRK4"]
     Int --> Solar["stepSolarOrbitRK4"]
-    Solar --> Climate["stepClimateAndLife"]
+    Solar --> Comet["stepCometRK4"]
+    Comet --> Climate["stepClimateAndLife"]
     Climate --> Planets["stepSolarPlanetsPhysics"]
-    Planets --> Binary["stepBinaryHillRK4"]
+    Planets --> Tidal["applySecularTidalCircularization"]
+    Tidal --> Binary["stepBinaryHillRK4"]
     Binary -- "Colisión" --> Impact["coordinator.handleCollision"]
     Binary -- "OK" --> Ast["stepAsteroids + stepAsteroidImpact"]
     Ast --> Tex["syncEarthClimateVisuals (sceneSync.ts)"]

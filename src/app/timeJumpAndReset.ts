@@ -178,7 +178,8 @@ export function createTimeJumpAndReset(
     core.refreshTelemetry();
     showToast(
       `Salto +10 años · Temp: ${state.climate.tempC.toFixed(1)} °C · Vida: ${Math.round(state.climate.lifeProb)}%`,
-      ToastVariant.Info
+      ToastVariant.Info,
+      'jump_decade'
     );
   };
 

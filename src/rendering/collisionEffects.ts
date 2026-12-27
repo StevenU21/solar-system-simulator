@@ -40,6 +40,10 @@ export interface CollisionEffectsState {
   shockwaveSphere: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null;
   shockwaveRing: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null;
   flashLight: THREE.PointLight | null;
+  ownedGeometries: THREE.BufferGeometry[];
+  ownedMaterials: THREE.Material[];
+  ownedTextures: THREE.Texture[];
+  contextRestoreCleanup: (() => void) | null;
 }
 
 const HOT_RING_COLOR = new THREE.Color(0xf97316);
@@ -63,8 +67,31 @@ export function createCollisionEffectsState(): CollisionEffectsState {
     lastParticleHeat: -1,
     shockwaveSphere: null,
     shockwaveRing: null,
-    flashLight: null
+    flashLight: null,
+    ownedGeometries: [],
+    ownedMaterials: [],
+    ownedTextures: [],
+    contextRestoreCleanup: null
   };
+}
+
+function disposeOwnedResources(effects: CollisionEffectsState): void {
+  if (effects.contextRestoreCleanup) {
+    effects.contextRestoreCleanup();
+    effects.contextRestoreCleanup = null;
+  }
+  for (const texture of effects.ownedTextures) {
+    texture.dispose();
+  }
+  for (const material of effects.ownedMaterials) {
+    material.dispose();
+  }
+  for (const geometry of effects.ownedGeometries) {
+    geometry.dispose();
+  }
+  effects.ownedTextures = [];
+  effects.ownedMaterials = [];
+  effects.ownedGeometries = [];
 }
 
 export function clearCollisionDebris(
@@ -75,6 +102,7 @@ export function clearCollisionDebris(
   if (effects.debrisGroup) {
     ctx.earthSystemGroup.remove(effects.debrisGroup);
   }
+  disposeOwnedResources(effects);
   effects.debrisGroup = null;
   effects.debrisRing = null;
   effects.protoMoonMesh = null;
@@ -111,6 +139,15 @@ export function spawnCollisionDebris(
   effects: CollisionEffectsState,
   earthRadius: number
 ): void {
+  if (effects.debrisGroup) {
+    ctx.earthSystemGroup.remove(effects.debrisGroup);
+  }
+  disposeOwnedResources(effects);
+
+  const ownedGeometries: THREE.BufferGeometry[] = [];
+  const ownedMaterials: THREE.Material[] = [];
+  const ownedTextures: THREE.Texture[] = [];
+
   ctx.earthMesh.visible = true;
   ctx.earthAtmoMesh.visible = true;
   ctx.earthTideBulge.visible = false;
@@ -128,43 +165,48 @@ export function spawnCollisionDebris(
   const flashLight = new THREE.PointLight(0xffedd5, 11.0, 55, 0);
   debrisGroup.add(flashLight);
 
-  const shockwaveSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(earthVisR * 0.95, 24, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    })
-  );
+  const shockwaveSphereGeo = new THREE.SphereGeometry(earthVisR * 0.95, 24, 24);
+  const shockwaveSphereMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  ownedGeometries.push(shockwaveSphereGeo);
+  ownedMaterials.push(shockwaveSphereMat);
+  const shockwaveSphere = new THREE.Mesh(shockwaveSphereGeo, shockwaveSphereMat);
   debrisGroup.add(shockwaveSphere);
 
-  const shockwaveRing = new THREE.Mesh(
-    new THREE.RingGeometry(earthVisR * 0.9, earthVisR * 1.55, 48),
-    new THREE.MeshBasicMaterial({
-      color: 0xf97316,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    })
-  );
+  const shockwaveRingGeo = new THREE.RingGeometry(earthVisR * 0.9, earthVisR * 1.55, 48);
+  const shockwaveRingMat = new THREE.MeshBasicMaterial({
+    color: 0xf97316,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  ownedGeometries.push(shockwaveRingGeo);
+  ownedMaterials.push(shockwaveRingMat);
+  const shockwaveRing = new THREE.Mesh(shockwaveRingGeo, shockwaveRingMat);
   shockwaveRing.rotation.x = RING_TILT_X;
   debrisGroup.add(shockwaveRing);
 
-  const debrisRing = new THREE.Mesh(
-    new THREE.RingGeometry(earthVisR * 1.48, earthVisR * 3.15, 72),
-    new THREE.MeshBasicMaterial({
-      map: createDebrisRingTexture(),
-      color: 0xf97316,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false
-    })
-  );
+  const debrisRingTex = createDebrisRingTexture();
+  const debrisRingGeo = new THREE.RingGeometry(earthVisR * 1.48, earthVisR * 3.15, 72);
+  const debrisRingMat = new THREE.MeshBasicMaterial({
+    map: debrisRingTex,
+    color: 0xf97316,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false
+  });
+  ownedTextures.push(debrisRingTex);
+  ownedGeometries.push(debrisRingGeo);
+  ownedMaterials.push(debrisRingMat);
+  const debrisRing = new THREE.Mesh(debrisRingGeo, debrisRingMat);
   debrisRing.rotation.x = RING_TILT_X;
   debrisGroup.add(debrisRing);
 
@@ -173,21 +215,23 @@ export function spawnCollisionDebris(
   debrisGroup.add(ringPlane);
 
   const protoMoonBaseOrbitRadius = earthVisR * 3.25;
-  const protoMoonMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.58, 28, 28),
-    new THREE.MeshStandardMaterial({
-      map: ctx.moonTexture,
-      emissive: 0x111827,
-      emissiveIntensity: 0.24,
-      roughness: 0.84,
-      metalness: 0.04
-    })
-  );
+  const protoMoonGeo = new THREE.SphereGeometry(VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.58, 28, 28);
+  const protoMoonMat = new THREE.MeshStandardMaterial({
+    map: ctx.moonTexture,
+    emissive: 0x111827,
+    emissiveIntensity: 0.24,
+    roughness: 0.84,
+    metalness: 0.04
+  });
+  ownedGeometries.push(protoMoonGeo);
+  ownedMaterials.push(protoMoonMat);
+  const protoMoonMesh = new THREE.Mesh(protoMoonGeo, protoMoonMat);
   protoMoonMesh.visible = false;
   protoMoonMesh.scale.setScalar(0.01);
   ringPlane.add(protoMoonMesh);
 
   const fragmentGeometry = new THREE.DodecahedronGeometry(0.16, 0);
+  ownedGeometries.push(fragmentGeometry);
   const fragments: DebrisFragment[] = [];
   for (let i = 0; i < 64; i++) {
     const isHotter = Math.random() > 0.35;
@@ -199,6 +243,7 @@ export function spawnCollisionDebris(
       emissiveIntensity: isHotter ? 1.2 : 0.4,
       roughness: 0.88
     });
+    ownedMaterials.push(material);
     const mesh = new THREE.Mesh(fragmentGeometry, material);
     const scale = 0.4 + Math.random() * 1.1;
     const baseScale = new THREE.Vector3(
@@ -290,20 +335,42 @@ export function spawnCollisionDebris(
     colors[i * 3 + 2] = 0.22;
   }
 
+  const particleTex = createStarDotTexture();
   const particleGeometry = new THREE.BufferGeometry();
   particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const particleMaterial = new THREE.PointsMaterial({
     size: 0.36,
-    map: createStarDotTexture(),
+    map: particleTex,
     vertexColors: true,
     transparent: true,
     opacity: 0.88,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
+  ownedTextures.push(particleTex);
+  ownedGeometries.push(particleGeometry);
+  ownedMaterials.push(particleMaterial);
   const particles = new THREE.Points(particleGeometry, particleMaterial);
   ringPlane.add(particles);
+
+  const canvas = ctx.renderer.domElement;
+  const handleContextRestored = (): void => {
+    const nextRingTex = createDebrisRingTexture();
+    const nextParticleTex = createStarDotTexture();
+    if (debrisRingMat.map) {
+      debrisRingMat.map.dispose();
+    }
+    debrisRingMat.map = nextRingTex;
+    debrisRingMat.needsUpdate = true;
+    if (particleMaterial.map) {
+      particleMaterial.map.dispose();
+    }
+    particleMaterial.map = nextParticleTex;
+    particleMaterial.needsUpdate = true;
+    effects.ownedTextures = [nextRingTex, nextParticleTex];
+  };
+  canvas.addEventListener('webglcontextrestored', handleContextRestored);
 
   effects.debrisGroup = debrisGroup;
   effects.debrisRing = debrisRing;
@@ -321,6 +388,12 @@ export function spawnCollisionDebris(
   effects.shockwaveSphere = shockwaveSphere;
   effects.shockwaveRing = shockwaveRing;
   effects.flashLight = flashLight;
+  effects.ownedGeometries = ownedGeometries;
+  effects.ownedMaterials = ownedMaterials;
+  effects.ownedTextures = ownedTextures;
+  effects.contextRestoreCleanup = (): void => {
+    canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+  };
 }
 
 export function stepCollisionDebris(

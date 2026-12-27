@@ -8,15 +8,22 @@ Edita únicamente el arreglo `SOLAR_PLANETS` en `src/config/catalogs.ts`:
 
 ```ts
 Object.freeze({
-  name: 'Urano',
+  name: 'Planeta X',
+  category: 'Gigante helado',
   au: 5.2,
+  realDistanceAU: 19.2,
   periodDays: 30688.5,
   visualRadius: 2.2,
   colorHex: 0x67e8f9,
   initialAngle: 0.4,
   massEarthUnits: 14.5,
+  radiusEarthUnits: 4.0,
+  surfaceGravityG: 0.89,
+  rotationPeriodHours: -17.2,
+  rotationSpeedKmH: 9320,
   isInnerNBody: false,
-  hasRings: true
+  hasRings: true,
+  funFact: 'Su eje de rotación inclinado produce estaciones extremas de décadas.'
 })
 ```
 
@@ -60,12 +67,12 @@ Object.freeze({
 1. Agrega el nuevo identificador al tipo `ExperimentId` en [simulation.ts](file:///c:/laragon/www/the%20earth/src/types/simulation.ts).
 2. Agrega la configuración congelada en `EXPERIMENTS` dentro de [catalogs.ts](file:///c:/laragon/www/the%20earth/src/config/catalogs.ts) indicando `tag`, `title`, `description`, `cameraMode`, `timeScale`, `speedMultiplier` y las variables a modificar.
 
-`renderExperimentCards` y `handleRunExperiment` ([simulationCoordinator.ts](file:///c:/laragon/www/the%20earth/src/app/simulationCoordinator.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento añade narrativa o telemetría propia, actualízala en el módulo específico dentro de `src/ui/telemetry/`.
+`renderExperimentCards`, `runExperiment` ([timeJumpAndReset.ts](file:///c:/laragon/www/the%20earth/src/app/timeJumpAndReset.ts)) y la tabla declarativa `EXPERIMENT_TRIGGER_RULES` ([scenarioHandlers.ts](file:///c:/laragon/www/the%20earth/src/app/scenarioHandlers.ts)) mostrarán y ejecutarán la nueva tarjeta sin tocar `index.html` ni los integradores físicos. Si el nuevo experimento añade narrativa o telemetría propia, actualízala en el módulo específico dentro de `src/ui/telemetry/`.
 
 ## Checklist antes de fusionar cambios
 
 - Ejecutar `npm run typecheck` y confirmar cero errores.
-- Ejecutar `npm run test:physics` y confirmar que las 9 suites de regresión pasan.
+- Ejecutar `npm run test:physics` y confirmar que las 14 suites de regresión pasan.
 - Ejecutar `npm run build` y confirmar que `dist/` se genera limpio.
 - No añadir imports de `three` ni accesos al DOM dentro de `src/physics/`.
 - No escribir comentarios en archivos de código; si una ecuación o regla de negocio requiere contexto, documentarla aquí en `docs/`.

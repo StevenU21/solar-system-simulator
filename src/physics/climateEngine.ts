@@ -264,10 +264,16 @@ export function deliverIceCometWater(
 export function stepClimateAndLife(
   state: SimulationState,
   dtDays: number,
-  isFastForward: boolean
+  isFastForward: boolean,
+  dtSec?: number
 ): void {
   const c = state.climate;
   const dtYears = Math.max(0, dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
+  const minLifeStepYears = isFastForward
+    ? 0
+    : dtSec !== undefined
+      ? Math.max(0, dtSec) * 2.4
+      : 0.04;
   c.eventAgeYears += dtYears;
 
   if (state.solar.engulfed) {
@@ -323,7 +329,9 @@ export function stepClimateAndLife(
         1.2,
         2 * Math.PI * Math.sqrt(Math.pow(protoDistKm, 3) / Math.max(1e6, mu))
       );
-      const visualStepDays = isFastForward ? Math.min(dtDays, 0.35 * periodDays) : dtDays;
+      const maxProtoVisualDays =
+        dtSec !== undefined ? 6.0 * Math.max(0, dtSec) * periodDays : 0.35 * periodDays;
+      const visualStepDays = isFastForward ? Math.min(dtDays, maxProtoVisualDays) : dtDays;
       state.collision.protoMoonAngleRad =
         (state.collision.protoMoonAngleRad + (2 * Math.PI * visualStepDays) / periodDays) %
         (Math.PI * 2);
@@ -415,7 +423,7 @@ export function stepClimateAndLife(
     const targetLife = habitability.potentialLife * state.collision.bioRecovery;
     const lifeTau = isFastForward ? 18.0 : 24.0;
     c.lifeProb +=
-      (targetLife - c.lifeProb) * (1 - Math.exp(-Math.max(dtYears, isFastForward ? dtYears : 0.04) / lifeTau));
+      (targetLife - c.lifeProb) * (1 - Math.exp(-Math.max(dtYears, minLifeStepYears) / lifeTau));
     recordClimateHistoryPoint(state, false);
     return;
   }
@@ -636,7 +644,7 @@ export function stepClimateAndLife(
       : isFastForward
         ? 1.5
         : 2.2;
-  const effectiveDtYears = Math.max(dtYears, isFastForward ? dtYears : 0.04);
+  const effectiveDtYears = Math.max(dtYears, minLifeStepYears);
   c.lifeProb += (targetLife - c.lifeProb) * (1 - Math.exp(-effectiveDtYears / lifeTau));
   if (targetLife === 0 && c.lifeProb < 0.45) {
     c.lifeProb = 0;

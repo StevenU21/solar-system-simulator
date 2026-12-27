@@ -1084,6 +1084,51 @@ runTest('Transiciones solares excluyentes (setSolarEventMode)', () => {
   );
 });
 
+runTest('Independencia de tasa de frames (20 FPS vs 60 FPS vs 240 FPS)', () => {
+  const simulateLife = (fps: number): number => {
+    const state = createBaselineState(1.0);
+    state.earthMass = 4.5;
+    state.earthRadius = 1.55;
+    const dtSec = 1 / fps;
+    const dtDays = 5.0 * dtSec;
+    for (let i = 0; i < fps; i++) {
+      state.daysElapsed += dtDays;
+      stepClimateAndLife(state, dtDays, false, dtSec);
+    }
+    return state.climate.lifeProb;
+  };
+
+  const life20 = simulateLife(20);
+  const life60 = simulateLife(60);
+  const life240 = simulateLife(240);
+  assert(
+    Math.abs(life20 - life60) < 0.15 && Math.abs(life240 - life60) < 0.15,
+    `lifeProb debe coincidir entre 20/60/240 FPS (obtenido: ${life20.toFixed(2)} / ${life60.toFixed(2)} / ${life240.toFixed(2)})`
+  );
+
+  const simulateBelt = (fps: number): number => {
+    const state = createBaselineState(1.0);
+    const belt = createInitialAsteroidBelt(888);
+    const dtSec = 1 / fps;
+    const dtDays = 1826.25 * dtSec;
+    for (let i = 0; i < fps; i++) {
+      stepAsteroidBelt(belt, state, dtDays, undefined, null, dtSec);
+    }
+    return belt.bodies[0].rotY;
+  };
+
+  const rot20 = simulateBelt(20);
+  const rot60 = simulateBelt(60);
+  const rot144 = simulateBelt(144);
+  assertFinite(rot20, 'rot20');
+  assertFinite(rot60, 'rot60');
+  assertFinite(rot144, 'rot144');
+  assert(
+    Math.abs(rot20 - rot60) < 0.05 && Math.abs(rot144 - rot60) < 0.05,
+    `La rotación de asteroides debe coincidir entre 20/60/144 FPS (obtenido: ${rot20.toFixed(3)} / ${rot60.toFixed(3)} / ${rot144.toFixed(3)})`
+  );
+});
+
 console.log(`\nResumen: ${passed} pasaron, ${failed} fallaron.`);
 if (failed > 0) {
   throw new Error(`${failed} prueba(s) de física fallaron.`);

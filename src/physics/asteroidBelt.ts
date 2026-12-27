@@ -113,13 +113,22 @@ export function stepAsteroidBelt(
   state: SimulationState,
   dtDays: number,
   earthWorldPos?: Vec3Like,
-  moonWorldPos?: Vec3Like | null
+  moonWorldPos?: Vec3Like | null,
+  dtSec?: number
 ): number {
   if (dtDays <= 0) {
     return 0;
   }
 
-  const step = Math.min(dtDays, 4.0);
+  const totalDays =
+    dtSec !== undefined
+      ? Math.min(dtDays, 240 * Math.max(0, dtSec))
+      : Math.min(dtDays, 4.0);
+  if (totalDays <= 0) {
+    return 0;
+  }
+  const chunks = Math.max(1, Math.ceil(totalDays / 4.0));
+  const step = totalDays / chunks;
   const baseSunMu = PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const muSun = baseSunMu * state.sun.massSolar;
   const totalSystemMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
@@ -144,6 +153,7 @@ export function stepAsteroidBelt(
   const minR = Math.max(0.25, state.sun.engulfRadiusAU * 1.06);
   let deflections = 0;
 
+  for (let chunk = 0; chunk < chunks; chunk++) {
   for (let i = 0; i < belt.bodies.length; i++) {
     const asteroid = belt.bodies[i];
     if (asteroid.cooldownDays > 0) {
@@ -257,6 +267,7 @@ export function stepAsteroidBelt(
     }
 
     asteroid.rotY += 0.02 * step;
+  }
   }
 
   return deflections;

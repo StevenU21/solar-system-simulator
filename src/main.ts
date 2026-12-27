@@ -133,8 +133,11 @@ function bootstrap(): () => void {
   const earthWorldScratch = new THREE.Vector3();
   const moonWorldScratch = new THREE.Vector3();
 
+  const UI_REFRESH_INTERVAL_SEC = 1 / 12;
+  const SKY_REFRESH_INTERVAL_SEC = 1 / 30;
   let lastFrameTime = performance.now();
-  let uiFrameCounter = 0;
+  let uiAccumSec = 0;
+  let skyAccumSec = 0;
   let rafId = 0;
   let disposed = false;
   let showPerf = true;
@@ -169,6 +172,7 @@ function bootstrap(): () => void {
     rafId = requestAnimationFrame(animate);
     perfMonitor.beginFrame(now);
     const dtSec = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    const simDtSec = state.paused ? 0 : dtSec;
     lastFrameTime = now;
 
     if (!state.paused) {
@@ -203,7 +207,7 @@ function bootstrap(): () => void {
         );
       }
 
-      stepClimateAndLife(state, dtDays, scaleConfig.isFastForward);
+      stepClimateAndLife(state, dtDays, scaleConfig.isFastForward, simDtSec);
       const cometRes = stepCometRK4(state, dtDays);
       if (cometRes.perihelionNow) {
         showToast(
@@ -224,7 +228,9 @@ function bootstrap(): () => void {
           state,
           dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS
         );
-        const hillDt = scaleConfig.isFastForward ? Math.min(dtDays, 8.0) : dtDays;
+        const hillDt = scaleConfig.isFastForward
+          ? Math.min(dtDays, 480 * dtSec)
+          : dtDays;
         const hillResult = stepBinaryHillRK4(state, hillDt);
         if (hillResult.collided) {
           coordinator.handleCollision(hillResult.impactVelocityKmPerDay);
@@ -242,7 +248,8 @@ function bootstrap(): () => void {
         state,
         dtDays,
         earthWorldScratch,
-        moonPos
+        moonPos,
+        simDtSec
       );
       asteroidsVisual.sync(asteroidBelt);
       const asteroidRes = stepAsteroidImpact(state, dtSec, dtDays);
@@ -264,7 +271,6 @@ function bootstrap(): () => void {
       syncEarthClimateVisuals(sceneCtx, state);
     }
 
-    const simDtSec = state.paused ? 0 : dtSec;
     stepCollisionDebris(collisionEffects, state, simDtSec);
     const snRes = stepSupernova(state, simDtSec);
     if (snRes.detonatedNow) {
@@ -317,7 +323,7 @@ function bootstrap(): () => void {
         state.solarStorm.unshieldedImpact ? ToastVariant.Warn : ToastVariant.Info
       );
     }
-    updateSceneTransforms(sceneCtx, state, simDtSec);
+    updateSceneTransforms(sceneCtx, state, simDtSec, dtSec);
     const iceRes = stepIceComet(state, simDtSec);
     if (iceRes.impactedNow) {
       state.collision.shake = Math.max(state.collision.shake, 0.2);
@@ -357,14 +363,18 @@ function bootstrap(): () => void {
     perfMonitor.endGpuPass();
     updateLabelsOverlay(labelsOverlay, sceneCtx, collisionEffects, asteroidVisuals, state);
 
-    uiFrameCounter++;
-    if (uiFrameCounter % 5 === 0) {
+    uiAccumSec += dtSec;
+    skyAccumSec += dtSec;
+    if (uiAccumSec >= UI_REFRESH_INTERVAL_SEC) {
+      uiAccumSec %= UI_REFRESH_INTERVAL_SEC;
+      skyAccumSec = 0;
       coordinator.refreshTelemetry();
     } else if (
-      uiFrameCounter % 2 === 0 &&
+      skyAccumSec >= SKY_REFRESH_INTERVAL_SEC &&
       !skyTabPanel.classList.contains('hidden') &&
       needsFastSkyRefresh(state)
     ) {
+      skyAccumSec %= SKY_REFRESH_INTERVAL_SEC;
       renderSkyPreview(skyCanvas, state, computeTelemetrySnapshot(state));
     }
     perfMonitor.endFrame();

@@ -532,11 +532,12 @@ export function createDeepSpace(
 export function updateDeepSpace(
   ctx: DeepSpaceContext,
   cameraDistance: number,
-  isSolarView: boolean
+  isSolarView: boolean,
+  dtSec = 0
 ): void {
-  ctx.mainBeltGroup.rotation.y += 0.00018;
-  ctx.kuiperBeltGroup.rotation.y += 0.00006;
-  ctx.oortCloud.rotation.y += 0.000015;
+  ctx.mainBeltGroup.rotation.y += 0.0108 * dtSec;
+  ctx.kuiperBeltGroup.rotation.y += 0.0036 * dtSec;
+  ctx.oortCloud.rotation.y += 0.0009 * dtSec;
 
   const showOort = isSolarView && cameraDistance >= 750;
   ctx.oortCloud.visible = showOort;

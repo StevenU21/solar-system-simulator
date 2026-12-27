@@ -426,16 +426,19 @@ export function syncEarthClimateVisuals(
 export function updateSceneTransforms(
   ctx: SceneContext,
   state: SimulationState,
-  dtSec = 0
+  dtSec = 0,
+  realDtSec = 1 / 60
 ): void {
   syncSolarVisuals(ctx, state, dtSec);
-  updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar);
+  updateDeepSpace(ctx.deepSpace, state.cam.distance, state.cameraMode === CameraMode.Solar, dtSec);
   ctx.sunMesh.rotation.y += 0.12 * dtSec;
   ctx.sunCoronaSprite.material.rotation += 0.048 * dtSec;
 
   const lines = state.orbitLines;
   const frameDays =
-    (TIME_SCALES[state.timeScale].baseDaysPerSecond * state.speedMultiplier) / 60;
+    TIME_SCALES[state.timeScale].baseDaysPerSecond *
+    state.speedMultiplier *
+    Math.max(1 / 240, realDtSec);
   const muSun =
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     Math.max(0.05, state.sun.massSolar);

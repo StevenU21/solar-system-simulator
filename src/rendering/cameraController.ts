@@ -13,7 +13,8 @@ export function updateCameraTransform(
   state: SimulationState,
   dtSec = 0
 ): void {
-  state.cam.distance += (state.cam.targetDistance - state.cam.distance) * 0.12;
+  const zoomAlpha = dtSec > 0 ? 1 - Math.exp(-7.7 * dtSec) : 0;
+  state.cam.distance += (state.cam.targetDistance - state.cam.distance) * zoomAlpha;
   const focus = cameraFocusScratch.set(0, 0, 0);
   if (state.selectedPlanetName) {
     const idx = ctx.planets.findIndex((item) => item.config.name === state.selectedPlanetName);

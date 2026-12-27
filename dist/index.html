@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema Tierra — Simulador Orbital y Climático</title>
-  <script type="module" crossorigin src="./assets/index-C-n_8Fa2.js"></script>
+  <script type="module" crossorigin src="./assets/index-CJp3CeP3.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-Bnsz_7XP.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-FjgU77BW.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CPTpmMCN.css">
 </head>
 <body class="overflow-hidden">
     <div id="canvas-container"></div>
@@ -782,38 +782,38 @@
             <div class="overflow-y-auto custom-scroll flex-1 divide-y divide-blue-200/12">
                 <div class="grid grid-cols-2 divide-x divide-y divide-blue-200/12">
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Distancia</div>
+                        <div id="pi-label-1" class="text-[10px] uppercase tracking-wider text-slate-400">Distancia</div>
                         <div id="pi-dist-au" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">4.15 UA</div>
                         <div id="pi-dist-real" class="text-[10px] text-slate-400 font-mono-tech">Eq. real: 9.50 UA</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Temp. Aprox.</div>
+                        <div id="pi-label-2" class="text-[10px] uppercase tracking-wider text-slate-400">Temp. Aprox.</div>
                         <div id="pi-temp" class="text-sm font-medium font-mono-tech text-sky-300 mt-0.5">-140 °C</div>
                         <div id="pi-temp-note" class="text-[10px] text-slate-400">Zona fría</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Traslación</div>
+                        <div id="pi-label-3" class="text-[10px] uppercase tracking-wider text-slate-400">Traslación</div>
                         <div id="pi-speed" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">9.7 km/s</div>
                         <div id="pi-period" class="text-[10px] text-slate-400 font-mono-tech">Periodo: 29.3 años</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Rotación</div>
+                        <div id="pi-label-4" class="text-[10px] uppercase tracking-wider text-slate-400">Rotación</div>
                         <div id="pi-rot-speed" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">36,840 km/h</div>
                         <div id="pi-rot-period" class="text-[10px] text-slate-400 font-mono-tech">Día: 10.7 h</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Órbita</div>
+                        <div id="pi-label-5" class="text-[10px] uppercase tracking-wider text-slate-400">Órbita</div>
                         <div id="pi-ecc" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">e = 0.000</div>
                         <div id="pi-mass-summary" class="text-[10px] text-slate-400 font-mono-tech">Masa: 95 M⊕</div>
                     </div>
                     <div class="px-3.5 py-2.5">
-                        <div class="text-[10px] uppercase tracking-wider text-slate-400">Gravedad</div>
+                        <div id="pi-label-6" class="text-[10px] uppercase tracking-wider text-slate-400">Gravedad</div>
                         <div id="pi-gravity" class="text-sm font-medium font-mono-tech text-slate-100 mt-0.5">1.07 g</div>
                         <div id="pi-radius-val" class="text-[10px] text-slate-400 font-mono-tech">Radio: 9.45 R⊕</div>
                     </div>
                 </div>
 
-                <div class="px-3.5 py-3 space-y-2.5">
+                <div id="pi-planet-controls" class="px-3.5 py-3 space-y-2.5">
                     <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Controles del planeta</div>
                     <div class="space-y-1">
                         <div class="flex items-center justify-between text-[11px]">
@@ -851,8 +851,8 @@
                 </div>
 
                 <div class="px-3.5 py-3 space-y-1.5">
-                    <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Cambiar planeta</div>
-                    <div id="pi-switcher" class="grid grid-cols-4 gap-1"></div>
+                    <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Cambiar astro</div>
+                    <div id="pi-switcher" class="grid grid-cols-3 gap-1"></div>
                 </div>
             </div>
         </div>

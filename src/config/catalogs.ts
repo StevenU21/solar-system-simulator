@@ -13,6 +13,8 @@ import {
   TimeScale
 } from './enums';
 
+export const SUN_BODY_NAME = 'Sol';
+
 export const SOLAR_PLANETS: readonly SolarPlanetConfig[] = Object.freeze([
   Object.freeze({
     name: 'Mercurio',

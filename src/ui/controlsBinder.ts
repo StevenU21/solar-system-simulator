@@ -1,4 +1,4 @@
-import { EXPERIMENTS, SOLAR_PLANETS } from '../config/catalogs';
+import { EXPERIMENTS, SOLAR_PLANETS, SUN_BODY_NAME } from '../config/catalogs';
 import {
   BodyPresetId,
   CameraMode,
@@ -186,6 +186,19 @@ function bindLabAccordions(signal: AbortSignal): void {
 function renderPlanetSwitcherButtons(actions: ControlActions, signal: AbortSignal): void {
   const container = requireElement('pi-switcher');
   container.innerHTML = '';
+
+  const sunBtn = document.createElement('button');
+  sunBtn.type = 'button';
+  sunBtn.dataset.inspectPlanet = SUN_BODY_NAME;
+  sunBtn.className =
+    'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-200 bg-amber-400/12 hover:bg-amber-400/22 border border-amber-300/35 transition';
+  sunBtn.textContent = SUN_BODY_NAME;
+  sunBtn.addEventListener(
+    'click',
+    () => actions.planetInspector.select(SUN_BODY_NAME),
+    { signal }
+  );
+  container.appendChild(sunBtn);
 
   const earthBtn = document.createElement('button');
   earthBtn.type = 'button';

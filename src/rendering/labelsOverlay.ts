@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SOLAR_PLANETS } from '../config/catalogs';
+import { SOLAR_PLANETS, SUN_BODY_NAME } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import { CameraMode, OrbitStatus, SolarPhase } from '../config/enums';
 import { isAtmosphereVacuum } from '../physics/climateEngine';
@@ -77,7 +77,8 @@ export function createLabelsOverlay(
   const sun = createLabelElement(
     'Sol',
     'w-1.5 h-1.5 rounded-full bg-amber-300/90',
-    'text-[10px] font-mono-tech text-amber-200/80 tracking-wider uppercase'
+    'text-[10px] font-mono-tech text-amber-200/80 tracking-wider uppercase',
+    onSelectBody ? () => onSelectBody(SUN_BODY_NAME) : undefined
   );
   container.appendChild(sun.root);
 
@@ -252,6 +253,10 @@ export function updateLabelsOverlay(
     } else {
       overlay.sunText.textContent = 'Sol';
     }
+    overlay.sunText.className =
+      state.selectedPlanetName === SUN_BODY_NAME
+        ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
+        : 'text-[10px] font-mono-tech text-amber-200/80 tracking-wider uppercase';
     worldPosScratch.set(0, 0, 0);
     const sunOffset =
       state.sun.phase === SolarPhase.BlackHole

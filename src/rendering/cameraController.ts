@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { CameraMode } from '../config/enums';
+import { SUN_BODY_NAME } from '../config/catalogs';
+import { VISUAL_SCALES } from '../config/constants';
+import { CameraMode, SolarPhase } from '../config/enums';
 import { SimulationState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { SceneContext } from './sceneSetup';
@@ -16,7 +18,18 @@ export function updateCameraTransform(
   const zoomAlpha = dtSec > 0 ? 1 - Math.exp(-7.7 * dtSec) : 0;
   state.cam.distance += (state.cam.targetDistance - state.cam.distance) * zoomAlpha;
   const focus = cameraFocusScratch.set(0, 0, 0);
-  if (state.selectedPlanetName) {
+  if (state.selectedPlanetName === SUN_BODY_NAME) {
+    if (
+      state.sun.phase !== SolarPhase.BlackHole &&
+      state.sun.phase !== SolarPhase.NeutronStar
+    ) {
+      const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
+      const minSafeDist = sunUnits * 1.85;
+      if (state.cam.targetDistance < minSafeDist) {
+        state.cam.targetDistance = minSafeDist;
+      }
+    }
+  } else if (state.selectedPlanetName) {
     const idx = ctx.planets.findIndex((item) => item.config.name === state.selectedPlanetName);
     if (idx >= 0 && !state.solarPlanets[idx].engulfed) {
       focus.copy(ctx.planets[idx].mesh.position);
@@ -84,24 +97,43 @@ export function bindCameraInputs(
     pointerNDC.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     pointerNDC.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
 
-    const candidates: Array<{ object: THREE.Object3D; planetName: string | null }> = [];
+    const raycastCandidates: Array<{ object: THREE.Object3D; planetName: string | null }> = [];
+    const screenCandidates: Array<{ object: THREE.Object3D; planetName: string | null }> = [];
+    if (ctx.sunMesh.visible) {
+      raycastCandidates.push({ object: ctx.sunMesh, planetName: SUN_BODY_NAME });
+    } else if (ctx.blackHoleGroup.visible) {
+      raycastCandidates.push({ object: ctx.blackHoleDisk, planetName: SUN_BODY_NAME });
+      if (ctx.blackHoleGroup.children[0]) {
+        raycastCandidates.push({
+          object: ctx.blackHoleGroup.children[0],
+          planetName: SUN_BODY_NAME
+        });
+      }
+    }
+    screenCandidates.push({ object: ctx.sunMesh, planetName: SUN_BODY_NAME });
     if (!state.solar.engulfed) {
-      candidates.push({ object: ctx.earthMesh, planetName: null });
+      raycastCandidates.push({ object: ctx.earthMesh, planetName: null });
+      screenCandidates.push({ object: ctx.earthMesh, planetName: null });
     }
     for (let i = 0; i < ctx.planets.length; i++) {
       if (!state.solarPlanets[i].engulfed) {
-        candidates.push({ object: ctx.planets[i].mesh, planetName: ctx.planets[i].config.name });
+        const entry = {
+          object: ctx.planets[i].mesh,
+          planetName: ctx.planets[i].config.name
+        };
+        raycastCandidates.push(entry);
+        screenCandidates.push(entry);
       }
     }
 
     raycaster.setFromCamera(pointerNDC, camera);
     const hits = raycaster.intersectObjects(
-      candidates.map((item) => item.object),
+      raycastCandidates.map((item) => item.object),
       false
     );
     if (hits.length > 0) {
       const hitObj = hits[0].object;
-      const match = candidates.find((item) => item.object === hitObj);
+      const match = raycastCandidates.find((item) => item.object === hitObj);
       if (match) {
         onSelectBody(match.planetName);
         return;
@@ -110,7 +142,7 @@ export function bindCameraInputs(
 
     let bestDist = 24;
     let bestMatch: { planetName: string | null } | null = null;
-    for (const candidate of candidates) {
+    for (const candidate of screenCandidates) {
       candidate.object.getWorldPosition(worldScratch);
       projScratch.copy(worldScratch).project(camera);
       if (projScratch.z < -1 || projScratch.z > 1) {

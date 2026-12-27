@@ -1,7 +1,8 @@
 import {
   BODY_PRESETS,
   CAMERA_PRESETS,
-  CLIMATE_SCENARIOS
+  CLIMATE_SCENARIOS,
+  SUN_BODY_NAME
 } from '../config/catalogs';
 import { VISUAL_SCALES } from '../config/constants';
 import {
@@ -138,6 +139,26 @@ export function createSimulationCoordinator(
   const selectPlanet = (planetName: string | null): void => {
     if (planetName === null) {
       selectCameraMode(CameraMode.Earth);
+      return;
+    }
+    if (planetName === SUN_BODY_NAME) {
+      state.selectedPlanetName = SUN_BODY_NAME;
+      state.cam.lockToSun = false;
+      syncSunLockButton(false);
+      if (state.sun.phase === SolarPhase.BlackHole) {
+        state.cam.targetDistance = 26;
+      } else if (state.sun.phase === SolarPhase.NeutronStar) {
+        state.cam.targetDistance = 32;
+      } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
+        state.cam.targetDistance = 18;
+      } else {
+        state.cam.targetDistance = Math.max(
+          24,
+          state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS * 3.2
+        );
+      }
+      refreshTelemetry();
+      showToast('Enfocando el Sol. Pulsa 1 para volver a la Tierra.', ToastVariant.Info);
       return;
     }
     const entity = sceneCtx.planets.find((item) => item.config.name === planetName);

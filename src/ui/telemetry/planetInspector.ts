@@ -1,9 +1,132 @@
-import { SOLAR_PLANETS } from '../../config/catalogs';
+import { SOLAR_PLANETS, SUN_BODY_NAME } from '../../config/catalogs';
+import { PHYSICS_CONSTANTS } from '../../config/constants';
 import { SolarPhase } from '../../config/enums';
 import { computePlanetInspectorTelemetry } from '../../physics/orbitalMath';
+import { getSolarPhaseLabel } from '../../physics/solarEvolution';
 import { SimulationState } from '../../types/simulation';
 import { requireElement } from '../dom';
 import { formatRoundedCelsius } from './formatters';
+
+interface SunPhaseInspectorInfo {
+  readonly category: string;
+  readonly statusClass: string;
+  readonly tempLabel: string;
+  readonly tempNote: string;
+  readonly tempClass: string;
+  readonly rotSpeed: string;
+  readonly rotPeriod: string;
+  readonly gravity: string;
+  readonly escapeNote: string;
+  readonly liveNote: string;
+  readonly funFact: string;
+}
+
+const SUN_PHASE_INFO: Readonly<Record<SolarPhase, SunPhaseInspectorInfo>> = Object.freeze({
+  [SolarPhase.MainSequence]: Object.freeze({
+    category: 'Estrella enana amarilla (G2V)',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-[#f4b860]',
+    tempLabel: '5,500 °C',
+    tempNote: 'Fotosfera · ~5,778 K',
+    tempClass: 'text-sm font-medium font-mono-tech text-[#f4b860] mt-0.5',
+    rotSpeed: '7,189 km/h',
+    rotPeriod: 'Ecuatorial: ~25 d',
+    gravity: '27.9 g',
+    escapeNote: 'Escape: 617.7 km/s',
+    liveNote: 'Fusiona hidrógeno en helio en su núcleo, sosteniendo el equilibrio térmico y orbital del Sistema Solar.',
+    funFact: 'El Sol concentra el 99.86% de toda la masa del Sistema Solar; la luz tarda unos 8 min 20 s en llegar a la Tierra.'
+  }),
+  [SolarPhase.Subgiant]: Object.freeze({
+    category: 'Estrella en transición (Subgigante)',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-[#f4b860]',
+    tempLabel: '4,800 °C',
+    tempNote: 'Envoltura en expansión',
+    tempClass: 'text-sm font-medium font-mono-tech text-[#f4b860] mt-0.5',
+    rotSpeed: '2,800 km/h',
+    rotPeriod: 'Frenado por expansión',
+    gravity: '4.5 g',
+    escapeNote: 'Viento estelar intenso',
+    liveNote: 'El hidrógeno central se agota y la fusión migra a una capa exterior, elevando con fuerza la luminosidad.',
+    funFact: 'Durante esta fase la radiación solar se multiplica y empuja la zona habitable hacia órbitas más lejanas.'
+  }),
+  [SolarPhase.RedGiant]: Object.freeze({
+    category: 'Gigante Roja evolucionada',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-red-300',
+    tempLabel: '3,200 °C',
+    tempNote: 'Fotosfera fría y enorme',
+    tempClass: 'text-sm font-medium font-mono-tech text-red-300 mt-0.5',
+    rotSpeed: '450 km/h',
+    rotPeriod: 'Rotación muy lenta',
+    gravity: '0.03 g',
+    escapeNote: 'Pérdida continua de masa',
+    liveNote: 'Su envoltura roja absorbe planetas interiores y la pérdida de masa expande las órbitas sobrevivientes.',
+    funFact: 'Aunque su superficie es más fría que la del Sol actual, su enorme área hace que brille cientos de veces más.'
+  }),
+  [SolarPhase.PlanetaryNebula]: Object.freeze({
+    category: 'Nebulosa Planetaria',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-cyan-200',
+    tempLabel: '95,000 °C',
+    tempNote: 'Núcleo expuesto muy caliente',
+    tempClass: 'text-sm font-medium font-mono-tech text-cyan-200 mt-0.5',
+    rotSpeed: '42,000 km/h',
+    rotPeriod: 'Núcleo compacto',
+    gravity: '~10⁵ g',
+    escapeNote: 'Gas exterior en expansión',
+    liveNote: 'Expulsa sus capas exteriores iluminadas mientras el núcleo residual se contrae hacia una Enana Blanca.',
+    funFact: 'Las nebulosas planetarias devuelven carbono, oxígeno y nitrógeno al espacio para formar nuevas estrellas y planetas.'
+  }),
+  [SolarPhase.WhiteDwarf]: Object.freeze({
+    category: 'Remanente estelar · Enana Blanca',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-[#5eb8ff]',
+    tempLabel: '25,000 °C',
+    tempNote: 'Enfriándose lentamente',
+    tempClass: 'text-sm font-medium font-mono-tech text-[#5eb8ff] mt-0.5',
+    rotSpeed: '180 km/h',
+    rotPeriod: 'Radio ~tierra (0.01 R☉)',
+    gravity: '350,000 g',
+    escapeNote: 'Escape: ~5,500 km/s',
+    liveNote: 'Núcleo degenerado de carbono y oxígeno (0.55 M☉); su zona habitable se estrecha alrededor de 0.06 UA.',
+    funFact: 'Una cucharadita de materia de Enana Blanca pesaría varias toneladas en la superficie de la Tierra.'
+  }),
+  [SolarPhase.BlackHole]: Object.freeze({
+    category: 'Agujero Negro estelar (hipotético)',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-violet-300',
+    tempLabel: '0 K (sin luz)',
+    tempNote: 'Sin emisión visible',
+    tempClass: 'text-sm font-medium font-mono-tech text-violet-300 mt-0.5',
+    rotSpeed: 'Horizonte fijo',
+    rotPeriod: 'R_s ≈ 2.95 km',
+    gravity: '∞ en horizonte',
+    escapeNote: 'Escape: c (300,000 km/s)',
+    liveNote: 'Con 1.00 M☉ la gravedad lejana no cambia: ningún planeta es succionado y todas las órbitas continúan intactas.',
+    funFact: 'El Sol real no tiene masa suficiente para colapsar en Agujero Negro; se necesitarían al menos ~20 M☉.'
+  }),
+  [SolarPhase.Supernova]: Object.freeze({
+    category: 'Supernova de colapso (hipotética)',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-sky-200',
+    tempLabel: '> 10⁹ °C',
+    tempNote: 'Detonación en curso',
+    tempClass: 'text-sm font-medium font-mono-tech text-sky-200 mt-0.5',
+    rotSpeed: 'Onda expansiva',
+    rotPeriod: 'Expansión supersónica',
+    gravity: 'Colapso central',
+    escapeNote: 'Pérdida súbita >75% masa',
+    liveNote: 'La caída súbita de masa hacia 0.22 M☉ rompe la ligadura gravitacional y lanza una onda que barre el sistema.',
+    funFact: 'En la realidad el Sol no explotará en supernova; solo estrellas de más de ~8 M☉ terminan así.'
+  }),
+  [SolarPhase.NeutronStar]: Object.freeze({
+    category: 'Remanente estelar · Púlsar',
+    statusClass: 'text-[10px] font-mono-tech font-semibold text-cyan-200',
+    tempLabel: '600,000 °C',
+    tempNote: 'Emisión tenue residual',
+    tempClass: 'text-sm font-medium font-mono-tech text-cyan-200 mt-0.5',
+    rotSpeed: 'Milisegundos',
+    rotPeriod: 'Haces polares activos',
+    gravity: '2×10¹¹ g',
+    escapeNote: 'Escape: ~0.5 c',
+    liveNote: 'Estrella de neutrones giratoria de 0.22 M☉ rodeada de nebulosa remanente mientras los planetas escapan.',
+    funFact: 'Al conservar el momento angular al encogerse a ~20 km de diámetro, los púlsares giran decenas de veces por segundo.'
+  })
+});
 
 function formatOrbitalPeriod(days: number): string {
   if (days >= 730) {
@@ -19,9 +142,134 @@ function formatRotationPeriod(hours: number): string {
   return isRetro ? `${label} · retr.` : label;
 }
 
+function formatSolarLuminosity(lum: number): string {
+  if (lum <= 0) {
+    return '0× L☉';
+  }
+  if (lum >= 100) {
+    return `${Math.round(lum).toLocaleString('es')}× L☉`;
+  }
+  if (lum >= 10) {
+    return `${lum.toFixed(0)}× L☉`;
+  }
+  if (lum < 0.05) {
+    return `${lum.toFixed(3)}× L☉`;
+  }
+  return `${lum.toFixed(2)}× L☉`;
+}
+
+function setMetricLabels(
+  l1: string,
+  l2: string,
+  l3: string,
+  l4: string,
+  l5: string,
+  l6: string
+): void {
+  requireElement('pi-label-1').textContent = l1;
+  requireElement('pi-label-2').textContent = l2;
+  requireElement('pi-label-3').textContent = l3;
+  requireElement('pi-label-4').textContent = l4;
+  requireElement('pi-label-5').textContent = l5;
+  requireElement('pi-label-6').textContent = l6;
+}
+
+function syncSwitcherActiveState(selectedName: string): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
+    const target = btn.dataset.inspectPlanet;
+    const isActive = target === selectedName;
+    if (isActive) {
+      btn.className =
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition';
+    } else if (target === SUN_BODY_NAME) {
+      btn.className =
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-amber-200 bg-amber-400/12 hover:bg-amber-400/22 border border-amber-300/35 transition';
+    } else if (target === '__earth__') {
+      btn.className =
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-[#bae6fd] bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/22 border border-[#5eb8ff]/35 transition';
+    } else {
+      btn.className =
+        'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition';
+    }
+  });
+}
+
+function renderSunInspector(state: SimulationState): void {
+  const sun = state.sun;
+  const info = SUN_PHASE_INFO[sun.phase];
+  const massEarth = Math.round(
+    sun.massSolar * PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES
+  );
+
+  requireElement('earth-telemetry-shell').classList.add('hidden');
+  requireElement('planet-inspector-panel').classList.remove('hidden');
+  requireElement('pi-planet-controls').classList.add('hidden');
+
+  setMetricLabels('Masa', 'Luminosidad', 'Temperatura', 'Radio', 'Rotación', 'Gravedad');
+
+  requireElement('pi-name').textContent = SUN_BODY_NAME;
+  requireElement('pi-category').textContent = info.category;
+
+  const statusEl = requireElement('pi-status');
+  statusEl.textContent = getSolarPhaseLabel(sun.phase);
+  statusEl.className = info.statusClass;
+
+  requireElement('pi-dist-au').textContent = `${sun.massSolar.toFixed(2)} M☉`;
+  requireElement('pi-dist-real').textContent = `${massEarth.toLocaleString('es')} M⊕`;
+
+  const tempEl = requireElement('pi-temp');
+  tempEl.textContent = formatSolarLuminosity(sun.luminositySolar);
+  tempEl.className =
+    sun.phase === SolarPhase.BlackHole
+      ? 'text-sm font-medium font-mono-tech text-violet-300 mt-0.5'
+      : sun.phase === SolarPhase.RedGiant
+        ? 'text-sm font-medium font-mono-tech text-red-300 mt-0.5'
+        : 'text-sm font-medium font-mono-tech text-[#f4b860] mt-0.5';
+  requireElement('pi-temp-note').textContent = sun.active
+    ? `Evolución: ${Math.min(500, Math.round(sun.elapsedYears))}/500 a`
+    : 'Salida radiativa';
+
+  const speedEl = requireElement('pi-speed');
+  speedEl.textContent = info.tempLabel;
+  speedEl.className = info.tempClass;
+  requireElement('pi-period').textContent = info.tempNote;
+
+  if (sun.phase === SolarPhase.BlackHole) {
+    requireElement('pi-rot-speed').textContent = '~2.95 km';
+    requireElement('pi-rot-period').textContent = 'Horizonte de eventos';
+  } else if (sun.phase === SolarPhase.NeutronStar) {
+    requireElement('pi-rot-speed').textContent = '~10–15 km';
+    requireElement('pi-rot-period').textContent = 'Estrella de neutrones';
+  } else if (sun.phase === SolarPhase.WhiteDwarf) {
+    requireElement('pi-rot-speed').textContent = '~6,400 km';
+    requireElement('pi-rot-period').textContent = '≈ Radio terrestre';
+  } else if (sun.engulfRadiusAU > 0) {
+    requireElement('pi-rot-speed').textContent = `${sun.visualRadiusAU.toFixed(2)} UA`;
+    requireElement('pi-rot-period').textContent = `Engulle ≤ ${sun.engulfRadiusAU.toFixed(2)} UA`;
+  } else {
+    requireElement('pi-rot-speed').textContent = '696,340 km';
+    requireElement('pi-rot-period').textContent = '≈ 109 R⊕';
+  }
+
+  requireElement('pi-ecc').textContent = info.rotSpeed;
+  requireElement('pi-mass-summary').textContent = info.rotPeriod;
+  requireElement('pi-gravity').textContent = info.gravity;
+  requireElement('pi-radius-val').textContent = info.escapeNote;
+
+  let liveNote = info.liveNote;
+  if (state.intruder.active || state.intruder.minSunDistanceAU < 90) {
+    const intrStatus = state.intruder.departed ? 'salió del sistema' : 'en tránsito';
+    liveNote += ` Estrella intrusa (${state.intruder.massSolar.toFixed(2)} M☉) ${intrStatus}; perihelio a ${state.intruder.minSunDistanceAU.toFixed(2)} UA.`;
+  }
+  requireElement('pi-live-note').textContent = liveNote;
+  requireElement('pi-fact').textContent = info.funFact;
+
+  syncSwitcherActiveState(SUN_BODY_NAME);
+}
+
 export function syncPlanetInspectorControls(state: SimulationState): void {
   const name = state.selectedPlanetName;
-  if (!name) {
+  if (!name || name === SUN_BODY_NAME) {
     return;
   }
   const body = state.solarPlanets.find((item) => item.name === name);
@@ -48,6 +296,11 @@ export function renderPlanetInspector(state: SimulationState): void {
     return;
   }
 
+  if (name === SUN_BODY_NAME) {
+    renderSunInspector(state);
+    return;
+  }
+
   const config = SOLAR_PLANETS.find((item) => item.name === name);
   const body = state.solarPlanets.find((item) => item.name === name);
   if (!config || !body) {
@@ -58,6 +311,8 @@ export function renderPlanetInspector(state: SimulationState): void {
 
   earthShell.classList.add('hidden');
   inspectorPanel.classList.remove('hidden');
+  requireElement('pi-planet-controls').classList.remove('hidden');
+  setMetricLabels('Distancia', 'Temp. Aprox.', 'Traslación', 'Rotación', 'Órbita', 'Gravedad');
 
   requireElement('pi-name').textContent = config.name;
   requireElement('pi-category').textContent = config.category;
@@ -112,7 +367,9 @@ export function renderPlanetInspector(state: SimulationState): void {
               : 'Zona fría';
   requireElement('pi-temp-note').textContent = tempNote;
 
-  requireElement('pi-speed').textContent = `${speedKmS.toFixed(1)} km/s`;
+  const speedEl = requireElement('pi-speed');
+  speedEl.textContent = `${speedKmS.toFixed(1)} km/s`;
+  speedEl.className = 'text-sm font-medium font-mono-tech text-slate-100 mt-0.5';
   requireElement('pi-period').textContent = `Periodo: ${formatOrbitalPeriod(realPeriodDays)}`;
 
   const rotSpeedLabel =
@@ -161,11 +418,5 @@ export function renderPlanetInspector(state: SimulationState): void {
   requireElement('pi-live-note').textContent = liveNote;
   requireElement('pi-fact').textContent = config.funFact;
 
-  document.querySelectorAll<HTMLButtonElement>('[data-inspect-planet]').forEach((btn) => {
-    const target = btn.dataset.inspectPlanet;
-    const isActive = target === name;
-    btn.className = isActive
-      ? 'py-1 px-1.5 rounded-md text-[9px] font-mono-tech font-semibold bg-[#f4b860]/20 text-[#f4b860] border border-[#f4b860]/55 transition'
-      : 'py-1 px-1.5 rounded-md text-[9px] font-mono-tech text-slate-300 bg-blue-300/[0.06] hover:bg-blue-300/15 border border-blue-200/12 transition';
-  });
+  syncSwitcherActiveState(name);
 }

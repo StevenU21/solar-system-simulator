@@ -646,6 +646,68 @@ function drawAshFall(
   ctx.restore();
 }
 
+function drawMeteorShower(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  intensity: number,
+  timeSec: number
+): void {
+  const rand = createSeededRandom(829);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (let i = 0; i < 16; i++) {
+    const startX = rand() * w * 0.95 + w * 0.05;
+    const startY = rand() * h * 0.42;
+    const phase = rand();
+    const speed = 0.62 + rand() * 0.78;
+    const len = 24 + rand() * 34;
+    const angle = 0.68 + rand() * 0.24;
+    const isCyan = i % 2 === 0;
+
+    const p = (phase + timeSec * speed) % 1.45;
+    if (p > 1.0) {
+      continue;
+    }
+
+    const headX = startX - Math.cos(angle) * p * 120;
+    const headY = startY + Math.sin(angle) * p * 86;
+    const tailX = headX + Math.cos(angle) * len;
+    const tailY = headY - Math.sin(angle) * len;
+    const fade = Math.sin(p * Math.PI) * intensity;
+    if (fade < 0.03) {
+      continue;
+    }
+
+    const grad = ctx.createLinearGradient(tailX, tailY, headX, headY);
+    if (isCyan) {
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      grad.addColorStop(0.65, `rgba(125, 211, 252, ${(0.55 * fade).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(240, 249, 255, ${(0.95 * fade).toFixed(3)})`);
+    } else {
+      grad.addColorStop(0, 'rgba(245, 158, 11, 0)');
+      grad.addColorStop(0.65, `rgba(252, 211, 77, ${(0.52 * fade).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(255, 251, 235, ${(0.95 * fade).toFixed(3)})`);
+    }
+
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.1 + (i % 3) * 0.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(headX, headY);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * fade).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 1.15, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 export function renderSkyPreview(
   canvas: HTMLCanvasElement,
   state: SimulationState,
@@ -801,6 +863,21 @@ export function renderSkyPreview(
       h,
       state.solarStorm.auroraIntensity,
       state.solarStorm.elapsedSec
+    );
+  }
+
+  if (
+    state.comet.meteorShowerIntensity > 0.02 &&
+    !state.solar.engulfed &&
+    magmaIntensity < 0.6 &&
+    asteroidSootIntensity < 0.7
+  ) {
+    drawMeteorShower(
+      ctx,
+      w,
+      h,
+      state.comet.meteorShowerIntensity,
+      state.comet.elapsedDays * 0.08 + state.daysElapsed * 0.02
     );
   }
 
@@ -1163,6 +1240,12 @@ export function renderSkyPreview(
     drawCrispCaption('Impacto Chicxulub · Columna de eyecta', w * 0.5, 16, '#fed7aa');
   } else if (asteroidSootIntensity > 0.15) {
     drawCrispCaption('Invierno de Impacto · Velo de hollín', w * 0.5, 16, '#d6c3b3');
+  } else if (
+    state.comet.meteorShowerIntensity > 0.12 &&
+    !state.solar.engulfed &&
+    magmaIntensity < 0.6
+  ) {
+    drawCrispCaption('Lluvia de meteoros · Estela cometaria', w * 0.5, 16, '#bae6fd');
   }
 
   if (isCollided && !telemetry.hasActiveSatellite) {

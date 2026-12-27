@@ -64,6 +64,133 @@ export function resetBinaryOrbit(state: SimulationState): BinaryStepResult {
   return { collided: false, impactVelocityKmPerDay: 0, rupturedNow: false };
 }
 
+export function applyBaselineMoonVelocity(state: SimulationState): void {
+  const r0 = state.initialDistanceDL * PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
+  const baselineMu =
+    state.gravityMultiplier *
+    (1.0 + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES) *
+    PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
+  const muNow = getBinaryMuKm3PerDay2(state);
+  const rPerigeeSafe = Math.max(48000, getCollisionLimitKm(state) * 1.12);
+  const omegaSun = state.solar.escaped ? 0 : getSolarAngularVelocityRadPerDay(state);
+  const circularBaselineInertial = Math.sqrt(baselineMu / r0);
+  const vSafeInertial = Math.sqrt(
+    (muNow / r0) * ((2 * rPerigeeSafe) / (r0 + rPerigeeSafe))
+  );
+  const inertialVelocity = Math.max(circularBaselineInertial, vSafeInertial);
+  const rotatingVelocity = Math.max(0, inertialVelocity - omegaSun * r0);
+
+  const cosA = Math.cos(INITIAL_GIBBOUS_PHASE_RAD);
+  const sinA = Math.sin(INITIAL_GIBBOUS_PHASE_RAD);
+  state.rel = {
+    x: r0 * cosA,
+    y: r0 * sinA,
+    z: 0,
+    vx: -rotatingVelocity * sinA,
+    vy: rotatingVelocity * cosA,
+    vz: 0
+  };
+  state.minDistanceKm = r0;
+  state.maxDistanceKm = r0;
+  state.status = OrbitStatus.Perturbed;
+}
+
+export function applySecularTidalCircularization(
+  state: SimulationState,
+  dtYears: number
+): void {
+  if (
+    dtYears <= 0 ||
+    state.status === OrbitStatus.Collided ||
+    state.status === OrbitStatus.Ruptured ||
+    state.solar.engulfed
+  ) {
+    return;
+  }
+
+  const mu = getBinaryMuKm3PerDay2(state);
+  const omegaSun = state.solar.escaped ? 0 : getSolarAngularVelocityRadPerDay(state);
+  const { x, y, z, vx, vy, vz } = state.rel;
+  const r = Math.hypot(x, y, z);
+  if (r < 5000) {
+    return;
+  }
+
+  const vix = vx - omegaSun * y;
+  const viy = vy + omegaSun * x;
+  const viz = vz;
+  const hx = y * viz - z * viy;
+  const hy = z * vix - x * viz;
+  const hz = x * viy - y * vix;
+  const hMag = Math.hypot(hx, hy, hz);
+  if (hMag < 1e4) {
+    return;
+  }
+
+  const v2 = vix * vix + viy * viy + viz * viz;
+  const energy = 0.5 * v2 - mu / r;
+  if (energy >= 0) {
+    return;
+  }
+
+  const a = -mu / (2 * energy);
+  const p = (hMag * hMag) / mu;
+  const e = Math.sqrt(Math.max(0, 1 - p / Math.max(1, a)));
+  if (e <= 0.015) {
+    return;
+  }
+
+  const rPerigee = p / (1 + e);
+  const rPerigeeDL = Math.max(0.15, rPerigee / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM);
+  const tauYears =
+    (95 / Math.max(0.5, Math.sqrt(state.earthMass))) *
+    Math.pow(rPerigeeDL / 0.42, 2.4);
+  if (tauYears > 2500) {
+    return;
+  }
+
+  const eNext = e * Math.exp(-dtYears / tauYears);
+  const rx = x / r;
+  const ry = y / r;
+  const rz = z / r;
+  const htx = (hy * rz - hz * ry) / hMag;
+  const hty = (hz * rx - hx * rz) / hMag;
+  const htz = (hx * ry - hy * rx) / hMag;
+
+  const rDotV = x * vix + y * viy + z * viz;
+  const rawCos = Math.max(-1, Math.min(1, (p / r - 1) / e));
+  const rawSin = Math.max(-1, Math.min(1, (hMag * rDotV) / Math.max(1e-6, mu * r * e)));
+  const norm = Math.max(1e-6, Math.hypot(rawCos, rawSin));
+  const cosNu = rawCos / norm;
+  const sinNu = rawSin / norm;
+
+  const rNext = Math.max(getCollisionLimitKm(state) * 1.15, p / (1 + eNext * cosNu));
+  const vrNext = (mu / hMag) * eNext * sinNu;
+  const vtNext = hMag / rNext;
+
+  const nx = rx * rNext;
+  const ny = ry * rNext;
+  const nz = rz * rNext;
+  const nvix = vrNext * rx + vtNext * htx;
+  const nviy = vrNext * ry + vtNext * hty;
+  const nviz = vrNext * rz + vtNext * htz;
+
+  state.rel = {
+    x: nx,
+    y: ny,
+    z: nz,
+    vx: nvix + omegaSun * ny,
+    vy: nviy - omegaSun * nx,
+    vz: nviz
+  };
+
+  if (eNext <= 0.14 && rNext <= getHillRadiusKm(state) * 0.98) {
+    state.status = OrbitStatus.Stable;
+    state.minDistanceKm = Math.max(state.minDistanceKm, p / (1 + eNext));
+    state.maxDistanceKm = Math.min(state.maxDistanceKm, p / Math.max(0.05, 1 - eNext));
+  }
+}
+
 export function stepBinaryHillRK4(
   state: SimulationState,
   dtDays: number

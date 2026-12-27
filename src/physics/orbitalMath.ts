@@ -235,6 +235,10 @@ export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
   );
 }
 
+export function getEarthRotationPeriodHours(state: SimulationState): number {
+  return 23.9345 / Math.pow(Math.max(0.35, state.earthMass), 0.31);
+}
+
 export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnapshot {
   const primaryMass = state.earthMass;
   const protoActive = hasActiveProtoMoon(state);
@@ -320,9 +324,19 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     state.solar.engulfed || state.solar.escaped
       ? 0
       : 2 * Math.PI * Math.sqrt(Math.pow(Math.max(0.05, state.solar.rAU), 3) / Math.max(1e-9, muSun));
+  const earthRotationPeriodHours = state.solar.engulfed
+    ? 0
+    : getEarthRotationPeriodHours(state);
   const earthRotationSpeedKmH = state.solar.engulfed
     ? 0
-    : (2 * Math.PI * PHYSICS_CONSTANTS.EARTH_RADIUS_KM * state.earthRadius) / 23.9345;
+    : (2 * Math.PI * PHYSICS_CONSTANTS.EARTH_RADIUS_KM * state.earthRadius) /
+      earthRotationPeriodHours;
+  const earthEscapeVelocityKmS = state.solar.engulfed
+    ? 0
+    : 11.186 *
+      Math.sqrt(
+        (state.gravityMultiplier * state.earthMass) / Math.max(0.1, state.earthRadius)
+      );
 
   const satelliteLabel = protoActive
     ? 'Proto-Luna'
@@ -359,6 +373,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     hasActiveSatellite: !collidedNoMoon,
     earthOrbitalSpeedKmS,
     earthSolarPeriodDays,
-    earthRotationSpeedKmH
+    earthRotationPeriodHours,
+    earthRotationSpeedKmH,
+    earthEscapeVelocityKmS
   };
 }

@@ -11,8 +11,12 @@ import {
   stepAsteroidImpact,
   triggerAsteroidImpactNow
 } from '../physics/asteroidImpact';
-import { stepBinaryHillRK4 } from '../physics/binaryOrbit';
+import {
+  applySecularTidalCircularization,
+  stepBinaryHillRK4
+} from '../physics/binaryOrbit';
 import { stepClimateAndLife } from '../physics/climateEngine';
+import { stepCometRK4 } from '../physics/comet';
 import { stepIntruderStarRK4 } from '../physics/intruderStar';
 import { getBinaryMuKm3PerDay2 } from '../physics/orbitalMath';
 import { stepSolarEvolution } from '../physics/solarEvolution';
@@ -21,6 +25,7 @@ import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { completeSupernovaShockwaveNow } from '../physics/supernova';
 import { clearAsteroidImpactVisuals } from '../rendering/asteroidImpactVisuals';
 import { clearCollisionDebris } from '../rendering/collisionEffects';
+import { clearCometVisuals } from '../rendering/cometVisuals';
 import {
   clearBinaryTrails,
   clearHelioTrail,
@@ -37,6 +42,7 @@ import {
   syncActiveExperiment,
   syncBlackHoleButton,
   syncClimateButtons,
+  syncCometButton,
   syncDinoAsteroidButton,
   syncIntruderButton,
   syncMoonDistanceUI,
@@ -70,6 +76,7 @@ export function createTimeJumpAndReset(
     asteroidVisuals,
     solarStormVisuals,
     supernovaVisuals,
+    cometVisuals,
     collisionEffects
   } = core.deps;
 
@@ -113,6 +120,7 @@ export function createTimeJumpAndReset(
       if (solRes.engulfedNow) {
         earthEngulfedNow = true;
       }
+      stepCometRK4(state, stepDays);
       const events = stepSolarPlanetsPhysics(state, stepDays);
       for (const ev of events) {
         if (ev.type === 'engulfed' || ev.type === 'ejected' || !encountered.has(ev.planetName)) {
@@ -145,6 +153,7 @@ export function createTimeJumpAndReset(
     );
 
     if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
+      applySecularTidalCircularization(state, jumpYears);
       const muVal = getBinaryMuKm3PerDay2(state);
       const rRef = Math.max(
         PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.25,
@@ -179,6 +188,7 @@ export function createTimeJumpAndReset(
     clearAsteroidImpactVisuals(asteroidVisuals);
     clearSolarStormVisuals(solarStormVisuals);
     clearSupernovaVisuals(supernovaVisuals);
+    clearCometVisuals(cometVisuals);
     syncPlayPauseButton(state.paused);
     syncTimeControls(state);
     syncClimateButtons(state.climate.event);
@@ -191,6 +201,7 @@ export function createTimeJumpAndReset(
     syncBlackHoleButton(false);
     syncDinoAsteroidButton(false);
     syncSolarStormButton(false);
+    syncCometButton(false);
     syncIntruderButton(false);
     syncSolarDistanceBounds(false);
     state.orbitLines = {
@@ -229,6 +240,7 @@ export function createTimeJumpAndReset(
     clearAsteroidImpactVisuals(asteroidVisuals);
     clearSolarStormVisuals(solarStormVisuals);
     clearSupernovaVisuals(supernovaVisuals);
+    clearCometVisuals(cometVisuals);
 
     state.activeExperimentId = config.id;
     state.timeScale = config.timeScale;
@@ -268,6 +280,7 @@ export function createTimeJumpAndReset(
     syncBlackHoleButton(Boolean(config.collapseToBlackHole));
     syncDinoAsteroidButton(Boolean(config.launchDinoAsteroid));
     syncSolarStormButton(Boolean(config.launchSolarStorm));
+    syncCometButton(Boolean(config.launchGiantComet));
     syncIntruderButton(Boolean(config.launchIntruderStar));
     syncSolarDistanceBounds(false);
     syncEarthScale(sceneCtx, state);

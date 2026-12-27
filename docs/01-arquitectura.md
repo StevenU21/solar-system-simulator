@@ -15,7 +15,7 @@ Comandos disponibles en [package.json](file:///c:/laragon/www/the%20earth/packag
 | --- | --- |
 | `npm run dev` | Levanta el servidor local de desarrollo con HMR (Vite). |
 | `npm run typecheck` | Ejecuta `tsc --noEmit` con modo estricto para validar tipos. |
-| `npm run test:physics` | Empaqueta y ejecuta las 9 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
+| `npm run test:physics` | Empaqueta y ejecuta las 13 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
 | `npm run build` | Valida tipos y genera el paquete optimizado en `dist/` con rutas relativas (`base: './'`). |
 | `npm run preview` | Sirve el contenido compilado de `dist/` para probar la build final. |
 
@@ -55,6 +55,7 @@ the earth/
     │   ├── binaryOrbit.ts
     │   ├── climateEngine.ts
     │   ├── collisionPhysics.ts
+    │   ├── comet.ts
     │   ├── intruderStar.ts
     │   ├── orbitalMath.ts
     │   ├── solarEvolution.ts
@@ -69,6 +70,7 @@ the earth/
     │   ├── cameraController.ts
     │   ├── climateChart.ts
     │   ├── collisionEffects.ts
+    │   ├── cometVisuals.ts
     │   ├── deepSpace.ts
     │   ├── labelsOverlay.ts
     │   ├── postProcessing.ts
@@ -104,14 +106,15 @@ the earth/
 | Coordinación | `src/app/timeJumpAndReset.ts` | Ejecuta el salto de `+10a`, el reinicio total (`Restaurar`) y el arranque declarativo de experimentos. |
 | Configuración | `src/config/constants.ts` | Constantes físicas (`PHYSICS_CONSTANTS`) y escalas 3D (`VISUAL_SCALES`). |
 | Configuración | `src/config/enums.ts` | Enums explícitos para estados orbitales, fases solares, cámaras, escalas, escenarios climáticos, tabs y toasts. |
-| Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets y los 11 experimentos de *Explorar*. |
+| Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets y los 13 experimentos de *Explorar*. |
 | Tipos | `src/types/simulation.ts` | Interfaces compartidas para el estado, configuración, resultados de física y snapshot de telemetría. |
 | Estado | `src/state/simulationState.ts` | Fábrica única del estado inicial y función de reinicio sin duplicar valores. |
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |
-| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, fase iluminada y `TelemetrySnapshot`. |
+| Física (pura) | `src/physics/orbitalMath.ts` | Cálculos derivados: masas, `mu`, Esfera de Hill (simple y dual), límite de colisión, mareas, fase iluminada, rotación dinámica, velocidad de escape y `TelemetrySnapshot`. |
 | Física (pura) | `src/physics/solarOrbit.ts` | Integrador RK4 heliocéntrico adaptativo con masa solar dinámica, escape hiperbólico y engullimiento. |
 | Física (pura) | `src/physics/solarPlanetsPhysics.ts` | Gravedad N-cuerpos (Sol, Tierra y Júpiter) para Mercurio, Venus y Marte, y RK4 con masa solar dinámica para gigantes exteriores. |
-| Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna) y rumbo de colisión. |
+| Física (pura) | `src/physics/binaryOrbit.ts` | Integrador RK4 en el marco rotante de Hill (Tierra + Luna), rumbo de colisión, captura elíptica súbita (`applyBaselineMoonVelocity`) y circularización por mareas seculares (`applySecularTidalCircularization`). |
+| Física (pura) | `src/physics/comet.ts` | Órbita 3D RK4 hiper-excéntrica (`e = 0.88`, `q = 0.36 UA`), vector antisolar iónico, vector curvo de polvo e intensidad de lluvia de meteoros sin alterar la Tierra. |
 | Física (pura) | `src/physics/collisionPhysics.ts` | Energía cinética reducida, velocidad mínima de escape mutuo y equivalencia en impactos Chicxulub. |
 | Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, rebote por CO₂ de Chicxulub, erosión por flujo solar, punto de Draper y habitabilidad. |
 | Física (pura) | `src/physics/solarEvolution.ts` | Evolución solar comprimida en 500 años (`Subgigante → Gigante Roja → Nebulosa → Enana Blanca`) y colapso a `Agujero Negro` de `1.00 M☉`. |
@@ -130,6 +133,7 @@ the earth/
 | Renderizado | `src/rendering/solarStormVisuals.ts` | Arco de plasma CME con `280` partículas, bow-shock Fresnel cian/dorado, `10` líneas dipolares y cortinas polares de auroras 3D. |
 | Renderizado | `src/rendering/supernovaVisuals.ts` | Destello HDR, onda expansiva Fresnel 3D, `360` eyectas, nebulosa remanente y Púlsar giratorio con haces polares. |
 | Renderizado | `src/rendering/collisionEffects.ts` | Destello, onda expansiva, anillo de escombros en enfriamiento, fragmentos 3D, partículas y Proto-Luna. |
+| Renderizado | `src/rendering/cometVisuals.ts` | Núcleo helado, coma aditiva, cola recta iónica cian antisolar, cola dorada curva de polvo con chispas (`ShaderMaterial` + Bloom) y estela preasignada. |
 | Renderizado | `src/rendering/cameraController.ts` | Cámara orbital esférica (mouse, rueda, touch, pellizco), `Fijar Sol`, decaimiento incondicional de `shake` y resize. |
 | Renderizado | `src/rendering/labelsOverlay.ts` | Proyección 2D de etiquetas celestes y retículo de la Tierra sobre el canvas WebGL (conmutable con `L`). |
 | Renderizado | `src/rendering/climateChart.ts` | Gráfica sparkline en Canvas 2D del historial de temperatura y probabilidad de vida. |

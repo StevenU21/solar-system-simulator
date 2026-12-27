@@ -6,6 +6,7 @@ import { computeClimateVisualFactors } from '../physics/climateEngine';
 import {
   computeTidalMultiplier,
   getBinaryMuKm3PerDay2,
+  getEarthRotationPeriodHours,
   getHillRadiusKm
 } from '../physics/orbitalMath';
 import { SimulationState } from '../types/simulation';
@@ -172,7 +173,14 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
   const effectiveDust = Math.max(dustFactor, impactSoot);
   const waterPresence = Math.max(0, Math.min(1, c.liquidWater / 0.35 + c.iceCover * 0.45));
   const vegetation = Math.max(0, Math.min(1, (c.lifeProb - 8) / 42));
-  const atmoCloudBase = Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.45));
+  const atmoCloudBase = Math.max(
+    0,
+    Math.min(
+      1.85,
+      ((c.atmosphere - 0.08) / 0.45) *
+        (c.atmosphere > 1.3 ? 1 + (c.atmosphere - 1.3) * 0.25 : 1)
+    )
+  );
   const cloudFactor =
     atmoCloudBase * Math.max(effectiveDust, Math.min(1, c.liquidWater * 1.6 + c.iceCover * 0.35));
 
@@ -215,6 +223,13 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     }
   }
 
+  if (c.atmosphere > 1.8 && magmaFactor <= 0.05 && heatFactor <= 0.35 && effectiveDust <= 0.14) {
+    const thickScale = state.earthRadius * (1 + Math.min(0.08, (c.atmosphere - 1.0) * 0.025));
+    ctx.earthAtmoMesh.scale.setScalar(thickScale);
+  } else {
+    ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
+  }
+
   if (magmaFactor > 0.05) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
@@ -242,6 +257,12 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
       ctx.earthAtmoMesh.material,
       0x64748b,
       Math.max(0.02, c.atmosphere * 0.5)
+    );
+  } else if (c.atmosphere > 1.8) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0x38bdf8,
+      Math.min(0.98, 0.72 + (c.atmosphere - 1.0) * 0.1)
     );
   } else {
     updateAtmosphereMaterial(
@@ -412,7 +433,8 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     );
     ctx.earthTideBulge.lookAt(moonWorldPos);
 
-    ctx.earthMesh.rotation.y += 0.012;
+    const spinScale = 23.9345 / Math.max(4, getEarthRotationPeriodHours(state));
+    ctx.earthMesh.rotation.y += 0.012 * spinScale;
     ctx.moonMesh.rotation.y += 0.01;
 
     const rRel = Math.max(

@@ -21,14 +21,14 @@ $$T_{\text{bare}} = 255.0 \cdot \left(\frac{F \cdot (1 - \alpha)}{0.7078}\right)
 ## 2. Retención atmosférica y efecto invernadero
 
 - **Gravedad baja (`g_rel < 0.45`):** la atmósfera escapa progresivamente según `(g_rel / 0.45)^1.8` (mínimo `0.03 atm`).
-- **Gravedad alta (`g_rel > 1.25`):** retiene gases más densos hasta `2.2 atm`.
+- **Gravedad alta (`g_rel > 1.1`):** retiene atmósferas mucho más densas según `min(6.0, 1.0 + (g_rel - 1.1)^1.25 × 3.1)` (`~3.2 atm` para una Supertierra de `4.5 M⊕ / 1.55 R⊕`).
 - **Proximidad solar (`r_UA < 0.55`):** erosión por viento solar (`r_UA / 0.55`, piso `0.25`).
 - **Multiplicador del escenario:** definido en `CLIMATE_SCENARIOS` (p. ej. `1.35` en `Tierra Caliente`).
 - **Constante de tiempo:** `tau = 16 años`.
 
 El calentamiento por invernadero combina tres términos:
 
-1. **Base atmosférica:** `33.0 × atm^0.68 K`.
+1. **Base atmosférica:** `33.0 × (1 + 0.52 × ln(atm)) K` cuando `atm > 1.0` (crecimiento logarítmico realista para altas presiones), o `33.0 × atm^0.68 K` por debajo de `1.0 atm`.
 2. **Retroalimentación húmeda:** si `T > 30 °C` y queda agua líquida (`> 5%`), suma hasta `95 K`.
 3. **Invernadero desbocado cercano al Sol:** si `F > 1.45` y `atm > 0.25`, suma hasta `180 K`.
 
@@ -69,11 +69,11 @@ $$\text{Vida} = S_{\text{temp}} \cdot S_{\text{grav/atm}} \cdot S_{\text{mareas}
 | Factor | Óptimo (`100%`) | Penalización |
 | --- | --- | --- |
 | Temperatura / Agua (`S_temp`) | `4 °C` a `26 °C` | Cae hacia `0%` por congelación profunda (`< -85 °C`) o esterilización (`>= 105 °C`). Se multiplica por `0.15` si no queda agua líquida y `T > 75 °C`. |
-| Gravedad / Atmósfera (`S_grav/atm`) | `0.55 <= g_rel <= 1.75` y `0.45 <= atm <= 1.85` | Penaliza tanto atmósferas tenues/baja gravedad como presiones aplastantes. |
+| Gravedad / Atmósfera (`S_grav/atm`) | `0.55 <= g_rel <= 1.35` y `0.45 <= atm <= 1.85` | Penalización continua sobre `1.35 g` (`-0.34/g`) y sobre `1.85 atm` (`-0.14/atm`, piso `0.28`). |
 | Mareas (`S_mareas`) | `<= 3× Luna` | Decae suavemente con mareas gigantes (`>= 0.12`). |
 | Estabilidad axial (`S_axial`) | Luna ligada (`0.96`) | `0.48 + 0.52 × axialStability`; perder la Luna reduce la estabilidad hacia `0.22`. |
 
-Excepción extremófila: si la Tierra escapa del Sol (`T < -80 °C`) pero conserva masa `>= 0.4 M⊕`, se mantiene un piso de `3.5%` representando vida microbiana en fuentes geotérmicas subsuperficiales.
+Excepción extremófila: si la Tierra escapa del Sol (`T < -80 °C`), conserva masa `>= 0.4 M⊕` y **retiene su hidrosfera** (`solarAtmoRetention >= 0.15` y `liquidWater + iceCover >= 0.05`), se mantiene un piso de `3.5%` representando vida microbiana en fuentes geotérmicas subsuperficiales. Si perdió océanos y atmósfera (p. ej. al quedarse en `1.00 UA` durante la Gigante Roja o recibir una Supernova), `Temp/Agua` y la vida caen estrictamente a **`0%`**.
 
 Tras una colisión lunar, la Tierra **no desaparece**: la energía de la Luna (`~2%` de la energía de ligadura terrestre) funde la superficie creando un **océano de magma a `2,250 °C`** y desgasifica una **atmósfera volcánica densa** (`~1.85 atm` a `1 M⊕`, modulada por gravedad y distancia solar), manteniendo `lifeProb = 0%`.
 

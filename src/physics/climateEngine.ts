@@ -86,14 +86,14 @@ function evaluateHabitability(
   let scoreGrav = 1.0;
   if (earthGravityRel < 0.55) {
     scoreGrav = Math.max(0.08, earthGravityRel / 0.55);
-  } else if (earthGravityRel > 1.75) {
-    scoreGrav = Math.max(0.15, 1 - (earthGravityRel - 1.75) * 0.28);
+  } else if (earthGravityRel > 1.35) {
+    scoreGrav = Math.max(0.15, 1 - (earthGravityRel - 1.35) * 0.34);
   }
   const atmoPenalty =
     atmosphere < 0.45
       ? Math.max(0.1, atmosphere / 0.45)
       : atmosphere > 1.85
-        ? 0.72
+        ? Math.max(0.28, 1 - (atmosphere - 1.85) * 0.14)
         : 1.0;
   const scoreGravAtmo = Math.max(0.02, Math.min(1, scoreGrav * atmoPenalty));
 
@@ -328,13 +328,13 @@ export function stepClimateAndLife(
   let targetAtmo = 1.0;
   if (earthGravityRel < 0.45) {
     targetAtmo = Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8));
-  } else if (earthGravityRel > 1.25) {
-    targetAtmo = Math.min(2.2, 1.0 + (earthGravityRel - 1.25) * 0.42);
+  } else if (earthGravityRel > 1.1) {
+    targetAtmo = Math.min(6.0, 1.0 + Math.pow(earthGravityRel - 1.1, 1.25) * 3.1);
   }
   if (solarFlux > 3.5 && state.sun.phase !== SolarPhase.WhiteDwarf) {
     targetAtmo *= Math.max(0.25, Math.sqrt(3.5 / solarFlux));
   }
-  targetAtmo = Math.min(2.2, targetAtmo * scenario.atmosphereMultiplier) * c.solarAtmoRetention;
+  targetAtmo = Math.min(6.0, targetAtmo * scenario.atmosphereMultiplier) * c.solarAtmoRetention;
   c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 16.0));
 
   let targetAxial = 0.96;
@@ -354,7 +354,10 @@ export function stepClimateAndLife(
     PHYSICS_CONSTANTS.BASELINE_BARE_TEMP_K *
     Math.pow((solarFlux * (1 - baseAlbedo)) / PHYSICS_CONSTANTS.BASELINE_SOLAR_ABSORBED_FRACTION, 0.25);
 
-  let greenhouseK = 33.0 * Math.pow(Math.max(0.01, c.atmosphere), 0.68);
+  let greenhouseK =
+    c.atmosphere > 1.0
+      ? 33.0 * (1 + 0.52 * Math.log(c.atmosphere))
+      : 33.0 * Math.pow(Math.max(0.01, c.atmosphere), 0.68);
   if (c.tempC > 30 && c.liquidWater > 0.05) {
     greenhouseK += Math.min(95, (c.tempC - 30) * 0.55);
   }

@@ -84,6 +84,36 @@ export interface SolarStormStepResult {
   finishedNow: boolean;
 }
 
+export interface CometState {
+  active: boolean;
+  xAU: number;
+  yAU: number;
+  zAU: number;
+  vxAU: number;
+  vyAU: number;
+  vzAU: number;
+  rAU: number;
+  earthDistanceAU: number;
+  minSunDistanceAU: number;
+  minEarthDistanceAU: number;
+  activity: number;
+  meteorShowerIntensity: number;
+  passedPerihelion: boolean;
+  meteorShowerNotified: boolean;
+  elapsedDays: number;
+  ionDirX: number;
+  ionDirY: number;
+  ionDirZ: number;
+  dustDirX: number;
+  dustDirY: number;
+  dustDirZ: number;
+}
+
+export interface CometStepResult {
+  perihelionNow: boolean;
+  meteorShowerNow: boolean;
+}
+
 export interface SolarOrbitState {
   xAU: number;
   zAU: number;
@@ -169,6 +199,7 @@ export type ExperimentId =
   | 'black_hole_sun'
   | 'dino_asteroid'
   | 'solar_storm'
+  | 'giant_comet'
   | 'lose_moon'
   | 'venus_orbit'
   | 'rogue_earth'
@@ -195,6 +226,8 @@ export interface ExperimentConfig {
   readonly collapseToBlackHole?: boolean;
   readonly launchDinoAsteroid?: boolean;
   readonly launchSolarStorm?: boolean;
+  readonly launchGiantComet?: boolean;
+  readonly suddenMassIncrease?: boolean;
   readonly triggerSupernova?: boolean;
 }
 
@@ -263,6 +296,7 @@ export interface SimulationState {
   intruder: IntruderStarState;
   asteroidImpact: AsteroidImpactState;
   solarStorm: SolarStormState;
+  comet: CometState;
   solar: SolarOrbitState;
   earthHelioAngle: number;
   rel: RelativeOrbitState;
@@ -364,7 +398,9 @@ export interface TelemetrySnapshot {
   hasActiveSatellite: boolean;
   earthOrbitalSpeedKmS: number;
   earthSolarPeriodDays: number;
+  earthRotationPeriodHours: number;
   earthRotationSpeedKmH: number;
+  earthEscapeVelocityKmS: number;
 }
 
 export interface SolarStepResult {

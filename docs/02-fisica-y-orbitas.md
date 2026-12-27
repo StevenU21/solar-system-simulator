@@ -77,6 +77,9 @@ Al impactar:
 - **Gravedad superficial relativa:** `g_rel = G_mult × M / R²`.
 - **Densidad media:** `ρ = 5.51 × M / R³` en `g/cm³`.
 - **Desplazamiento del baricentro respecto a la Tierra:** `d × M2 / (M1 + M2)`.
+- **Rotación dinámica (`getEarthRotationPeriodHours`):** `23.9345 / max(0.35, earthMass)^0.31`. Para una Supertierra de `4.5 M⊕`, el día se acorta a `~15.0 h` (`~4,130 km/h` ecuatoriales), mientras que la traslación permanece en `29.8 km/s` (`3ª ley de Kepler`).
+- **Velocidad de escape:** `11.186 × sqrt(G_mult × M / R)` en `km/s` (`~19.1 km/s` en Supertierra de `4.5 M⊕ / 1.55 R⊕`).
+- **Captura elíptica súbita y circularización tidal secular (Opción B):** `applyBaselineMoonVelocity` conserva la velocidad tangencial base (con cota mínima fuera de `getCollisionLimitKm × 1.12` para evitar penetración visual en 3D), generando una elipse pronunciada (`e ≈ 0.34`, mareas `~13×`) que `applySecularTidalCircularization` amortigua conservando el momento angular hacia una órbita circular en ~2–3 siglos (`tauYears` escala con `(rPerigee / 0.42 DL)^2.4 / sqrt(earthMass)`).
 
 ## 5. Física N-cuerpos de todo el Sistema Solar (`src/physics/solarPlanetsPhysics.ts`)
 
@@ -118,6 +121,14 @@ Al activar `activateBlackHoleSun(state)` en `src/physics/solarEvolution.ts`, el 
 
 - **Órbitas intactas:** al no cambiar la masa central ni el parámetro gravitacional `μ`, todos los planetas y la Luna mantienen exactamente su misma trayectoria (rompe el mito del agujero negro "aspiradora").
 - **Congelación global:** `estimatePlanetSurfaceTempC` escala el efecto invernadero por `min(1, flux × 20)`, de modo que Venus, Mercurio, Marte y los gigantes se congelan por debajo de `-240 °C`. La Tierra conserva `1.00 atm` y cae hacia `-240 °C` con un piso geotérmico de vida extremófila del `3.5%`.
+
+## 9. Cometa Gigante hiper-excéntrico (`src/physics/comet.ts`)
+
+Simula la entrada de un cometa de gran núcleo (`e = 0.88`, `q = 0.36 UA`, `a = 3.00 UA`, inclinación `7°`) integrado en **3D RK4** bajo la masa solar dinámica y la aceleración indirecta de la estrella intrusa.
+
+- **Ruptura del *Sesgo de Estela de Avión*:** la cola no apunta detrás de la velocidad orbital. `ionDir` se calcula estrictamente como el vector unitario **antisolar** (`normalize(r)`), empujado por el viento solar; `dustDir` mezcla `0.72 × ionDir - 0.28 × normalize(v)` para curvar la cola de polvo dorada por presión de radiación e inercia kepleriana.
+- **Actividad por flujo solar:** `activity` escala con `luminositySolar / rAU²` (cero bajo Agujero Negro o Púlsar), alcanzando su pico cerca del perihelio (`< 0.50 UA`).
+- **Lluvia de meteoros inocua:** cuando `activity > 0.12` y la distancia Tierra-cometa cae por debajo de `0.65 UA`, aumenta `meteorShowerIntensity` y la pestaña **Cielo** dibuja meteoros cian y dorados sin alterar la órbita ni el clima terrestre.
 - **Oscuridad lunar:** `computeTelemetrySnapshot` fuerza `lumScale = 0` para que el brillo reflejado por la Luna caiga a `0`.
 
 ## 9. Asteroides cercanos (`src/rendering/asteroids.ts`)

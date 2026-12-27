@@ -7,9 +7,13 @@ import {
   ToastVariant
 } from '../config/enums';
 import { launchChicxulubAsteroid } from '../physics/asteroidImpact';
-import { setCollisionCourseVelocity } from '../physics/binaryOrbit';
+import {
+  applyBaselineMoonVelocity,
+  setCollisionCourseVelocity
+} from '../physics/binaryOrbit';
 import { initializePostCollisionClimate } from '../physics/climateEngine';
 import { calculateCollisionMetrics } from '../physics/collisionPhysics';
+import { launchGiantComet } from '../physics/comet';
 import { launchIntruderStar } from '../physics/intruderStar';
 import {
   activateBlackHoleSun,
@@ -27,6 +31,10 @@ import {
   CollisionEffectsState,
   spawnCollisionDebris
 } from '../rendering/collisionEffects';
+import {
+  clearCometVisuals,
+  CometVisuals
+} from '../rendering/cometVisuals';
 import { PostProcessingContext } from '../rendering/postProcessing';
 import {
   clearIntruderTrail,
@@ -45,6 +53,7 @@ import { ExperimentConfig, SimulationState } from '../types/simulation';
 import {
   selectTelemetryTabUI,
   syncBlackHoleButton,
+  syncCometButton,
   syncDinoAsteroidButton,
   syncIntruderButton,
   syncPlayPauseButton,
@@ -64,6 +73,7 @@ export interface CoordinatorDeps {
   asteroidVisuals: AsteroidImpactVisuals;
   solarStormVisuals: SolarStormVisuals;
   supernovaVisuals: SupernovaVisuals;
+  cometVisuals: CometVisuals;
   collisionEffects: CollisionEffectsState;
   perfMonitor: PerfMonitor;
   postProcessing: PostProcessingContext;
@@ -93,6 +103,7 @@ export interface ScenarioHandlers {
   collapseBlackHole: () => void;
   launchDinoAsteroid: () => void;
   launchSolarStorm: () => void;
+  launchGiantComet: () => void;
   applyExperimentTriggers: (config: ExperimentConfig) => void;
   applyExperimentPostCamera: (config: ExperimentConfig) => void;
 }
@@ -151,6 +162,18 @@ const EXPERIMENT_TRIGGER_RULES: readonly ExperimentTriggerRule[] = Object.freeze
     }
   },
   {
+    isActive: (config) => Boolean(config.launchGiantComet),
+    apply: (core) => {
+      launchGiantComet(core.deps.state);
+    }
+  },
+  {
+    isActive: (config) => Boolean(config.suddenMassIncrease),
+    apply: (core) => {
+      applyBaselineMoonVelocity(core.deps.state);
+    }
+  },
+  {
     isActive: (config) => Boolean(config.triggerSupernova),
     apply: (core) => {
       activateSupernova(core.deps.state);
@@ -165,6 +188,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     asteroidVisuals,
     solarStormVisuals,
     supernovaVisuals,
+    cometVisuals,
     collisionEffects
   } = core.deps;
 
@@ -392,6 +416,26 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     );
   };
 
+  const launchGiantCometAction = (): void => {
+    core.clearExperimentHighlight();
+    clearCometVisuals(cometVisuals);
+    launchGiantComet(state);
+    state.paused = false;
+    state.timeScale = TimeScale.Months;
+    state.speedMultiplier = 0.8;
+    if (state.cameraMode === CameraMode.Earth) {
+      core.selectCameraMode(CameraMode.Inner);
+    }
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncCometButton(true);
+    core.refreshTelemetry();
+    showToast(
+      'Cometa Gigante (e = 0.88) en rumbo al perihelio: su cola azul iónica siempre apunta contra el Sol.',
+      ToastVariant.Info
+    );
+  };
+
   const triggerSupernovaAction = (): void => {
     if (state.supernova.active) {
       showToast('La supernova ya está en curso.', ToastVariant.Info);
@@ -432,6 +476,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     collapseBlackHole,
     launchDinoAsteroid,
     launchSolarStorm: launchSolarStormAction,
+    launchGiantComet: launchGiantCometAction,
     applyExperimentTriggers: (config) => {
       for (const rule of EXPERIMENT_TRIGGER_RULES) {
         if (rule.isActive(config)) {

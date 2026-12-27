@@ -21,6 +21,7 @@ export interface LabelsOverlay {
   intruder: HTMLDivElement;
   dinoAsteroid: HTMLDivElement;
   cme: HTMLDivElement;
+  comet: HTMLDivElement;
   planets: Map<string, HTMLDivElement>;
 }
 
@@ -136,6 +137,13 @@ export function createLabelsOverlay(
   );
   container.appendChild(cme.root);
 
+  const comet = createLabelElement(
+    'Cometa Gigante',
+    'w-2 h-2 rounded-full bg-sky-400',
+    'text-[10px] font-mono-tech font-medium text-sky-200 tracking-wider uppercase'
+  );
+  container.appendChild(comet.root);
+
   const planets = new Map<string, HTMLDivElement>();
   for (const config of SOLAR_PLANETS) {
     const label = createLabelElement(
@@ -162,6 +170,7 @@ export function createLabelsOverlay(
     intruder: intruder.root,
     dinoAsteroid: dinoAsteroid.root,
     cme: cme.root,
+    comet: comet.root,
     planets
   };
 }
@@ -377,5 +386,16 @@ export function updateLabelsOverlay(
     positionLabel(overlay.cme, worldPosScratch, ctx.camera, width, height, 14);
   } else {
     overlay.cme.style.display = 'none';
+  }
+
+  if (state.comet.active) {
+    worldPosScratch.set(
+      state.comet.xAU * VISUAL_SCALES.AU_TO_UNITS,
+      state.comet.yAU * VISUAL_SCALES.AU_TO_UNITS,
+      state.comet.zAU * VISUAL_SCALES.AU_TO_UNITS
+    );
+    positionLabel(overlay.comet, worldPosScratch, ctx.camera, width, height, 5.2);
+  } else {
+    overlay.comet.style.display = 'none';
   }
 }

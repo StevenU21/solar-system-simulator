@@ -269,6 +269,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     launchSolarStorm: true
   }),
   Object.freeze({
+    id: 'giant_comet',
+    tag: 'Cometa',
+    title: '¿Y si un Cometa Gigante cruza el Sistema Solar?',
+    description: 'Órbita hiper-excéntrica (e = 0.88): doble cola siempre contraria al Sol y lluvia de meteoros en Cielo.',
+    cameraMode: CameraMode.Inner,
+    timeScale: TimeScale.Months,
+    speedMultiplier: 0.8,
+    launchGiantComet: true
+  }),
+  Object.freeze({
     id: 'lose_moon',
     tag: 'Órbita',
     title: '¿Y si perdemos la Luna?',
@@ -312,11 +322,12 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     id: 'super_earth',
     tag: 'Gravedad',
     title: '¿Y si la Tierra fuera una Supertierra?',
-    description: 'Multiplica la masa a 4.5 M⊕ para ver una atmósfera densa y órbitas rápidas.',
+    description: 'Sube la masa a 4.5 M⊕ de golpe: atmósfera densa (~3.2 atm), día de 15 h y una Luna elíptica que tarda siglos en estabilizarse.',
     cameraMode: CameraMode.Earth,
     timeScale: TimeScale.Days,
     speedMultiplier: 1.0,
     earthMass: 4.5,
-    earthRadius: 1.55
+    earthRadius: 1.55,
+    suddenMassIncrease: true
   })
 ]);

@@ -304,6 +304,7 @@ export function createSimulationCoordinator(
     onCollapseBlackHole: resolvedScenarios.collapseBlackHole,
     onLaunchDinoAsteroid: resolvedScenarios.launchDinoAsteroid,
     onLaunchSolarStorm: resolvedScenarios.launchSolarStorm,
+    onLaunchGiantComet: resolvedScenarios.launchGiantComet,
 
     onSelectClimateScenario: (scenario) => {
       clearExperimentHighlight();

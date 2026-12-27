@@ -19,8 +19,12 @@ import {
   ToastVariant
 } from './config/enums';
 import { stepAsteroidImpact } from './physics/asteroidImpact';
-import { stepBinaryHillRK4 } from './physics/binaryOrbit';
+import {
+  applySecularTidalCircularization,
+  stepBinaryHillRK4
+} from './physics/binaryOrbit';
 import { stepClimateAndLife } from './physics/climateEngine';
+import { stepCometRK4 } from './physics/comet';
 import { stepIntruderStarRK4 } from './physics/intruderStar';
 import { computeTelemetrySnapshot } from './physics/orbitalMath';
 import { stepSolarEvolution } from './physics/solarEvolution';
@@ -42,6 +46,11 @@ import {
   createCollisionEffectsState,
   stepCollisionDebris
 } from './rendering/collisionEffects';
+import {
+  clearCometVisuals,
+  createCometVisuals,
+  updateCometVisuals
+} from './rendering/cometVisuals';
 import {
   createLabelsOverlay,
   updateLabelsOverlay
@@ -69,6 +78,7 @@ import {
   syncBlackHoleButton,
   syncBloomButton,
   syncClimateButtons,
+  syncCometButton,
   syncDinoAsteroidButton,
   syncIntruderButton,
   syncLabelsButton,
@@ -97,6 +107,7 @@ function bootstrap(): () => void {
   const asteroidVisuals = createAsteroidImpactVisuals(sceneCtx);
   const solarStormVisuals = createSolarStormVisuals(sceneCtx);
   const supernovaVisuals = createSupernovaVisuals(sceneCtx);
+  const cometVisuals = createCometVisuals(sceneCtx);
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
   const postProcessing = createPostProcessing(sceneCtx, true);
@@ -115,6 +126,7 @@ function bootstrap(): () => void {
     asteroidVisuals,
     solarStormVisuals,
     supernovaVisuals,
+    cometVisuals,
     collisionEffects,
     perfMonitor,
     postProcessing,
@@ -169,9 +181,26 @@ function bootstrap(): () => void {
       }
 
       stepClimateAndLife(state, dtDays, scaleConfig.isFastForward);
+      const cometRes = stepCometRK4(state, dtDays);
+      if (cometRes.perihelionNow) {
+        showToast(
+          `El cometa alcanzó su perihelio (${state.comet.minSunDistanceAU.toFixed(2)} UA): su cola azul apunta contra el Sol, no hacia atrás.`,
+          ToastVariant.Info
+        );
+      }
+      if (cometRes.meteorShowerNow) {
+        showToast(
+          'Lluvia de meteoros activa: abre la pestaña Cielo para ver los fragmentos cruzar la atmósfera.',
+          ToastVariant.Info
+        );
+      }
       coordinator.announcePlanetEvents(stepSolarPlanetsPhysics(state, dtDays));
 
       if (!state.solar.engulfed && state.status !== OrbitStatus.Collided) {
+        applySecularTidalCircularization(
+          state,
+          dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS
+        );
         const hillDt = scaleConfig.isFastForward ? Math.min(dtDays, 8.0) : dtDays;
         const hillResult = stepBinaryHillRK4(state, hillDt);
         if (hillResult.collided) {
@@ -252,6 +281,7 @@ function bootstrap(): () => void {
     updateAsteroidImpactVisuals(asteroidVisuals, sceneCtx, state);
     updateSolarStormVisuals(solarStormVisuals, sceneCtx, state);
     updateSupernovaVisuals(supernovaVisuals, state, state.paused ? 0 : dtSec);
+    updateCometVisuals(cometVisuals, state, state.paused ? 0 : dtSec);
     updateCameraTransform(sceneCtx, state, dtSec);
     perfMonitor.beginGpuPass();
     postProcessing.render();
@@ -265,6 +295,7 @@ function bootstrap(): () => void {
       uiFrameCounter % 2 === 0 &&
       !requireElement('tab-sky').classList.contains('hidden') &&
       (state.solarStorm.auroraIntensity > 0.02 ||
+        state.comet.meteorShowerIntensity > 0.02 ||
         (state.status === OrbitStatus.Collided &&
           (state.collision.timer < 6.0 || state.climate.tempC > 460)) ||
         (state.status !== OrbitStatus.Collided &&
@@ -296,10 +327,12 @@ function bootstrap(): () => void {
   syncSupernovaButton(false);
   syncDinoAsteroidButton(false);
   syncSolarStormButton(false);
+  syncCometButton(false);
   syncIntruderButton(false);
   clearAsteroidImpactVisuals(asteroidVisuals);
   clearSolarStormVisuals(solarStormVisuals);
   clearSupernovaVisuals(supernovaVisuals);
+  clearCometVisuals(cometVisuals);
   syncLabelsButton(state.showLabels);
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);

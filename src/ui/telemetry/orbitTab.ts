@@ -120,13 +120,16 @@ export function renderOrbitTab(
     : `${Math.round(telemetry.earthRotationSpeedKmH).toLocaleString('es')} km/h`;
   requireElement('orb-earth-day').textContent = state.solar.engulfed
     ? 'Vaporizada'
-    : 'Día: 23.9 h';
+    : `Día: ${telemetry.earthRotationPeriodHours.toFixed(1)} h`;
 
   const gEarth = telemetry.earthSurfaceGravityRel;
   const gMoon = telemetry.moonSurfaceGravityRel;
   requireElement('phys-earth-g').textContent =
     `${(gEarth * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gEarth.toFixed(2)} g)`;
   requireElement('phys-earth-dens').textContent = `${telemetry.earthDensityGcm3.toFixed(2)} g/cm³`;
+  requireElement('phys-earth-vesc').textContent = state.solar.engulfed
+    ? '--'
+    : `${telemetry.earthEscapeVelocityKmS.toFixed(1)} km/s`;
   requireElement('phys-moon-label').textContent = telemetry.satelliteLabel;
   requireElement('phys-moon-g').textContent = hasSatellite
     ? `${(gMoon * PHYSICS_CONSTANTS.EARTH_SURFACE_GRAVITY_MS2).toFixed(2)} m/s² (${gMoon.toFixed(2)} g)`

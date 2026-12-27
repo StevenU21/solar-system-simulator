@@ -6,12 +6,18 @@ import {
   stepAsteroidImpact,
   triggerAsteroidImpactNow
 } from '../src/physics/asteroidImpact';
-import { resetBinaryOrbit, stepBinaryHillRK4 } from '../src/physics/binaryOrbit';
+import {
+  applyBaselineMoonVelocity,
+  applySecularTidalCircularization,
+  resetBinaryOrbit,
+  stepBinaryHillRK4
+} from '../src/physics/binaryOrbit';
 import {
   computeClimateVisualFactors,
   initializePostCollisionClimate,
   stepClimateAndLife
 } from '../src/physics/climateEngine';
+import { launchGiantComet, stepCometRK4 } from '../src/physics/comet';
 import { launchIntruderStar, stepIntruderStarRK4 } from '../src/physics/intruderStar';
 import {
   computeTelemetrySnapshot,
@@ -542,6 +548,121 @@ runTest('Supernova hipotética: pérdida súbita de masa, expulsión y Púlsar',
   assert(jupiter.ejected && neptune.ejected, 'Los gigantes exteriores deben ser expulsados');
   assert(state.sun.saturnRingIntegrity < 0.1, 'Los anillos de Saturno deben sublimarse');
   assert(state.climate.atmosphere <= 0.05 && state.climate.lifeProb === 0, 'La onda debe esterilizar la Tierra');
+});
+
+runTest('Cometa Gigante (e = 0.88, doble cola antisolar y lluvia de meteoros)', () => {
+  const state = createBaselineState(1.0);
+  const startEarthR = state.solar.rAU;
+  const startTemp = state.climate.tempC;
+  launchGiantComet(state);
+
+  assert(state.comet.active, 'El cometa debe iniciar activo');
+  const dtDays = 1.0;
+  let peakActivity = 0;
+  let peakMeteor = 0;
+  let perihelionPassed = false;
+  let minIonDot = 1;
+  let maxDustDiff = 0;
+
+  for (let i = 0; i < 240; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    stepClimateAndLife(state, dtDays, false);
+    const res = stepCometRK4(state, dtDays);
+    if (res.perihelionNow) {
+      perihelionPassed = true;
+    }
+
+    const r = Math.max(1e-5, Math.hypot(state.comet.xAU, state.comet.yAU, state.comet.zAU));
+    const ionDot =
+      (state.comet.ionDirX * state.comet.xAU +
+        state.comet.ionDirY * state.comet.yAU +
+        state.comet.ionDirZ * state.comet.zAU) /
+      r;
+    minIonDot = Math.min(minIonDot, ionDot);
+
+    const dustIonDot =
+      state.comet.dustDirX * state.comet.ionDirX +
+      state.comet.dustDirY * state.comet.ionDirY +
+      state.comet.dustDirZ * state.comet.ionDirZ;
+    maxDustDiff = Math.max(maxDustDiff, 1 - dustIonDot);
+
+    peakActivity = Math.max(peakActivity, state.comet.activity);
+    peakMeteor = Math.max(peakMeteor, state.comet.meteorShowerIntensity);
+  }
+
+  assert(perihelionPassed, 'El cometa debe cruzar el perihelio');
+  assert(
+    state.comet.minSunDistanceAU < 0.5,
+    `Perihelio esperado < 0.50 UA, obtenido ${state.comet.minSunDistanceAU.toFixed(3)}`
+  );
+  assert(minIonDot > 0.99, `La cola iónica debe apuntar siempre contra el Sol (dot=${minIonDot.toFixed(4)})`);
+  assert(maxDustDiff > 0.01, 'La cola de polvo debe curvarse respecto a la cola iónica');
+  assert(peakActivity > 0.75, `Actividad máxima esperada > 0.75, obtenida ${peakActivity.toFixed(3)}`);
+  assert(peakMeteor > 0.25, `Lluvia de meteoros esperada > 0.25, obtenida ${peakMeteor.toFixed(3)}`);
+  assert(
+    Math.abs(state.solar.rAU - startEarthR) < 0.01 &&
+      Math.abs(state.climate.tempC - startTemp) < 0.5,
+    'El cometa no debe alterar la órbita ni el clima terrestre'
+  );
+});
+
+runTest('Supertierra (4.5 M⊕, captura elíptica y circularización secular)', () => {
+  const state = createBaselineState(1.0);
+  state.earthMass = 4.5;
+  state.earthRadius = 1.55;
+  resetBinaryOrbit(state);
+  applyBaselineMoonVelocity(state);
+
+  const dtDays = 0.25;
+  let minR = Infinity;
+  let maxR = 0;
+  let collided = false;
+  for (let i = 0; i < 160; i++) {
+    const res = stepBinaryHillRK4(state, dtDays);
+    if (res.collided) {
+      collided = true;
+      break;
+    }
+    const r = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
+    minR = Math.min(minR, r);
+    maxR = Math.max(maxR, r);
+  }
+  const initialE = (maxR - minR) / (maxR + minR);
+  assert(!collided, 'La Luna no debe chocar inmediatamente con la Supertierra');
+  assert(minR > 170000, `Perigeo seguro esperado > 170,000 km, obtenido ${Math.round(minR)}`);
+  assert(initialE > 0.25, `Excentricidad inicial esperada > 0.25, obtenida ${initialE.toFixed(3)}`);
+
+  for (let y = 0; y < 350; y++) {
+    applySecularTidalCircularization(state, 1.0);
+    stepClimateAndLife(state, PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS, true);
+  }
+
+  assert(
+    state.status === OrbitStatus.Stable,
+    `La órbita lunar debe estabilizarse tras 350 años (obtenido ${state.status})`
+  );
+  assert(
+    state.climate.atmosphere > 2.5,
+    `Atmósfera de Supertierra esperada > 2.5 atm, obtenida ${state.climate.atmosphere.toFixed(2)}`
+  );
+  assert(
+    state.climate.tempC > 32,
+    `Temperatura de Supertierra esperada > 32 °C, obtenida ${state.climate.tempC.toFixed(1)}`
+  );
+  assert(
+    state.climate.lifeProb >= 20 && state.climate.lifeProb <= 78,
+    `Vida de Supertierra esperada en [20, 78]%, obtenida ${state.climate.lifeProb.toFixed(1)}%`
+  );
+  const snap = computeTelemetrySnapshot(state);
+  assert(
+    snap.earthRotationPeriodHours < 17,
+    `Día de Supertierra esperado < 17 h, obtenido ${snap.earthRotationPeriodHours.toFixed(1)}`
+  );
+  assert(
+    snap.earthEscapeVelocityKmS > 18,
+    `Velocidad de escape esperada > 18 km/s, obtenida ${snap.earthEscapeVelocityKmS.toFixed(1)}`
+  );
 });
 
 console.log(`\nResumen: ${passed} pasaron, ${failed} fallaron.`);

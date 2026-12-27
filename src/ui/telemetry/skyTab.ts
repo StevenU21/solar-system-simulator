@@ -67,6 +67,16 @@ export function renderSkyTab(
     if (state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed) {
       badge.textContent += ' · Auroras';
     }
+    if (
+      state.comet.meteorShowerIntensity > 0.12 &&
+      !state.solar.engulfed &&
+      !isAsteroidActive &&
+      state.status !== OrbitStatus.Collided
+    ) {
+      badge.textContent = badge.textContent.includes('·')
+        ? `${badge.textContent} · Meteoros`
+        : 'Lluvia de meteoros';
+    }
 
     if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
       if (isFreshImpact) {
@@ -113,7 +123,9 @@ export function renderSkyTab(
             ? 'Destello de impacto y columna de eyecta: el choque proyecta polvo y hollín incandescentes hacia la estratosfera.'
             : isAsteroidWinter
               ? 'Cielo cubierto por un denso velo de hollín y ceniza: las estrellas desaparecen y la luz lunar se atenúa durante décadas.'
-              : state.status !== OrbitStatus.Collided &&
+              : state.comet.meteorShowerIntensity > 0.12 && !state.solar.engulfed
+                ? 'Lluvia de meteoros: la Tierra cruza la estela de polvo del Cometa Gigante; los granos se vaporizan al rozar la atmósfera.'
+                : state.status !== OrbitStatus.Collided &&
         state.status !== OrbitStatus.Ruptured &&
         telemetry.currentDistanceDL < 0.2
           ? 'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'

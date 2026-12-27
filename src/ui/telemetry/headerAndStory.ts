@@ -65,6 +65,14 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
     label.textContent = 'AURORAS · G5';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-300 leading-none';
+  } else if (state.comet.meteorShowerIntensity > 0.15) {
+    dot.className = 'w-2 h-2 rounded-full bg-sky-300 shrink-0';
+    label.textContent = 'LLUVIA METEOROS';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-sky-200 leading-none';
+  } else if (state.comet.active) {
+    dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+    label.textContent = 'COMETA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-sky-200 leading-none';
   } else if (state.status === OrbitStatus.Collided) {
     if (state.climate.tempC > 525) {
       dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
@@ -234,9 +242,20 @@ export function renderLiveStoryAndHints(
     title = `Escenario: ${CLIMATE_SCENARIOS[state.climate.event].label}`;
     text = 'Observa la gráfica de historial o pulsa +10a para ver la evolución climática.';
     borderClass = 'border-l-[#f4b860]';
+  } else if (state.comet.meteorShowerIntensity > 0.12 && !state.solar.engulfed) {
+    title = 'Lluvia de meteoros cometaria';
+    text = `La Tierra cruza la estela del cometa (${state.comet.earthDistanceAU.toFixed(2)} UA). Abre la pestaña Cielo; la cola azul iónica apunta siempre contra el Sol.`;
+    borderClass = 'border-l-sky-300';
+  } else if (state.comet.active) {
+    title = 'Cometa Gigante en órbita';
+    text = `A ${state.comet.rAU.toFixed(2)} UA del Sol: la cola azul de iones siempre apunta contra el viento solar (no hacia atrás de su movimiento) y la dorada curva por inercia.`;
+    borderClass = 'border-l-sky-400';
   } else if (state.earthMass >= 3.0) {
     title = 'Mundo tipo Supertierra';
-    text = 'La alta gravedad retiene una atmósfera densa y acelera la órbita lunar.';
+    text =
+      state.status === OrbitStatus.Perturbed
+        ? `Atmósfera densa (${state.climate.atmosphere.toFixed(1)} atm), día de ${telemetry.earthRotationPeriodHours.toFixed(1)} h y escape de ${telemetry.earthEscapeVelocityKmS.toFixed(1)} km/s. La Luna entró en elipse y se circulariza por mareas en siglos.`
+        : `Atmósfera densa (${state.climate.atmosphere.toFixed(1)} atm), día corto de ${telemetry.earthRotationPeriodHours.toFixed(1)} h y escape de ${telemetry.earthEscapeVelocityKmS.toFixed(1)} km/s. La traslación sigue en 29.8 km/s (Kepler).`;
     borderClass = 'border-l-[#5eb8ff]';
   } else if (telemetry.earthSurfaceGravityRel < 0.45) {
     title = 'Gravedad insuficiente';

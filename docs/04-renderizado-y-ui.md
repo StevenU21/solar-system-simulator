@@ -37,7 +37,7 @@ Al usar Three.js r172+ desde npm (migrado desde r128), se aplican dos ajustes pa
 
 No se descargan imágenes externas. Todo se pinta en `Canvas 2D` con semilla determinista (`createSeededRandom`):
 
-- **Tierra dinámica (`512×256`):** 42 parches continentales fijos. Se repinta solo cuando el hielo o el calor cambian más de `0.025` (o hay polvo volcánico activo), evitando coste innecesario por frame.
+- **Tierra dinámica (`512×256`):** 42 parches continentales fijos. Soporta degradación a roca basáltica estéril con cráteres cuando pierde océanos y biosfera (`EarthSurfaceVisualState`: `waterPresence`, `vegetation`, `cloudFactor`), además de nubosidad densa para Supertierras (`cloudFactor` hasta `1.85`) y cicatriz de Chicxulub.
 - **Luna / Sol / Planetas:** se generan una vez al iniciar la escena (`createSolarPlanetTexture` pinta en `256×128` con semilla determinista los cráteres de Mercurio, nubes de Venus, óxido/polos de Marte, bandas y Gran Mancha de Júpiter, bandas de Saturno, tono cian de Urano y bandas/mancha de Neptuno).
 - **Corona solar tricapa y estrellas radiales:** sprites aditivos (`innerHalo`, corona con rayos procedurales `createSolarCoronaTexture()` en rotación lenta y halo exterior) junto con un campo estelar en dos capas usando `createStarDotTexture()`.
 
@@ -90,7 +90,9 @@ Compara a la izquierda la Luna de referencia (`0.52°`) y a la derecha el astro 
 - La fracción iluminada proviene del ángulo respecto al Sol en el marco de Hill: `illum = 0.5 × (1 + x / r)`.
 - `isWaxing = y < 0` (movimiento prógrado antihorario).
 - Si `illum < 0.015` y el satélite sigue ligado, se dibuja una corona solar representando un eclipse.
-- Solo se redibuja cuando la pestaña **Cielo** está visible.
+- El brillo y el halo del satélite se escalan con `fullBrightnessMultiplier` (penumbra tenue bajo Enana Blanca lejana vs. negro absoluto en Agujero Negro o Púlsar).
+- Incluye vistas de superficie en primera persona para: aproximación/impacto lunar y cielo de magma con grietas de lava + lluvia ígnea, reentrada/explosión/invierno de hollín de Chicxulub, auroras boreales animadas y lluvia de meteoros cometaria.
+- Solo se redibuja cuando la pestaña **Cielo** está visible (cada 2 fotogramas mientras haya animación activa).
 
 ## 7. Sistema visual Planetario y UX progresiva (`src/ui/`)
 
@@ -102,7 +104,7 @@ La interfaz abandona el negro absoluto en favor de una paleta de **planetario az
 
 ### Divulgación progresiva: Explorar vs. Laboratorio
 
-- **Panel izquierdo — `Explorar` (por defecto):** 12 tarjetas de experimentos *"¿Qué pasaría si...?"* (incluyendo *"¿Y si el Sol muere?"*, *"¿Y si el Sol explotara en Supernova?"*, *"¿Y si pasa una estrella intrusa?"*, *"¿Y si el Sol fuera un Agujero Negro?"*, *"¿Y si cae el asteroide de los dinosaurios?"* y *"¿Y si llega una Tormenta Solar?"*) generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
+- **Panel izquierdo — `Explorar` (por defecto):** 13 tarjetas de experimentos *"¿Qué pasaría si...?"* (incluyendo *"¿Y si el Sol muere?"*, *"¿Y si el Sol explotara en Supernova?"*, *"¿Y si pasa una estrella intrusa?"*, *"¿Y si el Sol fuera un Agujero Negro?"*, *"¿Y si cae el asteroide de los dinosaurios?"*, *"¿Y si llega una Tormenta Solar?"*, *"¿Y si un Cometa Gigante cruza el Sistema Solar?"* y *"¿Y si la Tierra fuera una Supertierra?"* con salto de masa súbito y circularización lunar secular) generadas declarativamente desde `EXPERIMENTS` en `src/config/catalogs.ts`. Al elegir una, el sistema reinicia la base, aplica las variables, elige la cámara y velocidad óptimas y ejecuta el escenario al instante.
 - **Tormenta solar y auroras (`src/rendering/solarStormVisuals.ts`):** evento puramente visual que no altera órbitas ni clima. Emite un arco de plasma CME desde el Sol con partículas en abanico (`280` puntos), activa en la Tierra el arco de choque magnético (`bowShockMesh` orientado al Sol), `10` líneas de campo dipolar comprimidas en el lado diurno y estiradas en la cola nocturna, dos cortinas de auroras polares 3D y cortinas animadas de auroras boreales en la pestaña **Cielo** (`drawAuroraBorealis`).
 - **Panel izquierdo — `Laboratorio`:** conserva todos los controles manuales organizados en 5 acordeones (`Luna y Mareas`, `Planeta Tierra`, `Órbita Solar`, `Clima Global`, `Líneas y Guías`), con presets legibles, pistas dinámicas y controles independientes para mostrar u ocultar las líneas de `Tierra`, `Luna`, `Planetas`, `Esfera de Hill`, la corrección **Estelas limpias (alta vel.)** (activa por defecto para evitar polígonos/cruces en cámara rápida) o todas a la vez (`O`).
 - **Panel derecho — franja narrativa en vivo e Inspector Planetario:** para la Tierra muestra arriba en dos líneas qué está pasando ahora mismo y sus 4 pestañas de telemetría (incluyendo **Traslación** en `km/s` y **Rotación** en `km/h` dentro de **Órbita**). Al hacer **click sobre cualquier planeta o su etiqueta 2D**, la cámara se enfoca en él y el panel derecho cambia al **Inspector Planetario** (`src/ui/telemetry/planetInspector.ts`) con métricas en vivo (incluyendo **Traslación** a escala real, **Rotación** y giro retrógrado en Venus/Urano), sliders de distancia/masa (en Júpiter afecta gravitacionalmente a los planetas interiores), botones de expulsión/restauración y selector rápido entre los 8 planetas.

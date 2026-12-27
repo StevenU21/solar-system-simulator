@@ -71,7 +71,7 @@ export function renderDynamicEarthTexture(
   const effectiveDust = Math.max(dustFactor, impactScar ? impactScar.sootIntensity : 0);
   const waterPresence = Math.max(0, Math.min(1, surfaceState ? surfaceState.waterPresence : 1));
   const vegetation = Math.max(0, Math.min(1, surfaceState ? surfaceState.vegetation : 1));
-  const cloudFactor = Math.max(0, Math.min(1, surfaceState ? surfaceState.cloudFactor : 1));
+  const cloudFactor = Math.max(0, Math.min(1.85, surfaceState ? surfaceState.cloudFactor : 1));
 
   const wetR = (11 + heatFactor * 145) * (1 - effectiveDust * 0.28) + effectiveDust * 28;
   const wetG = (58 + heatFactor * 38) * (1 - effectiveDust * 0.34) + effectiveDust * 22;
@@ -232,14 +232,15 @@ export function renderDynamicEarthTexture(
     const randC = createSeededRandom(101);
     const cloudAlpha =
       effectiveDust > 0.12
-        ? (0.32 + effectiveDust * 0.48) * cloudFactor
-        : (0.22 + (1 - heatFactor) * 0.14) * cloudFactor;
+        ? Math.min(0.88, (0.32 + effectiveDust * 0.48) * cloudFactor)
+        : Math.min(0.62, (0.22 + (1 - heatFactor) * 0.14) * cloudFactor);
     const cloudColor =
       effectiveDust > 0.12
         ? `rgba(58, 52, 48, ${cloudAlpha.toFixed(2)})`
         : `rgba(255, 255, 255, ${cloudAlpha.toFixed(2)})`;
+    const cloudCount = Math.round(36 * Math.min(1.85, Math.max(0.5, cloudFactor)));
     ctx.fillStyle = cloudColor;
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < cloudCount; i++) {
       const cx = randC() * w;
       const cy = randC() * h;
       ctx.beginPath();

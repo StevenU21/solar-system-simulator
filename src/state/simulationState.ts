@@ -6,6 +6,7 @@ import {
   TimeScale
 } from '../config/enums';
 import { createInitialAsteroidImpactState } from '../physics/asteroidImpact';
+import { createInitialCometState } from '../physics/comet';
 import { createInitialIntruderState } from '../physics/intruderStar';
 import { createInitialSolarEvolutionState } from '../physics/solarEvolution';
 import { createInitialSolarStormState } from '../physics/solarStorm';
@@ -47,6 +48,7 @@ export function createInitialSimulationState(): SimulationState {
     intruder: createInitialIntruderState(),
     asteroidImpact: createInitialAsteroidImpactState(),
     solarStorm: createInitialSolarStormState(),
+    comet: createInitialCometState(),
     solar: {
       xAU: 1.0,
       zAU: 0.0,

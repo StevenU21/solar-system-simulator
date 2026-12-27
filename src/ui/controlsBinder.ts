@@ -27,6 +27,7 @@ export interface ControlsHandle {
   dispose: () => void;
   closeMobileSheets: () => void;
   isMobileSheetOpen: () => boolean;
+  ensureMobileChromeVisible: () => void;
 }
 
 export interface ControlActions {
@@ -799,6 +800,7 @@ export function bindControls(actions: ControlActions): ControlsHandle {
       controller.abort();
     },
     closeMobileSheets: mobileNav.closeSheets,
-    isMobileSheetOpen: mobileNav.isAnySheetOpen
+    isMobileSheetOpen: mobileNav.isAnySheetOpen,
+    ensureMobileChromeVisible: mobileNav.ensureChromeVisible
   };
 }

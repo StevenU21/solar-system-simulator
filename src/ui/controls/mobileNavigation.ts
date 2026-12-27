@@ -20,6 +20,7 @@ export interface MobileNavController {
   closeSheets: () => void;
   isAnySheetOpen: () => boolean;
   syncLeftTab: (tab: 'explore' | 'lab') => void;
+  ensureChromeVisible: () => void;
 }
 
 const MOBILE_SPEED_PRESETS = [0.5, 1.0, 2.0, 5.0] as const;
@@ -443,6 +444,11 @@ export function bindMobileNavigation(
     openSheet,
     closeSheets,
     isAnySheetOpen: () => activeSheet !== 'none',
-    syncLeftTab
+    syncLeftTab,
+    ensureChromeVisible: () => {
+      if (chromeHidden) {
+        setChromeHidden(false);
+      }
+    }
   };
 }

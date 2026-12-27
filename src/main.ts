@@ -83,6 +83,7 @@ import {
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
+import { createOnboardingTour } from './ui/onboardingTour';
 import { createPerfMonitor } from './ui/perfMonitor';
 import { showToast } from './ui/toast';
 
@@ -208,9 +209,21 @@ function bootstrap(): () => void {
   );
 
   const controlsHandle = bindControls(coordinator.controlActions);
+  const tour = createOnboardingTour({
+    beforeStart: () => {
+      controlsHandle.closeMobileSheets();
+      controlsHandle.ensureMobileChromeVisible();
+    }
+  });
   const unbindAndroidNative = bindAndroidNativeBridge({
-    isMobileSheetOpen: controlsHandle.isMobileSheetOpen,
-    closeMobileSheets: controlsHandle.closeMobileSheets,
+    isMobileSheetOpen: () => tour.isOpen() || controlsHandle.isMobileSheetOpen(),
+    closeMobileSheets: () => {
+      if (tour.isOpen()) {
+        tour.close();
+        return;
+      }
+      controlsHandle.closeMobileSheets();
+    },
     hasSelectedBody: () => state.selectedPlanetName !== null,
     returnToEarth: () => coordinator.selectPlanet(null),
     onBackground: suspendLoop,
@@ -374,6 +387,7 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    tour.dispose();
     unbindAndroidNative();
     controlsHandle.dispose();
     unbindCamera();

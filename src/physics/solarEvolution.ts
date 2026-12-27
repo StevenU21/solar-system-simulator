@@ -2,6 +2,7 @@ import { SOLAR_PLANETS } from '../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../config/constants';
 import { SolarEventMode, SolarPhase } from '../config/enums';
 import {
+  AlphaCentauriEvolutionState,
   SimulationState,
   SolarEvolutionState,
   SolarEvolutionStepResult
@@ -11,6 +12,78 @@ import { activateSupernova, createInitialSupernovaState } from './supernova';
 
 export const SOLAR_DEATH_DURATION_YEARS = 500;
 export const SOLAR_DEATH_EPOCH_YEARS = 5_400_000_000;
+export const ALPHA_CEN_DEATH_EPOCH_YEARS = 2_800_000_000;
+export const ALPHA_CEN_A_BASE_MASS_SOLAR = 1.08;
+export const ALPHA_CEN_A_BASE_LUMINOSITY_SOLAR = 1.52;
+
+interface StellarDeathProfile {
+  phase: SolarPhase;
+  massRatio: number;
+  luminosityRatio: number;
+  visualRadiusAU: number;
+  engulfRadiusAU: number;
+  nebulaProgress: number;
+  colorHex: number;
+  lightIntensity: number;
+}
+
+function evaluateSolarDeathProfile(age: number): StellarDeathProfile {
+  if (age < 120) {
+    const s = smoothstep(age / 120);
+    const radius = lerp(0.1, 0.25, s);
+    return {
+      phase: SolarPhase.Subgiant,
+      massRatio: lerp(1.0, 0.98, s),
+      luminosityRatio: Math.pow(8.0, s),
+      visualRadiusAU: radius,
+      engulfRadiusAU: radius,
+      nebulaProgress: 0,
+      colorHex: lerpHexColor(0xffd88a, 0xffa64d, s),
+      lightIntensity: lerp(3.2, 4.1, s)
+    };
+  }
+  if (age < 330) {
+    const u = (age - 120) / 210;
+    const s = smoothstep(u);
+    const radius = lerp(0.25, 0.98, s);
+    return {
+      phase: SolarPhase.RedGiant,
+      massRatio: lerp(0.98, 0.75, Math.pow(u, 1.25)),
+      luminosityRatio: 8.0 * Math.pow(350 / 8.0, s),
+      visualRadiusAU: radius,
+      engulfRadiusAU: radius,
+      nebulaProgress: 0,
+      colorHex: lerpHexColor(0xffa64d, 0xef4423, s),
+      lightIntensity: lerp(4.1, 5.2, s)
+    };
+  }
+  if (age < 430) {
+    const u = (age - 330) / 100;
+    const s = smoothstep(u);
+    return {
+      phase: SolarPhase.PlanetaryNebula,
+      massRatio: lerp(0.75, 0.55, s),
+      luminosityRatio: 350.0 * Math.pow(0.08 / 350.0, s),
+      visualRadiusAU: lerp(0.98, 0.016, Math.pow(u, 0.65)),
+      engulfRadiusAU: 0,
+      nebulaProgress: u,
+      colorHex: lerpHexColor(0xef4423, 0xbfe4ff, s),
+      lightIntensity: lerp(5.2, 1.35, s)
+    };
+  }
+  const u = Math.min(1, (age - 430) / 70);
+  const s = smoothstep(u);
+  return {
+    phase: SolarPhase.WhiteDwarf,
+    massRatio: 0.55,
+    luminosityRatio: lerp(0.08, 0.004, s),
+    visualRadiusAU: lerp(0.016, 0.014, s),
+    engulfRadiusAU: 0,
+    nebulaProgress: Math.max(0, 1 - u),
+    colorHex: 0xdbeafe,
+    lightIntensity: lerp(1.35, 0.62, s)
+  };
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -140,53 +213,16 @@ export function stepSolarEvolution(
 
   const dtYears = dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
   sun.elapsedYears += dtYears;
-  const age = sun.elapsedYears;
   const prevPhase = sun.phase;
-
-  if (age < 120) {
-    const s = smoothstep(age / 120);
-    sun.phase = SolarPhase.Subgiant;
-    sun.massSolar = lerp(1.0, 0.98, s);
-    sun.luminositySolar = Math.pow(8.0, s);
-    sun.visualRadiusAU = lerp(0.1, 0.25, s);
-    sun.engulfRadiusAU = sun.visualRadiusAU;
-    sun.nebulaProgress = 0;
-    sun.colorHex = lerpHexColor(0xffd88a, 0xffa64d, s);
-    sun.lightIntensity = lerp(3.2, 4.1, s);
-  } else if (age < 330) {
-    const u = (age - 120) / 210;
-    const s = smoothstep(u);
-    sun.phase = SolarPhase.RedGiant;
-    sun.massSolar = lerp(0.98, 0.75, Math.pow(u, 1.25));
-    sun.luminositySolar = 8.0 * Math.pow(350 / 8.0, s);
-    sun.visualRadiusAU = lerp(0.25, 0.98, s);
-    sun.engulfRadiusAU = sun.visualRadiusAU;
-    sun.nebulaProgress = 0;
-    sun.colorHex = lerpHexColor(0xffa64d, 0xef4423, s);
-    sun.lightIntensity = lerp(4.1, 5.2, s);
-  } else if (age < 430) {
-    const u = (age - 330) / 100;
-    const s = smoothstep(u);
-    sun.phase = SolarPhase.PlanetaryNebula;
-    sun.massSolar = lerp(0.75, 0.55, s);
-    sun.luminositySolar = 350.0 * Math.pow(0.08 / 350.0, s);
-    sun.visualRadiusAU = lerp(0.98, 0.016, Math.pow(u, 0.65));
-    sun.engulfRadiusAU = 0;
-    sun.nebulaProgress = u;
-    sun.colorHex = lerpHexColor(0xef4423, 0xbfe4ff, s);
-    sun.lightIntensity = lerp(5.2, 1.35, s);
-  } else {
-    const u = Math.min(1, (age - 430) / 70);
-    const s = smoothstep(u);
-    sun.phase = SolarPhase.WhiteDwarf;
-    sun.massSolar = 0.55;
-    sun.luminositySolar = lerp(0.08, 0.004, s);
-    sun.visualRadiusAU = lerp(0.016, 0.014, s);
-    sun.engulfRadiusAU = 0;
-    sun.nebulaProgress = Math.max(0, 1 - u);
-    sun.colorHex = 0xdbeafe;
-    sun.lightIntensity = lerp(1.35, 0.62, s);
-  }
+  const profile = evaluateSolarDeathProfile(sun.elapsedYears);
+  sun.phase = profile.phase;
+  sun.massSolar = profile.massRatio;
+  sun.luminositySolar = profile.luminosityRatio;
+  sun.visualRadiusAU = profile.visualRadiusAU;
+  sun.engulfRadiusAU = profile.engulfRadiusAU;
+  sun.nebulaProgress = profile.nebulaProgress;
+  sun.colorHex = profile.colorHex;
+  sun.lightIntensity = profile.lightIntensity;
 
   for (let i = 0; i < SOLAR_PLANETS.length; i++) {
     const config = SOLAR_PLANETS[i];
@@ -206,5 +242,63 @@ export function stepSolarEvolution(
 
   return {
     phaseChangedTo: sun.phase !== prevPhase ? sun.phase : null
+  };
+}
+
+export function createInitialAlphaCentauriState(): AlphaCentauriEvolutionState {
+  return {
+    active: false,
+    elapsedYears: 0,
+    epochYearOffset: 0,
+    phase: SolarPhase.MainSequence,
+    massSolar: ALPHA_CEN_A_BASE_MASS_SOLAR,
+    luminositySolar: ALPHA_CEN_A_BASE_LUMINOSITY_SOLAR,
+    physicalRadiusAU: 0.0057,
+    visualScale: 1.0,
+    nebulaProgress: 0,
+    colorHex: 0xfff1c4
+  };
+}
+
+export function activateAlphaCentauriDeath(state: SimulationState): void {
+  state.alphaCentauri = createInitialAlphaCentauriState();
+  state.alphaCentauri.active = true;
+  state.alphaCentauri.epochYearOffset = ALPHA_CEN_DEATH_EPOCH_YEARS;
+}
+
+export function stepAlphaCentauriEvolution(
+  state: SimulationState,
+  dtDays: number
+): SolarEvolutionStepResult {
+  const ac = state.alphaCentauri;
+  if (!ac.active || dtDays <= 0) {
+    return { phaseChangedTo: null };
+  }
+
+  const dtYears = dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
+  ac.elapsedYears += dtYears;
+  const age = ac.elapsedYears;
+  const prevPhase = ac.phase;
+  const profile = evaluateSolarDeathProfile(age);
+
+  ac.phase = profile.phase;
+  ac.massSolar = ALPHA_CEN_A_BASE_MASS_SOLAR * profile.massRatio;
+  ac.luminositySolar = ALPHA_CEN_A_BASE_LUMINOSITY_SOLAR * profile.luminosityRatio;
+  ac.physicalRadiusAU = profile.visualRadiusAU * 1.15;
+  ac.nebulaProgress = profile.nebulaProgress;
+  ac.colorHex = profile.colorHex;
+
+  if (age < 120) {
+    ac.visualScale = lerp(1.0, 1.45, smoothstep(age / 120));
+  } else if (age < 330) {
+    ac.visualScale = lerp(1.45, 2.65, smoothstep((age - 120) / 210));
+  } else if (age < 430) {
+    ac.visualScale = lerp(2.65, 0.24, Math.pow((age - 330) / 100, 0.65));
+  } else {
+    ac.visualScale = lerp(0.24, 0.2, smoothstep(Math.min(1, (age - 430) / 70)));
+  }
+
+  return {
+    phaseChangedTo: ac.phase !== prevPhase ? ac.phase : null
   };
 }

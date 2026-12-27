@@ -6,7 +6,10 @@ import {
 import { stepClimateAndLife } from '../physics/climateEngine';
 import { stepCometRK4 } from '../physics/comet';
 import { stepIntruderStarRK4 } from '../physics/intruderStar';
-import { stepSolarEvolution } from '../physics/solarEvolution';
+import {
+  stepAlphaCentauriEvolution,
+  stepSolarEvolution
+} from '../physics/solarEvolution';
 import { stepSolarOrbitRK4 } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { PlanetEncounterEvent, SimulationState } from '../types/simulation';
@@ -15,6 +18,7 @@ import { showToast } from '../ui/toast';
 
 export interface SimulationStepOutcome {
   lastSolarPhase: SolarPhase | null;
+  lastAlphaCentauriPhase: SolarPhase | null;
   intruderPerihelion: boolean;
   intruderDeparted: boolean;
   earthEngulfed: boolean;
@@ -26,6 +30,7 @@ export interface SimulationStepOutcome {
 
 export interface StepOutcomeHandlers {
   announceSolarPhase: (phase: SolarPhase) => void;
+  announceAlphaCentauriPhase: (phase: SolarPhase) => void;
   announcePlanetEvents: (events: PlanetEncounterEvent[]) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
@@ -34,6 +39,7 @@ export interface StepOutcomeHandlers {
 export function createEmptyStepOutcome(): SimulationStepOutcome {
   return {
     lastSolarPhase: null,
+    lastAlphaCentauriPhase: null,
     intruderPerihelion: false,
     intruderDeparted: false,
     earthEngulfed: false,
@@ -55,6 +61,11 @@ export function advanceOrbitalAndClimateStep(
   const sunResult = stepSolarEvolution(state, dtDays);
   if (sunResult.phaseChangedTo) {
     outcome.lastSolarPhase = sunResult.phaseChangedTo;
+  }
+
+  const alphaResult = stepAlphaCentauriEvolution(state, dtDays);
+  if (alphaResult.phaseChangedTo) {
+    outcome.lastAlphaCentauriPhase = alphaResult.phaseChangedTo;
   }
 
   const intrResult = stepIntruderStarRK4(state, dtDays);
@@ -107,6 +118,9 @@ export function dispatchStepOutcome(
 ): void {
   if (outcome.lastSolarPhase) {
     handlers.announceSolarPhase(outcome.lastSolarPhase);
+  }
+  if (outcome.lastAlphaCentauriPhase) {
+    handlers.announceAlphaCentauriPhase(outcome.lastAlphaCentauriPhase);
   }
   if (outcome.intruderPerihelion) {
     showToast(

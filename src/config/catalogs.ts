@@ -260,6 +260,16 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     trigger: Object.freeze({ type: 'solar_death' })
   }),
   Object.freeze({
+    id: 'dying_alpha_centauri',
+    tag: 'Estrella Vecina',
+    title: '¿Y si muere Alfa Centauri A?',
+    description: 'Observa 500 años de Gigante Roja y Nebulosa Planetaria a 4.37 al: expande su binario con B y brilla en el Cielo terrestre.',
+    cameraMode: CameraMode.Solar,
+    timeScale: TimeScale.Decades,
+    speedMultiplier: 2.0,
+    trigger: Object.freeze({ type: 'alpha_centauri_death' })
+  }),
+  Object.freeze({
     id: 'supernova',
     tag: 'Cataclismo',
     title: '¿Y si el Sol explotara en Supernova?',

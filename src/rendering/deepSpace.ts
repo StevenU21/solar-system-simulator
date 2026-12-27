@@ -7,6 +7,7 @@ import {
   ALPHA_CEN_VISUAL_SEMI_MAJOR,
   computeAlphaCentauriOrbit
 } from '../physics/orbitalMath';
+import { AlphaCentauriEvolutionState } from '../types/simulation';
 import { createSeededRandom } from '../utils/random';
 import { createPlanetTexture } from './textures/celestialTextures';
 import { createGlowSpriteTexture } from './textures/effectsTextures';
@@ -27,6 +28,10 @@ export interface DeepSpaceContext {
   alphaCenBarycenterPos: THREE.Vector3;
   alphaCenAMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   alphaCenBMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  alphaCenAGlowOuter: THREE.Sprite;
+  alphaCenAGlowInner: THREE.Sprite;
+  alphaCenNebulaInner: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  alphaCenNebulaOuter: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   alphaCenTexture: THREE.CanvasTexture;
   alphaCenAOrbitLine: THREE.Line;
   alphaCenBOrbitLine: THREE.Line;
@@ -523,7 +528,7 @@ export function createDeepSpace(
 
   const alphaCenBarycenterPos = proximaWorldPos
     .clone()
-    .add(new THREE.Vector3(-155, 85, -75));
+    .add(new THREE.Vector3(-230, 115, -110));
   const alphaCenGroup = new THREE.Group();
   alphaCenGroup.position.copy(alphaCenBarycenterPos);
   alphaCenGroup.rotation.set(0.26, 0.42, -0.14);
@@ -535,7 +540,7 @@ export function createDeepSpace(
     colorHex: number,
     scale: number,
     opacity: number
-  ): void => {
+  ): THREE.Sprite => {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: glowTexture,
@@ -549,22 +554,51 @@ export function createDeepSpace(
     sprite.scale.set(scale, scale, 1);
     parent.add(sprite);
     starSprites.push(sprite);
+    return sprite;
   };
 
   const alphaCenAMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(6.2, 32, 32),
+    new THREE.SphereGeometry(5.2, 32, 32),
     new THREE.MeshBasicMaterial({ map: alphaCenTexture, color: 0xfff1c4 })
   );
-  makeAttachedGlow(alphaCenAMesh, 0xfff4d6, 48, 0.82);
-  makeAttachedGlow(alphaCenAMesh, 0xffe0a3, 22, 0.55);
+  const alphaCenAGlowOuter = makeAttachedGlow(alphaCenAMesh, 0xfff4d6, 42, 0.82);
+  const alphaCenAGlowInner = makeAttachedGlow(alphaCenAMesh, 0xffe0a3, 19, 0.55);
   alphaCenGroup.add(alphaCenAMesh);
 
+  const alphaCenNebulaInner = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 32, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    })
+  );
+  alphaCenNebulaInner.visible = false;
+  alphaCenGroup.add(alphaCenNebulaInner);
+
+  const alphaCenNebulaOuter = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 32, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    })
+  );
+  alphaCenNebulaOuter.visible = false;
+  alphaCenGroup.add(alphaCenNebulaOuter);
+
   const alphaCenBMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(5.0, 32, 32),
+    new THREE.SphereGeometry(3.8, 32, 32),
     new THREE.MeshBasicMaterial({ map: alphaCenTexture, color: 0xffb45c })
   );
-  makeAttachedGlow(alphaCenBMesh, 0xffca80, 34, 0.8);
-  makeAttachedGlow(alphaCenBMesh, 0xffa94d, 17, 0.55);
+  makeAttachedGlow(alphaCenBMesh, 0xffca80, 28, 0.8);
+  makeAttachedGlow(alphaCenBMesh, 0xffa94d, 14, 0.55);
   alphaCenGroup.add(alphaCenBMesh);
 
   const createBinaryEllipseLine = (
@@ -631,6 +665,10 @@ export function createDeepSpace(
     alphaCenBarycenterPos,
     alphaCenAMesh,
     alphaCenBMesh,
+    alphaCenAGlowOuter,
+    alphaCenAGlowInner,
+    alphaCenNebulaInner,
+    alphaCenNebulaOuter,
     alphaCenTexture,
     alphaCenAOrbitLine,
     alphaCenBOrbitLine,
@@ -653,22 +691,52 @@ export function updateDeepSpace(
   dtSec = 0,
   daysElapsed = 0,
   showAlphaOrbits = false,
-  showAlphaBarycenter = false
+  showAlphaBarycenter = false,
+  alphaCen?: AlphaCentauriEvolutionState
 ): void {
   ctx.mainBeltGroup.rotation.y += 0.0108 * dtSec;
   ctx.kuiperBeltGroup.rotation.y += 0.0036 * dtSec;
   ctx.oortCloud.rotation.y += 0.0009 * dtSec;
   ctx.proximaMesh.rotation.y += 0.18 * dtSec;
 
-  const alphaOrbit = computeAlphaCentauriOrbit(daysElapsed);
+  const alphaOrbit = computeAlphaCentauriOrbit(daysElapsed, alphaCen?.massSolar);
   ctx.alphaCenAMesh.position.set(alphaOrbit.aX, 0, alphaOrbit.aZ);
   ctx.alphaCenBMesh.position.set(alphaOrbit.bX, 0, alphaOrbit.bZ);
+  ctx.alphaCenAOrbitLine.scale.setScalar(
+    alphaOrbit.expansion * (alphaOrbit.fracA / ALPHA_CEN_FRAC_A)
+  );
+  ctx.alphaCenBOrbitLine.scale.setScalar(
+    alphaOrbit.expansion * (alphaOrbit.fracB / ALPHA_CEN_FRAC_B)
+  );
   ctx.alphaCenAMesh.rotation.y += 0.14 * dtSec;
   ctx.alphaCenBMesh.rotation.y += 0.11 * dtSec;
   ctx.alphaCenBarycenterMarker.rotation.y += 1.2 * dtSec;
   ctx.alphaCenAOrbitLine.visible = showAlphaOrbits;
   ctx.alphaCenBOrbitLine.visible = showAlphaOrbits;
   ctx.alphaCenBarycenterMarker.visible = showAlphaBarycenter;
+
+  if (alphaCen) {
+    ctx.alphaCenAMesh.scale.setScalar(alphaCen.visualScale);
+    ctx.alphaCenAMesh.material.color.setHex(alphaCen.colorHex);
+    ctx.alphaCenAGlowOuter.material.color.setHex(alphaCen.colorHex);
+    ctx.alphaCenAGlowInner.material.color.setHex(alphaCen.colorHex);
+    const showNebula = alphaCen.nebulaProgress > 0.005;
+    ctx.alphaCenNebulaInner.visible = showNebula;
+    ctx.alphaCenNebulaOuter.visible = showNebula;
+    if (showNebula) {
+      ctx.alphaCenNebulaInner.position.copy(ctx.alphaCenAMesh.position);
+      ctx.alphaCenNebulaOuter.position.copy(ctx.alphaCenAMesh.position);
+      const t = Math.max(0, Math.min(1, (alphaCen.elapsedYears - 330) / 170));
+      const innerR = 14 + 92 * t;
+      const outerR = 22 + 145 * t;
+      ctx.alphaCenNebulaInner.scale.set(innerR, innerR * 0.86, innerR);
+      ctx.alphaCenNebulaOuter.scale.set(outerR, outerR * 0.92, outerR);
+      ctx.alphaCenNebulaInner.material.opacity = 0.24 * alphaCen.nebulaProgress;
+      ctx.alphaCenNebulaOuter.material.opacity = 0.18 * alphaCen.nebulaProgress;
+      ctx.alphaCenNebulaInner.rotation.y += 0.09 * dtSec;
+      ctx.alphaCenNebulaOuter.rotation.y -= 0.06 * dtSec;
+    }
+  }
 
   const showOort = isSolarView && cameraDistance >= 750;
   ctx.oortCloud.visible = showOort;

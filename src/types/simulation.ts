@@ -24,6 +24,19 @@ export interface SolarEvolutionStepResult {
   phaseChangedTo: SolarPhase | null;
 }
 
+export interface AlphaCentauriEvolutionState {
+  active: boolean;
+  elapsedYears: number;
+  epochYearOffset: number;
+  phase: SolarPhase;
+  massSolar: number;
+  luminositySolar: number;
+  physicalRadiusAU: number;
+  visualScale: number;
+  nebulaProgress: number;
+  colorHex: number;
+}
+
 export interface IntruderStarState {
   active: boolean;
   massSolar: number;
@@ -200,6 +213,7 @@ export interface CameraState {
 export type ExperimentId =
   | 'moon_impact'
   | 'dying_sun'
+  | 'dying_alpha_centauri'
   | 'supernova'
   | 'intruder_star'
   | 'black_hole_sun'
@@ -217,6 +231,7 @@ export type ExperimentTrigger =
   | { readonly type: 'moon_collision' }
   | { readonly type: 'solar_escape' }
   | { readonly type: 'solar_death' }
+  | { readonly type: 'alpha_centauri_death' }
   | { readonly type: 'intruder_star' }
   | { readonly type: 'black_hole_sun' }
   | { readonly type: 'dino_asteroid' }
@@ -305,6 +320,7 @@ export interface SimulationState {
   magneticFieldEnabled: boolean;
   sunInitialDistanceAU: number;
   sun: SolarEvolutionState;
+  alphaCentauri: AlphaCentauriEvolutionState;
   supernova: SupernovaState;
   intruder: IntruderStarState;
   asteroidImpact: AsteroidImpactState;

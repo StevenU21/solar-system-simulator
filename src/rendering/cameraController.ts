@@ -28,6 +28,10 @@ export function updateCameraTransform(
     focus.copy(ctx.deepSpace.proximaWorldPos);
   } else if (state.selectedPlanetName === ALPHA_CEN_A_BODY_NAME) {
     ctx.deepSpace.alphaCenAMesh.getWorldPosition(focus);
+    const minSafeDist = 5.2 * state.alphaCentauri.visualScale * 2.15;
+    if (state.cam.targetDistance < minSafeDist) {
+      state.cam.targetDistance = minSafeDist;
+    }
   } else if (state.selectedPlanetName === ALPHA_CEN_B_BODY_NAME) {
     ctx.deepSpace.alphaCenBMesh.getWorldPosition(focus);
   } else if (state.selectedPlanetName === SUN_BODY_NAME) {

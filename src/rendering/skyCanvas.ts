@@ -20,6 +20,7 @@ import {
   drawMoltenEjectaRain
 } from './sky/skyImpactLayers';
 import {
+  drawAlphaCentauriEventInSky,
   drawAuroraBorealis,
   drawIceCometSkyEntry,
   drawIceCometSkyImpact,
@@ -52,6 +53,9 @@ const SKY_REFRESH_RULES: ReadonlyArray<(state: SimulationState) => boolean> = Ob
     state.status !== OrbitStatus.Collided &&
     Math.hypot(state.rel.x, state.rel.y, state.rel.z) <
       PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM * 0.22,
+  (state) =>
+    state.alphaCentauri.active &&
+    state.alphaCentauri.phase !== SolarPhase.MainSequence,
   (state) =>
     state.asteroidImpact.active &&
     (!state.asteroidImpact.impacted ||
@@ -313,6 +317,15 @@ export function renderSkyPreview(
       )
     : 99;
   if (
+    state.alphaCentauri.active &&
+    !state.solar.engulfed &&
+    magmaIntensity < 0.6 &&
+    asteroidSootIntensity < 0.7
+  ) {
+    drawAlphaCentauriEventInSky(ctx, w, h, state);
+  }
+
+  if (
     state.intruder.active &&
     !state.solar.engulfed &&
     intruderEarthDist < 5.2 &&
@@ -438,6 +451,30 @@ export function renderSkyPreview(
     magmaIntensity < 0.6
   ) {
     drawCrispCaption(ctx, 'Segundo Sol · Enana naranja (0.50 M☉)', w * 0.5, 16, '#fdba74');
+  } else if (
+    state.alphaCentauri.active &&
+    !state.solar.engulfed &&
+    magmaIntensity < 0.6
+  ) {
+    if (state.alphaCentauri.phase === SolarPhase.PlanetaryNebula) {
+      drawCrispCaption(ctx, 'Nebulosa de Alfa Centauri A · 4.37 al', w * 0.5, 16, '#67e8f9');
+    } else if (state.alphaCentauri.phase === SolarPhase.RedGiant) {
+      drawCrispCaption(
+        ctx,
+        'Alfa Centauri A · Gigante Roja (brillo tipo Venus)',
+        w * 0.5,
+        16,
+        '#fca5a5'
+      );
+    } else if (state.alphaCentauri.phase === SolarPhase.Subgiant) {
+      drawCrispCaption(
+        ctx,
+        'Alfa Centauri A · Subgigante brillante (4.37 al)',
+        w * 0.5,
+        16,
+        '#fde68a'
+      );
+    }
   }
 
   if (isCollided && !telemetry.hasActiveSatellite) {

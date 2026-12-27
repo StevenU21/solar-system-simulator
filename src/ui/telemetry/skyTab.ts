@@ -73,6 +73,25 @@ const SKY_DESC_RULES: readonly SkyDescRule[] = Object.freeze([
   },
   {
     when: (ctx) =>
+      ctx.state.alphaCentauri.active &&
+      ctx.state.alphaCentauri.phase === SolarPhase.PlanetaryNebula &&
+      !ctx.state.solar.engulfed,
+    render: () =>
+      'Nebulosa Planetaria de Alfa Centauri A (4.37 al): a esta distancia abarcaría ~6° en la noche terrestre (>10× la Luna llena) sin alterar el clima.'
+  },
+  {
+    when: (ctx) =>
+      ctx.state.alphaCentauri.active &&
+      (ctx.state.alphaCentauri.phase === SolarPhase.RedGiant ||
+        ctx.state.alphaCentauri.phase === SolarPhase.Subgiant) &&
+      !ctx.state.solar.engulfed,
+    render: (ctx) =>
+      ctx.state.alphaCentauri.phase === SolarPhase.RedGiant
+        ? 'Alfa Centauri A en fase Gigante Roja: brilla en tono carmesí con intensidad comparable a Venus (~mag. -4), sin efecto climático ni orbital en la Tierra.'
+        : 'Alfa Centauri A entra en fase Subgigante y se convierte en la estrella más brillante de la noche terrestre.'
+  },
+  {
+    when: (ctx) =>
       ctx.state.status !== OrbitStatus.Collided &&
       ctx.state.status !== OrbitStatus.Ruptured &&
       ctx.telemetry.currentDistanceDL < 0.2,
@@ -244,6 +263,17 @@ export function renderSkyTab(
       state.solarStorm.auroraIntensity <= 0.12
     ) {
       badge.textContent = `2.º Sol · ${phase.illumPct}%`;
+    } else if (
+      state.alphaCentauri.active &&
+      !state.solar.engulfed &&
+      !isAsteroidActive &&
+      state.status !== OrbitStatus.Collided
+    ) {
+      if (state.alphaCentauri.phase === SolarPhase.PlanetaryNebula) {
+        badge.textContent = `${badge.textContent} · Nebulosa α Cen`;
+      } else if (state.alphaCentauri.phase === SolarPhase.RedGiant) {
+        badge.textContent = `${badge.textContent} · α Cen Gigante`;
+      }
     }
 
     if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {

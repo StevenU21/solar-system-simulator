@@ -453,7 +453,8 @@ export function updateSceneTransforms(
     dtSec,
     state.daysElapsed,
     isDistantStar && (state.orbitLines.planets || state.orbitLines.guides),
-    isAlphaFocused && state.orbitLines.guides
+    isAlphaFocused && state.orbitLines.guides,
+    state.alphaCentauri
   );
   ctx.sunMesh.rotation.y += 0.12 * dtSec;
   ctx.sunCoronaSprite.material.rotation += 0.048 * dtSec;

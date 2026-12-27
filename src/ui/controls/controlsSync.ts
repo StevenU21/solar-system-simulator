@@ -262,6 +262,17 @@ export function syncCometButton(active: boolean): void {
   );
 }
 
+export function syncAlphaCentauriDeathButton(active: boolean): void {
+  syncActionToggleButton(
+    'btn-dying-alpha-cen',
+    active,
+    'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-amber-300/60 bg-amber-500/20 text-amber-100 transition flex items-center justify-center gap-1.5',
+    'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-amber-300/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 transition flex items-center justify-center gap-1.5',
+    'Alfa Centauri A en evolución',
+    'Muerte de Alfa Centauri A (500 a)'
+  );
+}
+
 export function syncEventButtons(state: SimulationState): void {
   syncSolarDeathButton(state.sun.active);
   syncSupernovaButton(
@@ -273,6 +284,7 @@ export function syncEventButtons(state: SimulationState): void {
   syncDinoAsteroidButton(state.asteroidImpact.active);
   syncSolarStormButton(state.solarStorm.active);
   syncCometButton(state.comet.active);
+  syncAlphaCentauriDeathButton(state.alphaCentauri.active);
   syncIntruderButton(state.intruder.active && !state.intruder.departed);
 }
 

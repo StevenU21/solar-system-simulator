@@ -1,3 +1,4 @@
+import { SolarPhase } from '../../config/enums';
 import { SimulationState } from '../../types/simulation';
 import { createSeededRandom } from '../../utils/random';
 
@@ -586,4 +587,97 @@ export function drawIceCometSkyImpact(
     }
     ctx.restore();
   }
+}
+
+export function drawAlphaCentauriEventInSky(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  state: SimulationState
+): void {
+  const ac = state.alphaCentauri;
+  if (!ac.active || ac.phase === SolarPhase.MainSequence) {
+    return;
+  }
+
+  const sx = w * 0.21;
+  const sy = h * 0.25;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  if (ac.nebulaProgress > 0.02) {
+    const t = Math.max(0, Math.min(1, (ac.elapsedYears - 330) / 170));
+    const outerR = 16 + 38 * t;
+    const innerR = 10 + 24 * t;
+    const outerGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, outerR);
+    outerGrad.addColorStop(0, `rgba(251, 146, 60, ${(0.28 * ac.nebulaProgress).toFixed(3)})`);
+    outerGrad.addColorStop(0.65, `rgba(249, 115, 22, ${(0.18 * ac.nebulaProgress).toFixed(3)})`);
+    outerGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = outerGrad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    const innerGrad = ctx.createRadialGradient(sx, sy, 1, sx, sy, innerR);
+    innerGrad.addColorStop(0, `rgba(224, 242, 254, ${(0.45 * ac.nebulaProgress).toFixed(3)})`);
+    innerGrad.addColorStop(0.58, `rgba(56, 189, 248, ${(0.32 * ac.nebulaProgress).toFixed(3)})`);
+    innerGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = innerGrad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, innerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(103, 232, 249, ${(0.34 * ac.nebulaProgress).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, innerR * 0.92, innerR * 0.72, 0.35, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  if (ac.phase === SolarPhase.Subgiant || ac.phase === SolarPhase.RedGiant) {
+    const boost = Math.min(1, Math.log10(1 + ac.luminositySolar) / 2.6);
+    const haloR = 12 + 24 * boost;
+    const isRed = ac.phase === SolarPhase.RedGiant;
+    const haloGrad = ctx.createRadialGradient(sx, sy, 1, sx, sy, haloR);
+    haloGrad.addColorStop(0, 'rgba(255, 248, 232, 0.95)');
+    haloGrad.addColorStop(
+      0.22,
+      isRed
+        ? `rgba(249, 115, 22, ${(0.62 + 0.25 * boost).toFixed(3)})`
+        : `rgba(251, 191, 36, ${(0.55 + 0.25 * boost).toFixed(3)})`
+    );
+    haloGrad.addColorStop(
+      0.55,
+      isRed
+        ? `rgba(220, 38, 38, ${(0.22 + 0.16 * boost).toFixed(3)})`
+        : `rgba(245, 158, 11, ${(0.18 + 0.14 * boost).toFixed(3)})`
+    );
+    haloGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spikeLen = 10 + 22 * boost;
+    ctx.strokeStyle = `rgba(255, 237, 213, ${(0.42 + 0.42 * boost).toFixed(3)})`;
+    ctx.lineWidth = 1.0 + 0.6 * boost;
+    ctx.beginPath();
+    ctx.moveTo(sx - spikeLen, sy);
+    ctx.lineTo(sx + spikeLen, sy);
+    ctx.moveTo(sx, sy - spikeLen);
+    ctx.lineTo(sx, sy + spikeLen);
+    ctx.stroke();
+
+    ctx.fillStyle = isRed ? '#ffedd5' : '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.6 + 2.2 * boost, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (ac.phase === SolarPhase.WhiteDwarf) {
+    ctx.fillStyle = 'rgba(219, 234, 254, 0.35)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }

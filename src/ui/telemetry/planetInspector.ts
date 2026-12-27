@@ -219,8 +219,10 @@ function renderAlphaCentauriInspector(
   state: SimulationState,
   isStarA: boolean
 ): void {
-  const orbit = computeAlphaCentauriOrbit(state.daysElapsed);
+  const ac = state.alphaCentauri;
+  const orbit = computeAlphaCentauriOrbit(state.daysElapsed, ac.massSolar);
   const bodyName = isStarA ? ALPHA_CEN_A_BODY_NAME : ALPHA_CEN_B_BODY_NAME;
+  const showLiveEvolution = isStarA && ac.active;
 
   requireElement('earth-telemetry-shell').classList.add('hidden');
   requireElement('planet-inspector-panel').classList.remove('hidden');
@@ -229,52 +231,105 @@ function renderAlphaCentauriInspector(
   setMetricLabels('Distancia', 'Masa', 'Luminosidad', 'Temperatura', 'Radio', 'Separación A–B');
 
   requireElement('pi-name').textContent = bodyName;
-  requireElement('pi-category').textContent = isStarA
-    ? 'Estrella amarilla (G2V) · Binaria'
-    : 'Estrella naranja (K1V) · Binaria';
+  requireElement('pi-category').textContent = showLiveEvolution
+    ? SUN_PHASE_INFO[ac.phase].category
+    : isStarA
+      ? 'Estrella amarilla (G2V) · Binaria'
+      : 'Estrella naranja (K1V) · Binaria';
 
   const statusEl = requireElement('pi-status');
-  statusEl.textContent = isStarA ? 'G2V' : 'K1V';
-  statusEl.className = isStarA
-    ? 'text-[10px] font-mono-tech font-semibold text-amber-200'
-    : 'text-[10px] font-mono-tech font-semibold text-orange-300';
+  if (showLiveEvolution) {
+    statusEl.textContent = getSolarPhaseLabel(ac.phase);
+    statusEl.className = SUN_PHASE_INFO[ac.phase].statusClass;
+  } else {
+    statusEl.textContent = isStarA ? 'G2V' : 'K1V';
+    statusEl.className = isStarA
+      ? 'text-[10px] font-mono-tech font-semibold text-amber-200'
+      : 'text-[10px] font-mono-tech font-semibold text-orange-300';
+  }
 
   requireElement('pi-dist-au').textContent = '4.37 al';
   requireElement('pi-dist-real').textContent = '~276,400 UA del Sol';
 
   const massEl = requireElement('pi-temp');
-  massEl.textContent = isStarA ? '1.08 M☉' : '0.91 M☉';
-  massEl.className = isStarA
-    ? 'text-sm font-medium font-mono-tech text-amber-200 mt-0.5'
-    : 'text-sm font-medium font-mono-tech text-orange-300 mt-0.5';
-  requireElement('pi-temp-note').textContent = isStarA ? '~359,600 M⊕' : '~302,700 M⊕';
+  if (showLiveEvolution) {
+    const massEarth = Math.round(
+      ac.massSolar * PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES
+    );
+    massEl.textContent = `${ac.massSolar.toFixed(2)} M☉`;
+    massEl.className =
+      ac.phase === SolarPhase.RedGiant
+        ? 'text-sm font-medium font-mono-tech text-red-300 mt-0.5'
+        : 'text-sm font-medium font-mono-tech text-amber-200 mt-0.5';
+    requireElement('pi-temp-note').textContent = `${massEarth.toLocaleString('es')} M⊕`;
+  } else {
+    massEl.textContent = isStarA ? '1.08 M☉' : '0.91 M☉';
+    massEl.className = isStarA
+      ? 'text-sm font-medium font-mono-tech text-amber-200 mt-0.5'
+      : 'text-sm font-medium font-mono-tech text-orange-300 mt-0.5';
+    requireElement('pi-temp-note').textContent = isStarA ? '~359,600 M⊕' : '~302,700 M⊕';
+  }
 
   const lumEl = requireElement('pi-speed');
-  lumEl.textContent = isStarA ? '1.52× L☉' : '0.50× L☉';
-  lumEl.className = 'text-sm font-medium font-mono-tech text-slate-100 mt-0.5';
-  requireElement('pi-period').textContent = isStarA
-    ? 'Más brillante que el Sol'
-    : 'La mitad del brillo solar';
+  if (showLiveEvolution) {
+    lumEl.textContent = formatSolarLuminosity(ac.luminositySolar);
+    lumEl.className = 'text-sm font-medium font-mono-tech text-[#f4b860] mt-0.5';
+    requireElement('pi-period').textContent =
+      `Evolución: ${Math.min(500, Math.round(ac.elapsedYears))}/500 a`;
+  } else {
+    lumEl.textContent = isStarA ? '1.52× L☉' : '0.50× L☉';
+    lumEl.className = 'text-sm font-medium font-mono-tech text-slate-100 mt-0.5';
+    requireElement('pi-period').textContent = isStarA
+      ? 'Más brillante que el Sol'
+      : 'La mitad del brillo solar';
+  }
 
-  requireElement('pi-rot-speed').textContent = isStarA ? '5,517 °C' : '4,987 °C';
-  requireElement('pi-rot-period').textContent = isStarA
-    ? 'Fotosfera · ~5,790 K'
-    : 'Fotosfera · ~5,260 K';
-
-  requireElement('pi-ecc').textContent = isStarA ? '851,000 km' : '600,000 km';
-  requireElement('pi-mass-summary').textContent = isStarA
-    ? '1.22 R☉ · rotación ~22 d'
-    : '0.86 R☉ · rotación ~38 d';
+  if (showLiveEvolution) {
+    const info = SUN_PHASE_INFO[ac.phase];
+    requireElement('pi-rot-speed').textContent = info.tempLabel;
+    requireElement('pi-rot-period').textContent = info.tempNote;
+    requireElement('pi-ecc').textContent =
+      ac.phase === SolarPhase.WhiteDwarf
+        ? '~6,500 km'
+        : `${ac.physicalRadiusAU.toFixed(2)} UA`;
+    requireElement('pi-mass-summary').textContent =
+      ac.phase === SolarPhase.WhiteDwarf
+        ? '≈ Radio terrestre'
+        : 'Envoltura física real';
+  } else {
+    requireElement('pi-rot-speed').textContent = isStarA ? '5,517 °C' : '4,987 °C';
+    requireElement('pi-rot-period').textContent = isStarA
+      ? 'Fotosfera · ~5,790 K'
+      : 'Fotosfera · ~5,260 K';
+    requireElement('pi-ecc').textContent = isStarA ? '851,000 km' : '600,000 km';
+    requireElement('pi-mass-summary').textContent = isStarA
+      ? '1.22 R☉ · rotación ~22 d'
+      : '0.86 R☉ · rotación ~38 d';
+  }
 
   requireElement('pi-gravity').textContent = `${orbit.separationAU.toFixed(1)} UA`;
   requireElement('pi-radius-val').textContent =
-    `Periodo ${ALPHA_CEN_PERIOD_YEARS.toFixed(1)} a · e=${ALPHA_CEN_ECCENTRICITY.toFixed(2)}`;
+    ac.active && orbit.expansion > 1.01
+      ? `Expansión ${orbit.expansion.toFixed(2)}× · e=${ALPHA_CEN_ECCENTRICITY.toFixed(2)}`
+      : `Periodo ${ALPHA_CEN_PERIOD_YEARS.toFixed(1)} a · e=${ALPHA_CEN_ECCENTRICITY.toFixed(2)}`;
 
-  requireElement('pi-live-note').textContent =
-    'Sistema binario real sin planetas simulados: A y B orbitan su baricentro entre 11.2 UA (Saturno) y 35.6 UA (Neptuno). Acelera a Años/s para observarlas bailar o clica en Sistema Solar para volver.';
-  requireElement('pi-fact').textContent = isStarA
-    ? 'Alfa Centauri A es casi gemela de nuestro Sol; al morir pasará por Gigante Roja y Nebulosa Planetaria visible desde la Tierra.'
-    : 'Juntas, A y B brillan como la tercera estrella más luminosa del cielo terrestre. Próxima Centauri orbita mucho más lejos (~13,000 UA).';
+  if (showLiveEvolution) {
+    requireElement('pi-live-note').textContent =
+      ac.phase === SolarPhase.RedGiant
+        ? 'Gigante Roja a 4.37 al: brilla como Venus (~mag. -4) en la pestaña Cielo y ensancha su binario con B sin alterar a la Tierra.'
+        : ac.phase === SolarPhase.PlanetaryNebula
+          ? 'Nebulosa Planetaria envolviendo el binario: desde la Tierra abarcaría ~6° (>10× la Luna llena) en la pestaña Cielo.'
+          : ac.phase === SolarPhase.WhiteDwarf
+            ? 'Núcleo degenerado enfriándose lentamente junto a Alfa Centauri B en una órbita más amplia.'
+            : 'Evolución estelar en curso: aumenta brillo y tamaño sin impacto gravitatorio ni térmico sobre nuestro Sistema Solar.';
+    requireElement('pi-fact').textContent = SUN_PHASE_INFO[ac.phase].funFact;
+  } else {
+    requireElement('pi-live-note').textContent =
+      'Sistema binario real sin planetas simulados: A y B orbitan su baricentro entre 11.2 UA (Saturno) y 35.6 UA (Neptuno). Acelera a Años/s para observarlas bailar o clica en Sistema Solar para volver.';
+    requireElement('pi-fact').textContent = isStarA
+      ? 'Alfa Centauri A es casi gemela de nuestro Sol; al morir pasará por Gigante Roja y Nebulosa Planetaria visible desde la Tierra.'
+      : 'Juntas, A y B brillan como la tercera estrella más luminosa del cielo terrestre. Próxima Centauri orbita mucho más lejos (~13,000 UA).';
+  }
 
   syncSwitcherActiveState(bodyName);
 }

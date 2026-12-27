@@ -518,18 +518,27 @@ export interface AlphaCentauriOrbitSample {
   bX: number;
   bZ: number;
   separationAU: number;
+  expansion: number;
+  fracA: number;
+  fracB: number;
 }
 
 export const ALPHA_CEN_PERIOD_YEARS = 79.91;
 export const ALPHA_CEN_ECCENTRICITY = 0.5179;
 export const ALPHA_CEN_SEMI_MAJOR_AU = 23.52;
-export const ALPHA_CEN_VISUAL_SEMI_MAJOR = 46;
+export const ALPHA_CEN_VISUAL_SEMI_MAJOR = 92;
 export const ALPHA_CEN_FRAC_A = 0.9092 / (1.0788 + 0.9092);
 export const ALPHA_CEN_FRAC_B = 1.0788 / (1.0788 + 0.9092);
 
 export function computeAlphaCentauriOrbit(
-  daysElapsed: number
+  daysElapsed: number,
+  alphaMassSolar = 1.0788
 ): AlphaCentauriOrbitSample {
+  const baseTotal = 1.0788 + 0.9092;
+  const totalMass = Math.max(0.5, alphaMassSolar + 0.9092);
+  const expansion = baseTotal / totalMass;
+  const fracA = 0.9092 / totalMass;
+  const fracB = alphaMassSolar / totalMass;
   const periodDays = ALPHA_CEN_PERIOD_YEARS * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS;
   const twoPi = Math.PI * 2;
   const meanAnomaly = (((daysElapsed / periodDays) * twoPi + 1.1) % twoPi + twoPi) % twoPi;
@@ -541,13 +550,18 @@ export function computeAlphaCentauriOrbit(
   const cosE = Math.cos(E);
   const sinE = Math.sin(E);
   const sqrtOneMinusE2 = Math.sqrt(1 - e * e);
-  const rx = ALPHA_CEN_VISUAL_SEMI_MAJOR * (cosE - e);
-  const rz = -ALPHA_CEN_VISUAL_SEMI_MAJOR * sqrtOneMinusE2 * sinE;
+  const aVis = ALPHA_CEN_VISUAL_SEMI_MAJOR * expansion;
+  const aAU = ALPHA_CEN_SEMI_MAJOR_AU * expansion;
+  const rx = aVis * (cosE - e);
+  const rz = -aVis * sqrtOneMinusE2 * sinE;
   return {
-    aX: -rx * ALPHA_CEN_FRAC_A,
-    aZ: -rz * ALPHA_CEN_FRAC_A,
-    bX: rx * ALPHA_CEN_FRAC_B,
-    bZ: rz * ALPHA_CEN_FRAC_B,
-    separationAU: ALPHA_CEN_SEMI_MAJOR_AU * (1 - e * cosE)
+    aX: -rx * fracA,
+    aZ: -rz * fracA,
+    bX: rx * fracB,
+    bZ: rz * fracB,
+    separationAU: aAU * (1 - e * cosE),
+    expansion,
+    fracA,
+    fracB
   };
 }

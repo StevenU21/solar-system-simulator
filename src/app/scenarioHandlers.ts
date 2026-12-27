@@ -1,3 +1,4 @@
+import { ALPHA_CEN_A_BODY_NAME } from '../config/catalogs';
 import {
   CameraMode,
   OrbitStatus,
@@ -16,7 +17,10 @@ import { initializePostCollisionClimate } from '../physics/climateEngine';
 import { calculateCollisionMetrics } from '../physics/collisionPhysics';
 import { launchGiantComet } from '../physics/comet';
 import { launchIntruderStar } from '../physics/intruderStar';
-import { setSolarEventMode } from '../physics/solarEvolution';
+import {
+  activateAlphaCentauriDeath,
+  setSolarEventMode
+} from '../physics/solarEvolution';
 import { applySolarEscapeImpulse } from '../physics/solarOrbit';
 import { stepSolarPlanetsPhysics } from '../physics/solarPlanetsPhysics';
 import { launchSolarStorm } from '../physics/solarStorm';
@@ -73,6 +77,7 @@ export interface CoordinatorCore {
   refreshTelemetry: () => void;
   clearExperimentHighlight: () => void;
   selectCameraMode: (mode: CameraMode) => void;
+  selectPlanet: (planetName: string | null) => void;
   rebuildBinaryOrbit: () => void;
   rebuildSolarOrbit: (au: number) => void;
   syncCraterSurfaceCoords: () => void;
@@ -80,12 +85,14 @@ export interface CoordinatorCore {
 
 export interface ScenarioHandlers {
   announceSolarPhase: (phase: SolarPhase) => void;
+  announceAlphaCentauriPhase: (phase: SolarPhase) => void;
   announcePlanetEvents: (events: ReturnType<typeof stepSolarPlanetsPhysics>) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
   handleSupernovaStepResult: (res: SupernovaStepResult) => void;
   applySolarStormView: () => void;
   startSolarDeath: () => void;
+  startAlphaCentauriDeath: () => void;
   triggerSupernova: () => void;
   launchIntruderStar: () => void;
   collapseBlackHole: () => void;
@@ -121,6 +128,14 @@ const EXPERIMENT_TRIGGER_HANDLERS: Readonly<
   solar_death: {
     apply: (core) => {
       setSolarEventMode(core.deps.state, SolarEventMode.SolarDeath);
+    }
+  },
+  alpha_centauri_death: {
+    apply: (core) => {
+      activateAlphaCentauriDeath(core.deps.state);
+    },
+    postCamera: (scenarios) => {
+      scenarios.announceAlphaCentauriPhase(SolarPhase.Subgiant);
     }
   },
   intruder_star: {
@@ -176,6 +191,18 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     } else if (phase === SolarPhase.WhiteDwarf) {
       syncSolarDistanceBounds(true);
       showToast('Enana Blanca: ahora puedes acercar la Tierra hasta 0.05 UA para probar su zona habitable.', ToastVariant.Info);
+    }
+  };
+
+  const announceAlphaCentauriPhase = (phase: SolarPhase): void => {
+    if (phase === SolarPhase.Subgiant) {
+      showToast('Alfa Centauri A entra en Subgigante: se vuelve la estrella más brillante de la noche terrestre.', ToastVariant.Info);
+    } else if (phase === SolarPhase.RedGiant) {
+      showToast('Alfa Centauri A es Gigante Roja (4.37 al): brilla como Venus en la pestaña Cielo sin afectar a la Tierra.', ToastVariant.Warn);
+    } else if (phase === SolarPhase.PlanetaryNebula) {
+      showToast('Nebulosa Planetaria de Alfa Centauri A: abre Cielo para verla abarcar ~6° (>10× la Luna llena).', ToastVariant.Info);
+    } else if (phase === SolarPhase.WhiteDwarf) {
+      showToast('Alfa Centauri A se convirtió en Enana Blanca; su órbita binaria con B quedó más amplia.', ToastVariant.Info);
     }
   };
 
@@ -309,6 +336,30 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     showToast(
       'Salto a +5,400 millones de años: el Sol agota su hidrógeno e inicia su fase final (500 a comprimidos).',
       ToastVariant.Warn
+    );
+  };
+
+  const startAlphaCentauriDeath = (): void => {
+    core.clearExperimentHighlight();
+    if (state.alphaCentauri.active) {
+      showToast('La evolución de Alfa Centauri A ya está en marcha.', ToastVariant.Info);
+      return;
+    }
+    activateAlphaCentauriDeath(state);
+    state.paused = false;
+    if (state.timeScale === TimeScale.Days || state.timeScale === TimeScale.Months) {
+      state.timeScale = TimeScale.Decades;
+    }
+    if (state.speedMultiplier < 1.5) {
+      state.speedMultiplier = 1.5;
+    }
+    syncPlayPauseButton(false);
+    syncTimeControls(state);
+    syncEventButtons(state);
+    core.refreshTelemetry();
+    showToast(
+      'Salto a +2,800 millones de años: Alfa Centauri A (1.08 M☉) agota su hidrógeno e inicia su fase final (500 a comprimidos).',
+      ToastVariant.Info
     );
   };
 
@@ -469,12 +520,14 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
 
   const scenarios: ScenarioHandlers = {
     announceSolarPhase,
+    announceAlphaCentauriPhase,
     announcePlanetEvents,
     handleEarthEngulfed,
     handleCollision,
     handleSupernovaStepResult,
     applySolarStormView,
     startSolarDeath,
+    startAlphaCentauriDeath,
     triggerSupernova: triggerSupernovaAction,
     launchIntruderStar: launchIntruderStarAction,
     collapseBlackHole,
@@ -489,6 +542,11 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     },
     applyExperimentPostCamera: (config) => {
       if (!config.trigger) {
+        return;
+      }
+      if (config.trigger.type === 'alpha_centauri_death') {
+        core.selectPlanet(ALPHA_CEN_A_BODY_NAME);
+        state.cam.targetDistance = 108;
         return;
       }
       EXPERIMENT_TRIGGER_HANDLERS[config.trigger.type].postCamera?.(scenarios);

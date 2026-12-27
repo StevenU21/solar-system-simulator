@@ -9,7 +9,10 @@ import { createInitialAsteroidImpactState } from '../physics/asteroidImpact';
 import { ICE_COMET_TOTAL_SEC } from '../physics/climateEngine';
 import { createInitialCometState } from '../physics/comet';
 import { createInitialIntruderState } from '../physics/intruderStar';
-import { createInitialSolarEvolutionState } from '../physics/solarEvolution';
+import {
+  createInitialAlphaCentauriState,
+  createInitialSolarEvolutionState
+} from '../physics/solarEvolution';
 import { createInitialSolarStormState } from '../physics/solarStorm';
 import { createInitialSupernovaState } from '../physics/supernova';
 import { createInitialSolarPlanetsState } from '../physics/solarPlanetsPhysics';
@@ -47,6 +50,7 @@ export function createInitialSimulationState(): SimulationState {
     magneticFieldEnabled: true,
     sunInitialDistanceAU: 1.0,
     sun: createInitialSolarEvolutionState(),
+    alphaCentauri: createInitialAlphaCentauriState(),
     supernova: createInitialSupernovaState(),
     intruder: createInitialIntruderState(),
     asteroidImpact: createInitialAsteroidImpactState(),

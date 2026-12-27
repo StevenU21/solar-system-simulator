@@ -45,6 +45,7 @@ export interface ControlActions {
   };
   events: {
     startSolarDeath: () => void;
+    startAlphaCentauriDeath: () => void;
     triggerSupernova: () => void;
     launchIntruderStar: () => void;
     collapseBlackHole: () => void;
@@ -574,6 +575,12 @@ export function bindControls(actions: ControlActions): () => void {
   requireElement('btn-giant-comet').addEventListener('click', () => actions.events.launchGiantComet(), {
     signal
   });
+
+  requireElement('btn-dying-alpha-cen').addEventListener(
+    'click',
+    () => actions.events.startAlphaCentauriDeath(),
+    { signal }
+  );
 
   document.querySelectorAll<HTMLButtonElement>('.event-btn').forEach((btn) => {
     btn.addEventListener(

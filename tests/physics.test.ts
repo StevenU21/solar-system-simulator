@@ -32,6 +32,7 @@ import {
 import { launchGiantComet, stepCometRK4 } from '../src/physics/comet';
 import { launchIntruderStar, stepIntruderStarRK4 } from '../src/physics/intruderStar';
 import {
+  computeAlphaCentauriOrbit,
   computePlanetInspectorTelemetry,
   computeTelemetrySnapshot,
   getHillRadiusKm,
@@ -39,9 +40,12 @@ import {
   hasActiveProtoMoon
 } from '../src/physics/orbitalMath';
 import {
+  activateAlphaCentauriDeath,
   activateBlackHoleSun,
+  ALPHA_CEN_DEATH_EPOCH_YEARS,
   setSolarEventMode,
   SOLAR_DEATH_EPOCH_YEARS,
+  stepAlphaCentauriEvolution,
   stepSolarEvolution
 } from '../src/physics/solarEvolution';
 import {
@@ -1216,6 +1220,46 @@ runTest('Regresiones de bordes: saltos, escape y tormenta cercana', () => {
   assert(
     peakImpactSoon > 0.7 && peakAuroraSoon > 0.7,
     `Intensidad tras impacto cercano debe superar 0.7 en <= 1.0 s (impact=${peakImpactSoon.toFixed(2)}, aurora=${peakAuroraSoon.toFixed(2)})`
+  );
+});
+
+runTest('Muerte de Alfa Centauri A (500 años, expansión binaria e inocuidad terrestre)', () => {
+  const state = createBaselineState(1.0);
+  const baseline = createBaselineState(1.0);
+  activateAlphaCentauriDeath(state);
+  const visited = new Set<SolarPhase>();
+  const dtDays = 182.62818;
+  for (let i = 0; i < 1000; i++) {
+    state.daysElapsed += dtDays;
+    baseline.daysElapsed += dtDays;
+    const res = stepAlphaCentauriEvolution(state, dtDays);
+    if (res.phaseChangedTo) {
+      visited.add(res.phaseChangedTo);
+    }
+    stepSolarOrbitRK4(state, dtDays);
+    stepClimateAndLife(state, dtDays, true);
+    stepSolarOrbitRK4(baseline, dtDays);
+    stepClimateAndLife(baseline, dtDays, true);
+  }
+  const ac = state.alphaCentauri;
+  const orbit = computeAlphaCentauriOrbit(state.daysElapsed, ac.massSolar);
+  assert(
+    visited.has(SolarPhase.Subgiant) &&
+      visited.has(SolarPhase.RedGiant) &&
+      visited.has(SolarPhase.PlanetaryNebula) &&
+      visited.has(SolarPhase.WhiteDwarf),
+    'Alfa Centauri A debe recorrer Subgigante, Gigante Roja, Nebulosa Planetaria y Enana Blanca'
+  );
+  assert(
+    ac.epochYearOffset === ALPHA_CEN_DEATH_EPOCH_YEARS,
+    'Alfa Centauri A debe establecer su época futura al iniciar su evolución'
+  );
+  assert(ac.massSolar < 0.65, `Masa final esperada < 0.65 M☉, obtenida ${ac.massSolar.toFixed(3)}`);
+  assert(orbit.expansion > 1.25, `La órbita binaria debe expandirse > 1.25×, obtenido ${orbit.expansion.toFixed(3)}`);
+  assert(
+    Math.abs(state.climate.tempC - baseline.climate.tempC) < 1e-9 &&
+      Math.abs(state.solar.rAU - baseline.solar.rAU) < 1e-9,
+    `La Tierra no debe verse afectada respecto al baseline (ΔT=${(state.climate.tempC - baseline.climate.tempC).toExponential(2)}, Δr=${(state.solar.rAU - baseline.solar.rAU).toExponential(2)})`
   );
 });
 

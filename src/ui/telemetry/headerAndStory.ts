@@ -580,6 +580,12 @@ export function renderHeaderHud(
     const wholeYear = Math.floor(futureYear);
     const dayOfYear = Math.floor((futureYear - wholeYear) * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
     hdrTime.textContent = `Año +${wholeYear.toLocaleString('es')} · Día ${dayOfYear}`;
+  } else if (state.alphaCentauri.epochYearOffset > 0) {
+    const futureYear =
+      state.alphaCentauri.epochYearOffset + state.alphaCentauri.elapsedYears;
+    const wholeYear = Math.floor(futureYear);
+    const dayOfYear = Math.floor((futureYear - wholeYear) * PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS);
+    hdrTime.textContent = `Año +${wholeYear.toLocaleString('es')} · Día ${dayOfYear}`;
   } else {
     hdrTime.textContent =
       `Día ${Math.floor(state.daysElapsed).toLocaleString('es')} · Año ${telemetry.yearsElapsed.toFixed(1)}`;

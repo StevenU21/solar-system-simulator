@@ -86,6 +86,7 @@ export type { CoordinatorDeps } from './scenarioHandlers';
 export interface SimulationCoordinator {
   refreshTelemetry: () => void;
   announceSolarPhase: (phase: SolarPhase) => void;
+  announceAlphaCentauriPhase: (phase: SolarPhase) => void;
   announcePlanetEvents: (events: ReturnType<typeof stepSolarPlanetsPhysics>) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
@@ -164,9 +165,9 @@ export function createSimulationCoordinator(
         const p = sceneCtx.deepSpace.alphaCenBarycenterPos;
         state.cam.yaw = Math.atan2(p.x, p.z) + 0.35;
         state.cam.pitch = 0.36;
-        state.cam.targetDistance = 58;
+        state.cam.targetDistance = 96;
       } else {
-        state.cam.targetDistance = Math.min(state.cam.targetDistance, 42);
+        state.cam.targetDistance = Math.min(state.cam.targetDistance, 56);
       }
       refreshTelemetry();
       showToast(
@@ -269,6 +270,7 @@ export function createSimulationCoordinator(
     refreshTelemetry,
     clearExperimentHighlight,
     selectCameraMode,
+    selectPlanet,
     rebuildBinaryOrbit,
     rebuildSolarOrbit,
     syncCraterSurfaceCoords
@@ -471,6 +473,7 @@ export function createSimulationCoordinator(
 
     events: {
       startSolarDeath: resolvedScenarios.startSolarDeath,
+      startAlphaCentauriDeath: resolvedScenarios.startAlphaCentauriDeath,
       triggerSupernova: resolvedScenarios.triggerSupernova,
       launchIntruderStar: resolvedScenarios.launchIntruderStar,
       collapseBlackHole: resolvedScenarios.collapseBlackHole,
@@ -608,6 +611,7 @@ export function createSimulationCoordinator(
   return {
     refreshTelemetry,
     announceSolarPhase: resolvedScenarios.announceSolarPhase,
+    announceAlphaCentauriPhase: resolvedScenarios.announceAlphaCentauriPhase,
     announcePlanetEvents: resolvedScenarios.announcePlanetEvents,
     handleEarthEngulfed: resolvedScenarios.handleEarthEngulfed,
     handleCollision: resolvedScenarios.handleCollision,

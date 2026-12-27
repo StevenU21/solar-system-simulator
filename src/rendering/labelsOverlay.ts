@@ -469,9 +469,19 @@ export function updateLabelsOverlay(
   }
 
   if (isDistantStar || (isSolar && dist >= 750)) {
-    overlay.alphaCenAText.textContent = isDistantStar
-      ? 'Alfa Centauri A'
-      : 'Alfa Centauri A+B · 4.37 al';
+    const alphaActive =
+      state.alphaCentauri.active &&
+      state.alphaCentauri.phase !== SolarPhase.MainSequence;
+    if (alphaActive) {
+      const phaseLbl = getSolarPhaseLabel(state.alphaCentauri.phase);
+      overlay.alphaCenAText.textContent = isDistantStar
+        ? `Alfa Centauri A · ${phaseLbl}`
+        : `Alfa Centauri · ${phaseLbl} (4.37 al)`;
+    } else {
+      overlay.alphaCenAText.textContent = isDistantStar
+        ? 'Alfa Centauri A'
+        : 'Alfa Centauri A+B · 4.37 al';
+    }
     overlay.alphaCenAText.className = isAlphaAFocused
       ? 'text-[10px] font-mono-tech font-semibold text-[#f4b860] tracking-wider uppercase'
       : 'text-[10px] font-mono-tech text-amber-100/90 tracking-wider uppercase';
@@ -482,7 +492,7 @@ export function updateLabelsOverlay(
       ctx.camera,
       width,
       height,
-      isDistantStar ? 9.5 : 65
+      isDistantStar ? 5.2 * state.alphaCentauri.visualScale + 3.2 : 65
     );
   } else {
     overlay.alphaCenA.style.display = 'none';
@@ -499,7 +509,7 @@ export function updateLabelsOverlay(
       ctx.camera,
       width,
       height,
-      8.2
+      6.8
     );
   } else {
     overlay.alphaCenB.style.display = 'none';

@@ -65,5 +65,6 @@ export enum CollisionRegime {
   RegionalMelt = 'regional_melt',
   GlobalMagma = 'global_magma',
   GiantSynestia = 'giant_synestia',
-  CatastrophicDisruption = 'catastrophic_disruption'
+  CatastrophicDisruption = 'catastrophic_disruption',
+  RocheDisintegration = 'roche_disintegration'
 }

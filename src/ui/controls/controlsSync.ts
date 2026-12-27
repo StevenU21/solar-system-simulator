@@ -11,6 +11,7 @@ import { getEarthRotationPeriodHours } from '../../physics/orbitalMath';
 import {
   CameraMode,
   ClimateScenario,
+  OrbitStatus,
   SolarPhase,
   TelemetryTab
 } from '../../config/enums';
@@ -133,6 +134,39 @@ export function syncMoonDistanceUI(distanceDL: number): void {
 export function syncMoonMassUI(massMultiplier: number): void {
   requireElement<HTMLInputElement>('moon-mass-slider').value = massMultiplier.toFixed(2);
   requireElement('moon-mass-val').textContent = `${massMultiplier.toFixed(1)}× Luna`;
+}
+
+export function syncMoonControlsLock(state: SimulationState): void {
+  const locked = state.status === OrbitStatus.Collided || state.solar.engulfed;
+  const distSlider = requireElement<HTMLInputElement>('dist-slider');
+  const massSlider = requireElement<HTMLInputElement>('moon-mass-slider');
+  const collBtn = requireElement<HTMLButtonElement>('btn-collision-course');
+
+  distSlider.disabled = locked;
+  massSlider.disabled = locked;
+  collBtn.disabled = locked;
+
+  distSlider.classList.toggle('opacity-45', locked);
+  distSlider.classList.toggle('cursor-not-allowed', locked);
+  massSlider.classList.toggle('opacity-45', locked);
+  massSlider.classList.toggle('cursor-not-allowed', locked);
+  collBtn.classList.toggle('opacity-45', locked);
+  collBtn.classList.toggle('cursor-not-allowed', locked);
+
+  document.querySelectorAll<HTMLButtonElement>('.dist-preset').forEach((btn) => {
+    btn.disabled = locked;
+    btn.classList.toggle('opacity-45', locked);
+    btn.classList.toggle('cursor-not-allowed', locked);
+  });
+
+  const label = collBtn.querySelector('span');
+  if (label) {
+    label.textContent = state.solar.engulfed
+      ? 'Sistema engullido'
+      : state.status === OrbitStatus.Collided
+        ? 'Luna destruida (Restaurar)'
+        : 'Rumbo de Colisión';
+  }
 }
 
 export function syncSunDistanceUI(au: number): void {

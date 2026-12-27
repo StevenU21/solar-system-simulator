@@ -61,6 +61,7 @@ import {
   syncEarthProtectionButtons,
   syncLabelsButton,
   syncMobileFocusUI,
+  syncMoonControlsLock,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
@@ -91,6 +92,7 @@ export interface SimulationCoordinator {
   announcePlanetEvents: (events: ReturnType<typeof stepSolarPlanetsPhysics>) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
+  handleRocheDisintegration: (orbitalVelocityKmPerDay: number) => void;
   handleSupernovaStepResult: (res: SupernovaStepResult) => void;
   syncCraterSurfaceCoords: () => void;
   rebuildSolarOrbit: (au: number) => void;
@@ -330,6 +332,17 @@ export function createSimulationCoordinator(
 
     moon: {
       changeDistance: (distanceDL) => {
+        if (state.status === OrbitStatus.Collided || state.solar.engulfed) {
+          syncMoonDistanceUI(state.initialDistanceDL);
+          syncMoonMassUI(state.moonMassMultiplier);
+          syncMoonControlsLock(state);
+          showToast(
+            'La Luna ya fue destruida. Pulsa Restaurar para reiniciar el sistema.',
+            ToastVariant.Warn,
+            'moon_destroyed_lock'
+          );
+          return;
+        }
         clearExperimentHighlight();
         state.initialDistanceDL = distanceDL;
         syncMoonDistanceUI(distanceDL);
@@ -337,6 +350,17 @@ export function createSimulationCoordinator(
         refreshTelemetry();
       },
       changeMass: (massMultiplier) => {
+        if (state.status === OrbitStatus.Collided || state.solar.engulfed) {
+          syncMoonDistanceUI(state.initialDistanceDL);
+          syncMoonMassUI(state.moonMassMultiplier);
+          syncMoonControlsLock(state);
+          showToast(
+            'La Luna ya fue destruida. Pulsa Restaurar para reiniciar el sistema.',
+            ToastVariant.Warn,
+            'moon_destroyed_lock'
+          );
+          return;
+        }
         clearExperimentHighlight();
         state.moonMassMultiplier = massMultiplier;
         state.moonRadiusMultiplier = Math.pow(massMultiplier, 0.305);
@@ -347,10 +371,18 @@ export function createSimulationCoordinator(
         refreshTelemetry();
       },
       launchCollisionCourse: () => {
-        clearExperimentHighlight();
-        if (state.status === OrbitStatus.Collided) {
-          rebuildBinaryOrbit();
+        if (state.status === OrbitStatus.Collided || state.solar.engulfed) {
+          syncMoonDistanceUI(state.initialDistanceDL);
+          syncMoonMassUI(state.moonMassMultiplier);
+          syncMoonControlsLock(state);
+          showToast(
+            'La Luna ya fue destruida. Pulsa Restaurar para reiniciar el sistema.',
+            ToastVariant.Warn,
+            'moon_destroyed_lock'
+          );
+          return;
         }
+        clearExperimentHighlight();
         setCollisionCourseVelocity(state);
         state.paused = false;
         syncPlayPauseButton(false);
@@ -627,6 +659,7 @@ export function createSimulationCoordinator(
     announcePlanetEvents: resolvedScenarios.announcePlanetEvents,
     handleEarthEngulfed: resolvedScenarios.handleEarthEngulfed,
     handleCollision: resolvedScenarios.handleCollision,
+    handleRocheDisintegration: resolvedScenarios.handleRocheDisintegration,
     handleSupernovaStepResult: resolvedScenarios.handleSupernovaStepResult,
     syncCraterSurfaceCoords,
     rebuildSolarOrbit,

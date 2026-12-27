@@ -158,60 +158,82 @@ export function createRocheTidalVisuals(
       }
       binormal.crossVectors(dir, tangent).normalize();
 
+      const breakup = Math.max(0, Math.min(1, state.rocheBreakupProgress));
       const moonVisR = VISUAL_SCALES.MOON_VISUAL_RADIUS * state.moonRadiusMultiplier;
       const earthVisR = VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius;
-      const innerLen = Math.max(moonVisR * 0.9, (dist - earthVisR * 0.88) * (0.42 + 0.58 * stress));
-      const outerLen = Math.max(moonVisR * 0.7, moonVisR * (1.2 + 2.4 * stress));
-      const curveAmp = moonVisR * (0.45 + 1.35 * stress);
-      const thicknessBase = moonVisR * (0.28 + 0.65 * stress);
+      const innerLen = Math.max(
+        moonVisR * 1.1,
+        (dist - earthVisR * 0.72) * (0.45 + 0.55 * stress) + dist * breakup * 0.68
+      );
+      const outerLen = Math.max(
+        moonVisR * 0.85,
+        moonVisR * (1.2 + 2.4 * stress + 2.8 * breakup)
+      );
+      const curveAmp = moonVisR * (0.55 + 1.45 * stress + 2.6 * breakup);
+      const thicknessBase = moonVisR * (0.28 + 0.62 * stress + 0.48 * breakup);
 
+      const orbitCenterR = Math.max(earthVisR * 1.42, dist * 0.96);
+      const moonAngle = Math.atan2(moonPos.z - earthPos.z, moonPos.x - earthPos.x);
       const posAttr = particleGeo.getAttribute('position') as THREE.BufferAttribute;
       const colAttr = particleGeo.getAttribute('color') as THREE.BufferAttribute;
       const pArr = posAttr.array as Float32Array;
       const cArr = colAttr.array as Float32Array;
 
       for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const u = (pPhases[i] + animTime * pSpeeds[i] * (0.65 + stress * 0.95)) % 1;
+        const u = (pPhases[i] + animTime * pSpeeds[i] * (0.65 + stress * 0.95 + breakup * 0.4)) % 1;
         const isInner = pArms[i] === 1;
         const reach = isInner ? u * innerLen : -u * outerLen;
         const lateral =
           (isInner ? 1 : -1) * curveAmp * Math.pow(u, 1.45) +
           Math.cos(pSpreadAngles[i]) * thicknessBase * pSpreadFactors[i] * (0.35 + u * 0.9);
         const vertical =
-          Math.sin(pSpreadAngles[i]) * thicknessBase * pSpreadFactors[i] * 0.45 * (0.4 + u * 0.7);
-        const startOffset = isInner ? moonVisR * 0.72 : -moonVisR * 0.72;
+          Math.sin(pSpreadAngles[i]) * thicknessBase * pSpreadFactors[i] * 0.42 * (0.4 + u * 0.7);
+        const startOffset = isInner ? moonVisR * 0.65 : -moonVisR * 0.65;
 
-        const px =
+        const baseX =
           moonPos.x +
           dir.x * (startOffset + reach) +
           tangent.x * lateral +
           binormal.x * vertical;
-        const py =
+        const baseY =
           moonPos.y +
           dir.y * (startOffset + reach) +
           tangent.y * lateral +
           binormal.y * vertical;
-        const pz =
+        const baseZ =
           moonPos.z +
           dir.z * (startOffset + reach) +
           tangent.z * lateral +
           binormal.z * vertical;
 
-        pArr[i * 3] = px;
-        pArr[i * 3 + 1] = py;
-        pArr[i * 3 + 2] = pz;
+        const wrapBlend = isInner ? breakup * Math.min(1, u * 1.35) * 0.85 : 0;
+        const arcAngle = moonAngle + (0.2 + u * (1.2 + 2.4 * breakup));
+        const arcR =
+          orbitCenterR +
+          (isInner ? -0.18 : 0.18) * dist +
+          Math.cos(pSpreadAngles[i]) * thicknessBase * pSpreadFactors[i] * 0.7;
+        const arcX = earthPos.x + Math.cos(arcAngle) * arcR;
+        const arcY = earthPos.y + vertical * 0.45;
+        const arcZ = earthPos.z + Math.sin(arcAngle) * arcR;
 
-        const heat = Math.min(1, stress * (0.45 + 0.55 * (1 - u * 0.5)));
+        pArr[i * 3] = baseX + (arcX - baseX) * wrapBlend;
+        pArr[i * 3 + 1] = baseY + (arcY - baseY) * wrapBlend;
+        pArr[i * 3 + 2] = baseZ + (arcZ - baseZ) * wrapBlend;
+
+        const heat = Math.min(0.75, stress * (0.32 + 0.42 * (1 - u * 0.55)));
         cArr[i * 3] = coolCol.r + (hotCol.r - coolCol.r) * heat;
         cArr[i * 3 + 1] = coolCol.g + (hotCol.g - coolCol.g) * heat;
         cArr[i * 3 + 2] = coolCol.b + (hotCol.b - coolCol.b) * heat;
       }
       posAttr.needsUpdate = true;
       colAttr.needsUpdate = true;
-      particleMat.opacity = Math.min(0.95, 0.25 + stress * 0.7);
-      particleMat.size = 0.24 + 0.22 * stress * Math.min(1.8, state.moonRadiusMultiplier);
+      particleMat.opacity = Math.min(0.95, 0.28 + stress * 0.52 + breakup * 0.2);
+      particleMat.size = 0.24 + 0.2 * stress * Math.min(1.8, state.moonRadiusMultiplier);
 
-      const activeChunkCount = Math.max(4, Math.round(CHUNK_COUNT * stress));
+      const activeChunkCount = Math.max(
+        5,
+        Math.round(CHUNK_COUNT * Math.min(1, stress * 0.75 + breakup * 0.45))
+      );
       for (let i = 0; i < chunks.length; i++) {
         const chunk = chunks[i];
         if (i >= activeChunkCount) {
@@ -219,40 +241,54 @@ export function createRocheTidalVisuals(
           continue;
         }
         chunk.mesh.visible = true;
-        const u = (chunk.phase + animTime * chunk.speed * (0.6 + stress * 0.9)) % 1;
+        const u = (chunk.phase + animTime * chunk.speed * (0.6 + stress * 0.9 + breakup * 0.35)) % 1;
         const reach = chunk.isInnerArm ? u * innerLen : -u * outerLen;
-        const startOffset = chunk.isInnerArm ? moonVisR * 0.75 : -moonVisR * 0.75;
+        const startOffset = chunk.isInnerArm ? moonVisR * 0.68 : -moonVisR * 0.68;
         const lateral =
           (chunk.isInnerArm ? 1 : -1) * curveAmp * Math.pow(u, 1.45) +
           Math.cos(chunk.spreadAngle) * thicknessBase * chunk.spreadFactor * (0.25 + u * 0.75);
         const vertical =
-          Math.sin(chunk.spreadAngle) * thicknessBase * chunk.spreadFactor * 0.4 * (0.35 + u * 0.6);
+          Math.sin(chunk.spreadAngle) * thicknessBase * chunk.spreadFactor * 0.38 * (0.35 + u * 0.6);
+
+        const baseX =
+          moonPos.x +
+          dir.x * (startOffset + reach) +
+          tangent.x * lateral +
+          binormal.x * vertical;
+        const baseY =
+          moonPos.y +
+          dir.y * (startOffset + reach) +
+          tangent.y * lateral +
+          binormal.y * vertical;
+        const baseZ =
+          moonPos.z +
+          dir.z * (startOffset + reach) +
+          tangent.z * lateral +
+          binormal.z * vertical;
+
+        const wrapBlend = chunk.isInnerArm ? breakup * Math.min(1, u * 1.35) * 0.85 : 0;
+        const arcAngle = moonAngle + (0.2 + u * (1.2 + 2.4 * breakup));
+        const arcR =
+          orbitCenterR -
+          0.16 * dist +
+          Math.cos(chunk.spreadAngle) * thicknessBase * chunk.spreadFactor * 0.65;
 
         chunk.mesh.position.set(
-          moonPos.x +
-            dir.x * (startOffset + reach) +
-            tangent.x * lateral +
-            binormal.x * vertical,
-          moonPos.y +
-            dir.y * (startOffset + reach) +
-            tangent.y * lateral +
-            binormal.y * vertical,
-          moonPos.z +
-            dir.z * (startOffset + reach) +
-            tangent.z * lateral +
-            binormal.z * vertical
+          baseX + (earthPos.x + Math.cos(arcAngle) * arcR - baseX) * wrapBlend,
+          baseY + (earthPos.y + vertical * 0.4 - baseY) * wrapBlend,
+          baseZ + (earthPos.z + Math.sin(arcAngle) * arcR - baseZ) * wrapBlend
         );
         const scale =
           chunk.baseScale *
-          (0.65 + 0.55 * stress) *
+          (0.65 + 0.5 * stress + 0.3 * breakup) *
           Math.min(1.6, 0.65 + state.moonRadiusMultiplier * 0.35) *
           (1 - u * 0.35);
         chunk.mesh.scale.setScalar(scale);
         chunk.mesh.rotation.x += chunk.rotSpeed.x * dtSec;
         chunk.mesh.rotation.y += chunk.rotSpeed.y * dtSec;
         chunk.mesh.rotation.z += chunk.rotSpeed.z * dtSec;
-        chunk.mesh.material.color.copy(coolCol).lerp(hotCol, stress * 0.65);
-        chunk.mesh.material.emissiveIntensity = stress * 0.75 * (1 - u * 0.3);
+        chunk.mesh.material.color.copy(coolCol).lerp(hotCol, stress * 0.42);
+        chunk.mesh.material.emissiveIntensity = stress * 0.45 * (1 - u * 0.3);
       }
     },
     clear: setHidden,

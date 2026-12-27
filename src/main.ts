@@ -69,6 +69,7 @@ import {
   syncEventButtons,
   syncLabelsButton,
   syncMobileFocusUI,
+  syncMoonControlsLock,
   syncMoonDistanceUI,
   syncMoonMassUI,
   syncOrbitLinesUI,
@@ -203,7 +204,8 @@ function bootstrap(): () => void {
         state,
         hillDt,
         dtDays / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS,
-        coordinator.handleCollision
+        coordinator.handleCollision,
+        coordinator.handleRocheDisintegration
       );
 
       sceneCtx.earthMesh.getWorldPosition(earthWorldScratch);
@@ -335,6 +337,7 @@ function bootstrap(): () => void {
   syncTimeControls(state);
   syncMoonDistanceUI(state.initialDistanceDL);
   syncMoonMassUI(state.moonMassMultiplier);
+  syncMoonControlsLock(state);
   syncPhysicsSliders(state);
   syncEarthScale(sceneCtx, state);
   coordinator.rebuildBinaryOrbit();

@@ -198,6 +198,111 @@ export function calculateCollisionMetrics(
   };
 }
 
+export function calculateRocheDisintegrationMetrics(
+  state: SimulationState,
+  orbitalVelocityKmPerDay: number
+): CollisionMetrics {
+  const m1Kg = state.earthMass * PHYSICS_CONSTANTS.EARTH_MASS_KG;
+  const moonMassEarth =
+    PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES * state.moonMassMultiplier;
+  const m2Kg = moonMassEarth * PHYSICS_CONSTANTS.EARTH_MASS_KG;
+  const totalMassKg = m1Kg + m2Kg;
+  const reducedMassKg = (m1Kg * m2Kg) / totalMassKg;
+
+  const r1Meters = state.earthRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM * 1000;
+  const r2Meters =
+    PHYSICS_CONSTANTS.MOON_RADIUS_KM * state.moonRadiusMultiplier * 1000;
+  const effRadiusMeters = Math.cbrt(
+    r1Meters * r1Meters * r1Meters + r2Meters * r2Meters * r2Meters
+  );
+  const bindingEnergyJ =
+    (0.6 *
+      PHYSICS_CONSTANTS.GRAVITATIONAL_CONSTANT_SI *
+      totalMassKg *
+      totalMassKg) /
+    Math.max(1e6, effRadiusMeters);
+
+  const impactVelocityKmS = Math.max(
+    1.5,
+    (orbitalVelocityKmPerDay * 1000) / 86400 / 1000
+  );
+  const impactVelocityMS = impactVelocityKmS * 1000;
+  const equivDirectEnergy = 0.5 * reducedMassKg * impactVelocityMS * impactVelocityMS;
+  const energyJoules = Math.max(1e26, equivDirectEnergy * 0.15);
+  const energyToBindingRatio = energyJoules / Math.max(1, bindingEnergyJ);
+  const massRatio = m2Kg / m1Kg;
+
+  const earthGravityRel =
+    state.earthMass / Math.max(0.01, state.earthRadius * state.earthRadius);
+  const initialTempC = Math.round(
+    clamp(
+      95 +
+        (210 * Math.pow(massRatio / 0.0123, 0.55)) /
+          Math.pow(Math.max(0.4, state.earthMass), 0.35),
+      90,
+      950
+    )
+  );
+  const coolingScale = clamp(
+    0.38 * Math.pow(Math.max(0.2, massRatio / 0.0123), 0.3),
+    0.28,
+    1.1
+  );
+  const atmoRetentionFactor = clamp(
+    1.05 / (1 + (Math.max(0, massRatio - 0.1) * 1.2) / Math.max(0.2, earthGravityRel)),
+    0.35,
+    1.15
+  );
+  const waterSurvivalFactor = clamp(
+    0.95 - Math.max(0, initialTempC - 260) / 1400,
+    0.45,
+    1.0
+  );
+  const debrisMassScale = clamp(
+    1.35 * Math.pow(state.moonMassMultiplier, 0.35),
+    0.75,
+    2.4
+  );
+  const escapeFraction = 0.05;
+  const protoMoonMassRatio = clamp(
+    (0.26 * state.moonMassMultiplier) / Math.pow(Math.max(0.45, state.earthMass), 0.25),
+    0.06,
+    2.0
+  );
+  const protoMoonRadiusRatio = Math.pow(protoMoonMassRatio / 0.18, 0.305) * 0.58;
+  const accretedMassEarth = moonMassEarth * 0.2;
+  const spinBoostFactor = 1 + Math.min(0.8, massRatio * 8.0);
+  const rocheLimitKm = getFluidRocheLimitKm(state);
+
+  return {
+    impactVelocityKmS,
+    energyJoules,
+    chicxulubEquivalent: energyJoules / PHYSICS_CONSTANTS.CHICXULUB_IMPACT_JOULES,
+    regime: CollisionRegime.RocheDisintegration,
+    energyToBindingRatio,
+    massRatio,
+    impactObliquity: 0.92,
+    rocheLimitKm,
+    initialTempC,
+    coolingScale,
+    atmoRetentionFactor,
+    waterSurvivalFactor,
+    debrisMassScale,
+    protoMoonMassRatio,
+    protoMoonRadiusRatio,
+    escapeFraction,
+    accretedMassEarth,
+    spinBoostFactor,
+    timer: 0,
+    shake: 0.55,
+    postCollisionYears: 0,
+    protoMoonProgress: 0,
+    protoMoonAngleRad: -1.15,
+    ringRemaining: 1.0,
+    bioRecovery: 0
+  };
+}
+
 export function applyPostCollisionBodyChanges(
   state: SimulationState,
   metrics: CollisionMetrics

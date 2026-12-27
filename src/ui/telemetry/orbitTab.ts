@@ -7,7 +7,8 @@ const REGIME_LABELS: Readonly<Record<CollisionRegime, string>> = Object.freeze({
   [CollisionRegime.RegionalMelt]: 'Fusión Regional (Absorbido)',
   [CollisionRegime.GlobalMagma]: 'Impacto Lunar · Magma Global',
   [CollisionRegime.GiantSynestia]: 'Impacto Gigante (Tipo Theia)',
-  [CollisionRegime.CatastrophicDisruption]: 'Disrupción Catastrófica'
+  [CollisionRegime.CatastrophicDisruption]: 'Disrupción Catastrófica',
+  [CollisionRegime.RocheDisintegration]: 'Desintegración de Roche'
 });
 
 export function renderOrbitTab(
@@ -68,10 +69,17 @@ export function renderOrbitTab(
       } else if (coll.regime === CollisionRegime.CatastrophicDisruption) {
         collDesc.textContent =
           'La energía rivaliza con el enlace gravitacional: gran fracción de masa y volátiles escapa al espacio en una nube caótica.';
+      } else if (coll.regime === CollisionRegime.RocheDisintegration) {
+        collDesc.textContent =
+          'La marea fragmentó la Luna en órbita generando una intensa lluvia de meteoros y un anillo denso.';
       } else {
         collDesc.textContent =
           'La Tierra sigue en su órbita solar como océano de magma bajo un anillo caliente recién formado.';
       }
+    } else if (coll.regime === CollisionRegime.RocheDisintegration && state.climate.lifeProb < 15) {
+      collDesc.textContent = hasSatellite
+        ? 'La Luna desintegrada dejó un anillo planetario denso y una Proto-Luna orbitando fuera del límite de Roche sin fundir el planeta.'
+        : 'La Luna se desintegró en un anillo denso tipo Saturno; el borde interior produce lluvia caliente sin formar un océano de magma.';
     } else if (state.climate.lifeProb >= 15) {
       collDesc.textContent = hasSatellite
         ? 'El anillo residual se disipa lentamente mientras la Proto-Luna se aleja por fricción de marea y estabiliza el eje.'

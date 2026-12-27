@@ -159,7 +159,8 @@ export function advanceBinaryHillStep(
   state: SimulationState,
   hillDtDays: number,
   secularYears: number,
-  handleCollision: (impactVelocityKmPerDay: number) => void
+  handleCollision: (impactVelocityKmPerDay: number) => void,
+  handleRocheDisintegration?: (orbitalVelocityKmPerDay: number) => void
 ): void {
   if (state.solar.engulfed || state.status === OrbitStatus.Collided) {
     return;
@@ -168,6 +169,12 @@ export function advanceBinaryHillStep(
   const hillResult = stepBinaryHillRK4(state, hillDtDays);
   if (hillResult.collided) {
     handleCollision(hillResult.impactVelocityKmPerDay);
+  } else if (hillResult.rocheDisintegrated) {
+    if (handleRocheDisintegration) {
+      handleRocheDisintegration(hillResult.impactVelocityKmPerDay);
+    } else {
+      handleCollision(hillResult.impactVelocityKmPerDay);
+    }
   } else if (hillResult.rupturedNow) {
     showToast('La Luna escapó de la Esfera de Hill.', ToastVariant.Danger);
   }

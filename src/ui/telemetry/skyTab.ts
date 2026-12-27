@@ -96,7 +96,7 @@ const SKY_DESC_RULES: readonly SkyDescRule[] = Object.freeze([
       ctx.state.status !== OrbitStatus.Ruptured &&
       ctx.telemetry.rocheDisruptionIntensity > 0.08,
     render: (ctx) =>
-      `Límite de Roche superado (${Math.round(ctx.telemetry.rocheDisruptionIntensity * 100)}%): las fuerzas de marea están desgarrando la Luna en chorros de escombros antes del impacto.`
+      `Límite de Roche superado (marea ${Math.round(ctx.telemetry.rocheDisruptionIntensity * 100)}%, desintegración ${Math.round(ctx.state.rocheBreakupProgress * 100)}%): la Luna se fragmenta en chorros de escombros.`
   },
   {
     when: (ctx) =>

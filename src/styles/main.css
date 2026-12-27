@@ -150,6 +150,10 @@ button, select, input, a, #labels-overlay {
 }
 
 @media (max-width: 1023px) {
+    body.mobile-sheet-open #mobile-cam-rail {
+        display: none;
+    }
+
     #left-panel,
     #right-panel,
     #mobile-bodies-sheet {
@@ -214,6 +218,18 @@ button, select, input, a, #labels-overlay {
         top: calc(0.35rem + env(safe-area-inset-top)) !important;
         left: calc(0.625rem + env(safe-area-inset-left));
         right: calc(0.625rem + env(safe-area-inset-right));
+    }
+
+    #mobile-cam-rail {
+        top: calc(2.75rem + env(safe-area-inset-top)) !important;
+        right: calc(0.625rem + env(safe-area-inset-right)) !important;
+        padding: 0.2rem;
+        gap: 0.2rem;
+    }
+
+    #mobile-cam-rail .cam-btn,
+    #mobile-cam-rail #mobile-btn-lock-sun {
+        padding: 0.22rem 0.15rem;
     }
 
     #toast-container {
@@ -405,35 +421,24 @@ button, select, input, a, #labels-overlay {
     }
 
     #mobile-bodies-sections {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        padding: 0.5rem 0.75rem;
-        gap: 0.5rem 0.9rem;
-        align-items: start;
+        padding: 0.55rem 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
     }
 
     #mobile-bodies-sections > * {
         margin-top: 0 !important;
     }
 
-    .mobile-bodies-astro-section {
-        grid-column: 1 / -1;
-    }
-
     #mobile-bodies-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 0.35rem;
+        gap: 0.4rem;
     }
 
     #mobile-bodies-grid button {
-        padding: 0.42rem 0.35rem;
+        padding: 0.45rem 0.35rem;
         font-size: 10.5px;
-    }
-
-    #mobile-bodies-sheet .cam-btn,
-    #mobile-btn-lock-sun {
-        padding-block: 0.4rem;
-        font-size: 9.5px;
     }
 
     #mobile-btn-labels,

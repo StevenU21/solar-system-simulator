@@ -150,11 +150,11 @@ export function syncSolarDistanceBounds(isWhiteDwarf: boolean): void {
 export function syncCameraButtons(mode: CameraMode): void {
   document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
     const isActive = btn.dataset.cam === mode;
-    const inMobileSheet = btn.closest('#mobile-bodies-sheet') !== null;
-    if (inMobileSheet) {
+    const inMobileRail = btn.closest('#mobile-cam-rail') !== null;
+    if (inMobileRail) {
       btn.className = isActive
-        ? 'cam-btn py-2 px-1 rounded-xl text-[10px] font-semibold text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex flex-col items-center justify-center gap-1'
-        : 'cam-btn py-2 px-1 rounded-xl text-[10px] font-medium text-slate-300 bg-blue-300/[0.06] border border-blue-200/12 transition flex flex-col items-center justify-center gap-1';
+        ? 'cam-btn w-11 py-1 rounded-lg text-[8.5px] font-semibold text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex flex-col items-center justify-center gap-0.5'
+        : 'cam-btn w-11 py-1 rounded-lg text-[8.5px] font-medium text-slate-300 border border-transparent transition flex flex-col items-center justify-center gap-0.5';
     } else {
       btn.className = isActive
         ? 'cam-btn px-2 py-1 rounded-lg text-[11px] font-medium text-slate-100 bg-[#5eb8ff]/15 border border-[#5eb8ff]/45 transition flex items-center gap-1.5'
@@ -190,8 +190,8 @@ export function syncSunLockButton(locked: boolean): void {
     : 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-blue-300/10 border border-transparent transition flex items-center gap-1.5';
   const mobileBtn = requireElement('mobile-btn-lock-sun');
   mobileBtn.className = locked
-    ? 'py-2 px-1 rounded-xl text-[10px] font-semibold text-[#f4b860] bg-[#f4b860]/15 border border-[#f4b860]/45 transition flex flex-col items-center justify-center gap-1'
-    : 'py-2 px-1 rounded-xl text-[10px] font-medium text-slate-300 bg-blue-300/[0.06] border border-blue-200/12 transition flex flex-col items-center justify-center gap-1';
+    ? 'w-11 py-1 rounded-lg text-[8.5px] font-semibold text-[#f4b860] bg-[#f4b860]/15 border border-[#f4b860]/45 transition flex flex-col items-center justify-center gap-0.5'
+    : 'w-11 py-1 rounded-lg text-[8.5px] font-medium text-slate-300 border border-transparent transition flex flex-col items-center justify-center gap-0.5';
 }
 
 export function syncPerfButton(visible: boolean): void {

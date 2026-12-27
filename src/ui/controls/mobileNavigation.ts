@@ -166,6 +166,7 @@ export function bindMobileNavigation(
   const leftPanel = requireElement('left-panel');
   const rightPanel = requireElement('right-panel');
   const bodiesSheet = requireElement('mobile-bodies-sheet');
+  const camRail = requireElement('mobile-cam-rail');
   const backdrop = requireElement('mobile-sheet-backdrop');
   const bottomChrome = requireElement('mobile-bottom-chrome');
   const navExplore = requireElement('mobile-nav-explore');
@@ -234,6 +235,8 @@ export function bindMobileNavigation(
     chromeHidden = hidden;
     bottomChrome.classList.toggle('hidden', hidden);
     bottomChrome.classList.toggle('flex', !hidden);
+    camRail.classList.toggle('hidden', hidden);
+    camRail.classList.toggle('flex', !hidden);
     hudBtn.classList.toggle('text-[#5eb8ff]', hidden);
     hudBtn.classList.toggle('text-slate-200', !hidden);
     setNativeStatusBarVisible(!hidden);
@@ -373,15 +376,21 @@ export function bindMobileNavigation(
     { signal }
   );
 
-  bodiesSheet.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
-    btn.addEventListener('click', closeSheets, { signal });
+  camRail.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
+    btn.addEventListener(
+      'click',
+      () => {
+        triggerHapticLight();
+      },
+      { signal }
+    );
   });
 
   requireElement('mobile-btn-lock-sun').addEventListener(
     'click',
     () => {
+      triggerHapticLight();
       actions.viewport.toggleSunLock();
-      closeSheets();
     },
     { signal }
   );

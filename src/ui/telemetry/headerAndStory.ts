@@ -60,11 +60,23 @@ export function syncSimulationStatusBadge(state: SimulationState): void {
   } else if (
     state.solarStorm.active &&
     state.solarStorm.hitEarth &&
+    state.solarStorm.unshieldedImpact
+  ) {
+    dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+    label.textContent = 'RADIACIÓN · CME';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
+  } else if (
+    state.solarStorm.active &&
+    state.solarStorm.hitEarth &&
     state.solarStorm.auroraIntensity > 0.08
   ) {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
     label.textContent = 'AURORAS · G5';
     label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-emerald-300 leading-none';
+  } else if (!state.atmosphereEnabled || state.climate.atmosphere < 0.05) {
+    dot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+    label.textContent = 'SIN ATMÓSFERA';
+    label.className = 'hidden sm:inline text-[10px] font-mono-tech uppercase tracking-wider text-red-300 leading-none';
   } else if (state.comet.meteorShowerIntensity > 0.15) {
     dot.className = 'w-2 h-2 rounded-full bg-sky-300 shrink-0';
     label.textContent = 'LLUVIA METEOROS';
@@ -233,11 +245,35 @@ export function renderLiveStoryAndHints(
   } else if (
     state.solarStorm.active &&
     state.solarStorm.hitEarth &&
+    state.solarStorm.unshieldedImpact
+  ) {
+    title = 'Impacto solar directo sin escudo';
+    text = 'Sin campo magnético, la CME arranca la atmósfera, eleva la radiación superficial y golpea duramente la biosfera.';
+    borderClass = 'border-l-red-400';
+  } else if (
+    state.solarStorm.active &&
+    state.solarStorm.hitEarth &&
     state.solarStorm.auroraIntensity > 0.05
   ) {
     title = 'Tormenta Geomagnética y Auroras';
     text = 'El campo magnético desvía el plasma solar hacia los polos, encendiendo auroras boreales sin alterar órbitas ni clima.';
     borderClass = 'border-l-emerald-400';
+  } else if (!state.atmosphereEnabled || state.climate.atmosphere < 0.05) {
+    title = 'Tierra sin atmósfera';
+    text = 'En vacío superficial los océanos hierven o se subliman al espacio, la vida cae a 0% y el cielo es negro con estrellas.';
+    borderClass = 'border-l-red-400';
+  } else if (
+    state.climate.liquidWater < 0.01 &&
+    state.climate.iceCover < 0.02 &&
+    state.climate.tempC > 85
+  ) {
+    title = 'Planeta árido y estéril';
+    text = 'El calor extremo secó por completo los océanos dejando cuencas agrietadas de roca seca y una biosfera casi nula.';
+    borderClass = 'border-l-orange-400';
+  } else if (!state.magneticFieldEnabled) {
+    title = 'Sin campo magnético';
+    text = 'El viento solar erosiona lentamente la atmósfera. Lanza una Tormenta Solar desde el Laboratorio para ver el impacto directo.';
+    borderClass = 'border-l-orange-400';
   } else if (state.climate.event !== ClimateScenario.Normal) {
     title = `Escenario: ${CLIMATE_SCENARIOS[state.climate.event].label}`;
     text = 'Observa la gráfica de historial o pulsa +10a para ver la evolución climática.';
@@ -307,7 +343,13 @@ export function renderLiveStoryAndHints(
 
   const earthHint = requireElement('lab-earth-hint');
   const g = telemetry.earthSurfaceGravityRel;
-  if (g < 0.45) {
+  if (!state.atmosphereEnabled) {
+    earthHint.textContent = 'Sin atmósfera: el agua líquida desaparece y el planeta se convierte en roca estéril.';
+  } else if (!state.magneticFieldEnabled) {
+    earthHint.textContent = 'Escudo magnético apagado: el viento solar erosiona el aire y las CME impactan directo.';
+  } else if (telemetry.earthRotationPeriodHours < 8) {
+    earthHint.textContent = `Rotación extrema (${telemetry.earthRotationPeriodHours.toFixed(1)} h/día): el planeta se achata en los polos.`;
+  } else if (g < 0.45) {
     earthHint.textContent = `Gravedad ${g.toFixed(2)} g: demasiado baja, la atmósfera escapa al espacio.`;
   } else if (g > 1.75) {
     earthHint.textContent = `Gravedad ${g.toFixed(2)} g: atmósfera muy densa y fuerte peso superficial.`;

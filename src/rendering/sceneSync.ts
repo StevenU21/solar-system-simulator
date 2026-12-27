@@ -173,7 +173,10 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     ? Math.exp(-impact.yearsSinceImpact / 11.0)
     : 0;
   const effectiveDust = Math.max(dustFactor, impactSoot);
-  const waterPresence = Math.max(0, Math.min(1, c.liquidWater / 0.35 + c.iceCover * 0.45));
+  const waterPresence =
+    c.liquidWater < 0.015 && c.iceCover < 0.02
+      ? 0
+      : Math.max(0, Math.min(1, c.liquidWater / 0.35 + c.iceCover * 0.45));
   const vegetation = Math.max(0, Math.min(1, (c.lifeProb - 8) / 42));
   const atmoCloudBase = Math.max(
     0,
@@ -191,7 +194,9 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     Math.abs(heatFactor - c.lastTextureHeat) > 0.025 ||
     Math.abs(c.liquidWater - c.lastTextureWater) > 0.025 ||
     Math.abs(c.lifeProb - c.lastTextureLife) > 3.0 ||
+    Math.abs(c.atmosphere - c.lastTextureAtmo) > 0.04 ||
     c.lastTextureWater < 0 ||
+    c.lastTextureAtmo < 0 ||
     (impact.impacted &&
       (impact.lastVisualAge < 0 ||
         Math.abs(impact.yearsSinceImpact - impact.lastVisualAge) > 0.35)) ||
@@ -220,23 +225,36 @@ export function syncEarthClimateVisuals(ctx: SceneContext, state: SimulationStat
     c.lastTextureHeat = heatFactor;
     c.lastTextureWater = c.liquidWater;
     c.lastTextureLife = c.lifeProb;
+    c.lastTextureAtmo = c.atmosphere;
     if (impact.impacted) {
       impact.lastVisualAge = impact.yearsSinceImpact;
     }
   }
 
-  if (c.atmosphere > 1.8 && magmaFactor <= 0.05 && heatFactor <= 0.35 && effectiveDust <= 0.14) {
-    const thickScale = state.earthRadius * (1 + Math.min(0.08, (c.atmosphere - 1.0) * 0.025));
-    ctx.earthAtmoMesh.scale.setScalar(thickScale);
-  } else {
-    ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
-  }
+  ctx.earthAtmoMesh.visible = c.atmosphere >= 0.05 || magmaFactor > 0.05;
+  const oblate = Math.min(0.14, Math.max(0, (state.earthRotationMultiplier - 1.2) * 0.018));
+  const thickMult =
+    c.atmosphere > 1.8 && magmaFactor <= 0.05 && heatFactor <= 0.35 && effectiveDust <= 0.14
+      ? 1 + Math.min(0.08, (c.atmosphere - 1.0) * 0.025)
+      : 1;
+  const atmoBase = state.earthRadius * thickMult;
+  ctx.earthAtmoMesh.scale.set(
+    atmoBase * (1 + oblate),
+    atmoBase * (1 - oblate * 0.72),
+    atmoBase * (1 + oblate)
+  );
 
   if (magmaFactor > 0.05) {
     updateAtmosphereMaterial(
       ctx.earthAtmoMesh.material,
       0xf97316,
       Math.min(0.9, 0.32 + magmaFactor * 0.52)
+    );
+  } else if (waterPresence === 0 && heatFactor > 0.25 && c.atmosphere >= 0.05) {
+    updateAtmosphereMaterial(
+      ctx.earthAtmoMesh.material,
+      0xd97706,
+      Math.min(0.75, 0.35 + heatFactor * 0.32)
     );
   } else if (heatFactor > 0.35) {
     updateAtmosphereMaterial(
@@ -439,12 +457,19 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     );
     const tideMult = computeTidalMultiplier(state, currDistDL);
     const bulgeStretch = 1.0 + Math.min(0.45, Math.log10(1 + tideMult) * 0.14);
-    ctx.earthTideBulge.scale.set(
-      state.earthRadius,
-      state.earthRadius,
-      state.earthRadius * bulgeStretch
-    );
-    ctx.earthTideBulge.lookAt(moonWorldPos);
+    const showTideBulge =
+      !state.solar.engulfed && state.climate.liquidWater >= 0.02 && tideMult > 0.05;
+    ctx.earthTideBulge.visible = showTideBulge;
+    if (showTideBulge) {
+      ctx.earthTideBulge.material.opacity =
+        0.16 * Math.min(1, state.climate.liquidWater / 0.25);
+      ctx.earthTideBulge.scale.set(
+        state.earthRadius,
+        state.earthRadius,
+        state.earthRadius * bulgeStretch
+      );
+      ctx.earthTideBulge.lookAt(moonWorldPos);
+    }
 
     const spinScale = 23.9345 / Math.max(4, getEarthRotationPeriodHours(state));
     ctx.earthMesh.rotation.y += 0.012 * spinScale;

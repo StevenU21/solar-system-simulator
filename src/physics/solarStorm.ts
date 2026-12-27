@@ -3,6 +3,7 @@ import {
   SolarStormState,
   SolarStormStepResult
 } from '../types/simulation';
+import { recordClimateHistoryPoint } from './climateEngine';
 
 export const CME_TRANSIT_SECONDS = 3.6;
 export const STORM_TOTAL_SECONDS = 22.0;
@@ -18,7 +19,8 @@ export function createInitialSolarStormState(): SolarStormState {
     dirZ: 0,
     impactIntensity: 0,
     auroraIntensity: 0,
-    hitEarth: false
+    hitEarth: false,
+    unshieldedImpact: false
   };
 }
 
@@ -34,7 +36,8 @@ export function launchSolarStorm(state: SimulationState): void {
     dirZ: state.solar.zAU / r,
     impactIntensity: 0,
     auroraIntensity: 0,
-    hitEarth: false
+    hitEarth: false,
+    unshieldedImpact: !state.magneticFieldEnabled
   };
 }
 
@@ -74,6 +77,17 @@ export function stepSolarStorm(
   ) {
     storm.hitEarth = true;
     hitEarthNow = true;
+    storm.unshieldedImpact = !state.magneticFieldEnabled;
+    if (storm.unshieldedImpact) {
+      state.climate.solarAtmoRetention = Math.max(0.02, state.climate.solarAtmoRetention * 0.52);
+      state.climate.atmosphere = Math.max(0, state.climate.atmosphere * 0.62);
+      state.climate.radiationDamage = Math.min(1, state.climate.radiationDamage + 0.72);
+      state.climate.lifeProb = Math.max(0, state.climate.lifeProb * 0.35);
+      state.climate.tempC = Math.min(1650, state.climate.tempC + 6.5);
+      state.climate.lastTextureWater = -1;
+      state.climate.lastTextureAtmo = -1;
+      recordClimateHistoryPoint(state, true);
+    }
   }
 
   const rem = Math.max(0, storm.durationSec - storm.elapsedSec);

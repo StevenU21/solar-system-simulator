@@ -410,10 +410,17 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     launchSolarStorm(state);
     applySolarStormView();
     core.refreshTelemetry();
-    showToast(
-      'Eyección de masa coronal (CME) lanzada desde el Sol hacia la Tierra.',
-      ToastVariant.Info
-    );
+    if (!state.magneticFieldEnabled) {
+      showToast(
+        'CME lanzada hacia una Tierra SIN campo magnético: impacto directo de radiación en camino.',
+        ToastVariant.Danger
+      );
+    } else {
+      showToast(
+        'Eyección de masa coronal (CME) lanzada desde el Sol hacia la Tierra.',
+        ToastVariant.Info
+      );
+    }
   };
 
   const launchGiantCometAction = (): void => {

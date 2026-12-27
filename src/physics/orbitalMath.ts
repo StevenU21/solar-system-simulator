@@ -242,8 +242,9 @@ export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
 
 export function getEarthRotationPeriodHours(state: SimulationState): number {
   return (
-    (23.9345 / Math.pow(Math.max(0.35, state.earthMass), 0.31)) *
-    Math.pow(Math.max(0.2, state.moonMassMultiplier), 0.14)
+    ((23.9345 / Math.pow(Math.max(0.35, state.earthMass), 0.31)) *
+      Math.pow(Math.max(0.2, state.moonMassMultiplier), 0.14)) /
+    Math.max(0.2, state.earthRotationMultiplier)
   );
 }
 

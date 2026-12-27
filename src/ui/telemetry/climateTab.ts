@@ -56,6 +56,19 @@ export function renderClimateTab(
   } else if (state.sun.phase === SolarPhase.WhiteDwarf && c.tempC < -100) {
     climateLabel = c.atmosphere >= 0.5 ? 'Bola de Nieve Rescatada' : 'Roca Congelada Sin Aire';
     climateClass = 'font-medium text-[#5eb8ff]';
+  } else if (
+    state.solarStorm.active &&
+    state.solarStorm.hitEarth &&
+    state.solarStorm.unshieldedImpact
+  ) {
+    climateLabel = 'Radiación Solar Directa';
+    climateClass = 'font-medium text-red-300';
+  } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
+    climateLabel = 'Vacío Sin Atmósfera';
+    climateClass = 'font-medium text-red-300';
+  } else if (c.liquidWater < 0.01 && c.iceCover < 0.02 && c.tempC > 85) {
+    climateLabel = 'Desierto Árido Estéril';
+    climateClass = 'font-medium text-orange-300';
   } else if (c.event === ClimateScenario.Winter && c.eventAgeYears < 22) {
     climateLabel = 'Invierno de Impacto';
     climateClass = 'font-medium text-[#f4b860]';
@@ -176,6 +189,22 @@ export function renderClimateTab(
   } else if (state.status === OrbitStatus.Ruptured) {
     summary =
       'Sin su satélite estabilizador, el eje terrestre oscila de forma caótica a lo largo de décadas, generando estaciones extremas.';
+  } else if (
+    state.solarStorm.active &&
+    state.solarStorm.hitEarth &&
+    state.solarStorm.unshieldedImpact
+  ) {
+    summary =
+      'Impacto solar directo sin campo magnético: la eyección de plasma arranca la atmósfera, aumenta la radiación superficial y reduce bruscamente la habitabilidad.';
+  } else if (!state.atmosphereEnabled || c.atmosphere < 0.05) {
+    summary =
+      'Sin atmósfera protectora la presión cae al vacío: los océanos hierven o se subliman al espacio dejando roca árida y 0% de habitabilidad.';
+  } else if (c.liquidWater < 0.01 && c.iceCover < 0.02 && c.tempC > 85) {
+    summary =
+      'Las altas temperaturas evaporaron los océanos por completo; las cuencas oceánicas quedan expuestas como roca árida y agrietada.';
+  } else if (!state.magneticFieldEnabled) {
+    summary =
+      'Sin campo magnético el viento solar arranca poco a poco la atmósfera. Si lanzas una Tormenta Solar desde el Laboratorio, el impacto será directo.';
   } else if (c.atmosphere < 0.35) {
     summary =
       'La baja gravedad superficial permite el escape atmosférico al espacio, desprotegiendo el agua líquida.';

@@ -64,8 +64,14 @@ export function renderSkyTab(
         ? `${phase.name} · ${phase.illumPct}%`
         : phase.name;
     }
+    const isUnshieldedStorm =
+      state.solarStorm.unshieldedImpact || !state.magneticFieldEnabled;
+    const noSunlight =
+      state.sun.phase === SolarPhase.BlackHole ||
+      state.sun.phase === SolarPhase.NeutronStar ||
+      (state.solar.escaped && state.solar.rAU > 10);
     if (state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed) {
-      badge.textContent += ' · Auroras';
+      badge.textContent += isUnshieldedStorm ? ' · Radiación CME' : ' · Auroras';
     }
     const intruderEarthDist = state.intruder.active
       ? Math.hypot(
@@ -154,7 +160,11 @@ export function renderSkyTab(
         telemetry.currentDistanceDL < 0.2
           ? 'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'
           : state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed
-          ? 'Tormenta geomagnética (G5): la magnetosfera desvía el viento solar hacia los polos, encendiendo auroras boreales verdes y violetas en el cielo.'
+          ? isUnshieldedStorm
+            ? 'Impacto directo de plasma solar sin campo magnético: la radiación ioniza el cielo en rojo carmesí y erosiona la atmósfera.'
+            : 'Tormenta geomagnética (G5): la magnetosfera desvía el viento solar hacia los polos, encendiendo auroras boreales verdes y violetas en el cielo.'
+          : state.climate.atmosphere < 0.08 && !noSunlight
+            ? 'Sin atmósfera no hay dispersión ni protección: las estrellas brillan incluso de día con sombras negras absolutas.'
           : state.sun.phase === SolarPhase.BlackHole
           ? 'Sin luz solar que reflejar, la Luna no tiene fases y queda en negro absoluto, visible solo al ocultar estrellas.'
           : state.solar.escaped && state.solar.rAU > 10

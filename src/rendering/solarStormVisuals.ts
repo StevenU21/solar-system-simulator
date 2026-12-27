@@ -17,6 +17,8 @@ export interface SolarStormVisuals {
   fieldLines: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   auroraNorthMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
   auroraSouthMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
+  unshieldedGlowMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  atmoEscapeTailMesh: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
 }
 
 const CME_VERTEX_SHADER = `
@@ -114,6 +116,64 @@ void main() {
   col = mix(col, violet, smoothstep(0.5, 0.95, vUv.y));
   float alpha = vertical * (0.35 + 0.85 * shimmer) * uIntensity;
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+}
+`;
+
+const UNSHIELDED_GLOW_VERTEX_SHADER = `
+varying vec3 vNormal;
+varying vec3 vViewPos;
+varying vec3 vLocalPos;
+void main() {
+  vLocalPos = normalize(position);
+  vNormal = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const UNSHIELDED_GLOW_FRAGMENT_SHADER = `
+uniform float uTime;
+uniform float uIntensity;
+varying vec3 vNormal;
+varying vec3 vViewPos;
+varying vec3 vLocalPos;
+void main() {
+  float fresnel = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPos))), 1.45);
+  float pulse = 0.68 + 0.32 * sin(uTime * 8.5 + vLocalPos.y * 9.0 + vLocalPos.z * 7.0);
+  float crack = 0.5 + 0.5 * sin(vLocalPos.x * 16.0 - uTime * 6.0);
+  vec3 crimson = vec3(0.95, 0.18, 0.18);
+  vec3 magenta = vec3(0.92, 0.25, 0.62);
+  vec3 hot = vec3(1.0, 0.68, 0.36);
+  vec3 col = mix(crimson, magenta, smoothstep(-0.3, 0.65, crack));
+  col = mix(col, hot, pow(max(0.0, vLocalPos.z), 3.0) * 0.55);
+  float alpha = (0.28 + fresnel * 0.78) * pulse * uIntensity;
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+}
+`;
+
+const ESCAPE_TAIL_VERTEX_SHADER = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const ESCAPE_TAIL_FRAGMENT_SHADER = `
+uniform float uTime;
+uniform float uIntensity;
+varying vec2 vUv;
+void main() {
+  float along = 1.0 - vUv.y;
+  float stream = 0.55 + 0.45 * sin(vUv.y * 16.0 + uTime * 7.5 + sin(vUv.x * 12.5663) * 1.4);
+  float streak = 0.5 + 0.5 * sin(vUv.x * 31.4159 - uTime * 2.2);
+  float fade = smoothstep(0.0, 0.22, along) * (1.0 - smoothstep(0.55, 1.0, along));
+  vec3 orange = vec3(0.98, 0.45, 0.12);
+  vec3 crimson = vec3(0.92, 0.16, 0.24);
+  vec3 col = mix(orange, crimson, smoothstep(0.15, 0.85, along));
+  float alpha = fade * (0.35 + 0.45 * stream + 0.2 * streak) * uIntensity;
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
 }
 `;
 
@@ -320,6 +380,44 @@ export function createSolarStormVisuals(ctx: SceneContext): SolarStormVisuals {
   auroraSouthMesh.position.y = -r * 0.9;
   magGroup.add(auroraSouthMesh);
 
+  const unshieldedGlowMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(r * 1.24, 32, 24),
+    new THREE.ShaderMaterial({
+      vertexShader: UNSHIELDED_GLOW_VERTEX_SHADER,
+      fragmentShader: UNSHIELDED_GLOW_FRAGMENT_SHADER,
+      uniforms: {
+        uTime: { value: 0 },
+        uIntensity: { value: 0 }
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  unshieldedGlowMesh.visible = false;
+  magGroup.add(unshieldedGlowMesh);
+
+  const tailGeo = new THREE.CylinderGeometry(r * 0.95, r * 1.85, r * 5.2, 32, 1, true);
+  tailGeo.rotateX(Math.PI / 2);
+  tailGeo.translate(0, 0, -r * 2.75);
+  const atmoEscapeTailMesh = new THREE.Mesh(
+    tailGeo,
+    new THREE.ShaderMaterial({
+      vertexShader: ESCAPE_TAIL_VERTEX_SHADER,
+      fragmentShader: ESCAPE_TAIL_FRAGMENT_SHADER,
+      uniforms: {
+        uTime: { value: 0 },
+        uIntensity: { value: 0 }
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  atmoEscapeTailMesh.visible = false;
+  magGroup.add(atmoEscapeTailMesh);
+
   ctx.renderer.domElement.addEventListener('webglcontextrestored', () => {
     const oldFlare = flareTexture;
     const oldParticle = particleTexture;
@@ -347,7 +445,9 @@ export function createSolarStormVisuals(ctx: SceneContext): SolarStormVisuals {
     bowShockMesh,
     fieldLines,
     auroraNorthMesh,
-    auroraSouthMesh
+    auroraSouthMesh,
+    unshieldedGlowMesh,
+    atmoEscapeTailMesh
   };
 }
 
@@ -359,6 +459,10 @@ export function clearSolarStormVisuals(visuals: SolarStormVisuals): void {
   visuals.fieldLines.material.opacity = 0;
   visuals.auroraNorthMesh.material.uniforms.uIntensity.value = 0;
   visuals.auroraSouthMesh.material.uniforms.uIntensity.value = 0;
+  visuals.unshieldedGlowMesh.visible = false;
+  visuals.unshieldedGlowMesh.material.uniforms.uIntensity.value = 0;
+  visuals.atmoEscapeTailMesh.visible = false;
+  visuals.atmoEscapeTailMesh.material.uniforms.uIntensity.value = 0;
 }
 
 export function updateSolarStormVisuals(
@@ -432,16 +536,41 @@ export function updateSolarStormVisuals(
     visuals.magGroup.scale.setScalar(magScale);
 
     const sunYaw = Math.atan2(-state.solar.xAU, -state.solar.zAU);
-    visuals.bowShockMesh.rotation.y = sunYaw;
-    visuals.bowShockMesh.material.uniforms.uTime.value = storm.elapsedSec;
-    visuals.bowShockMesh.material.uniforms.uIntensity.value = storm.impactIntensity;
+    const isUnshielded = storm.unshieldedImpact || !state.magneticFieldEnabled;
+    if (isUnshielded) {
+      visuals.bowShockMesh.visible = false;
+      visuals.fieldLines.visible = false;
+      visuals.auroraNorthMesh.visible = false;
+      visuals.auroraSouthMesh.visible = false;
+      visuals.unshieldedGlowMesh.visible = true;
+      visuals.unshieldedGlowMesh.rotation.y = sunYaw;
+      visuals.unshieldedGlowMesh.material.uniforms.uTime.value = storm.elapsedSec;
+      visuals.unshieldedGlowMesh.material.uniforms.uIntensity.value = Math.max(
+        storm.impactIntensity,
+        storm.auroraIntensity
+      );
+      visuals.atmoEscapeTailMesh.visible = storm.auroraIntensity > 0.02;
+      visuals.atmoEscapeTailMesh.rotation.y = sunYaw;
+      visuals.atmoEscapeTailMesh.material.uniforms.uTime.value = storm.elapsedSec;
+      visuals.atmoEscapeTailMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+    } else {
+      visuals.unshieldedGlowMesh.visible = false;
+      visuals.atmoEscapeTailMesh.visible = false;
+      visuals.bowShockMesh.visible = true;
+      visuals.fieldLines.visible = true;
+      visuals.auroraNorthMesh.visible = true;
+      visuals.auroraSouthMesh.visible = true;
+      visuals.bowShockMesh.rotation.y = sunYaw;
+      visuals.bowShockMesh.material.uniforms.uTime.value = storm.elapsedSec;
+      visuals.bowShockMesh.material.uniforms.uIntensity.value = storm.impactIntensity;
 
-    visuals.fieldLines.rotation.y = sunYaw;
-    visuals.fieldLines.material.opacity = storm.impactIntensity * 0.56;
+      visuals.fieldLines.rotation.y = sunYaw;
+      visuals.fieldLines.material.opacity = storm.impactIntensity * 0.56;
 
-    visuals.auroraNorthMesh.material.uniforms.uTime.value = storm.elapsedSec;
-    visuals.auroraNorthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
-    visuals.auroraSouthMesh.material.uniforms.uTime.value = storm.elapsedSec;
-    visuals.auroraSouthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+      visuals.auroraNorthMesh.material.uniforms.uTime.value = storm.elapsedSec;
+      visuals.auroraNorthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+      visuals.auroraSouthMesh.material.uniforms.uTime.value = storm.elapsedSec;
+      visuals.auroraSouthMesh.material.uniforms.uIntensity.value = storm.auroraIntensity;
+    }
   }
 }

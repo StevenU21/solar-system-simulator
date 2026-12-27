@@ -22,7 +22,9 @@ export interface ControlActions {
   onLaunchCollisionCourse: () => void;
   onChangeBodyMass: (mass: number) => void;
   onChangeBodyRadius: (radius: number) => void;
-  onChangeGravity: (gravityMultiplier: number) => void;
+  onChangeEarthRotation: (multiplier: number) => void;
+  onToggleAtmosphere: () => void;
+  onToggleMagneticField: () => void;
   onApplyBodyPreset: (presetId: BodyPresetId) => void;
   onResetPhysics: () => void;
   onChangeSunDistance: (au: number) => void;
@@ -379,12 +381,22 @@ export function bindControls(actions: ControlActions): () => void {
     { signal }
   );
 
-  requireElement<HTMLInputElement>('gravity-slider').addEventListener(
+  requireElement<HTMLInputElement>('rotation-slider').addEventListener(
     'input',
     (event) => {
       const value = parseFloat((event.currentTarget as HTMLInputElement).value);
-      actions.onChangeGravity(value);
+      actions.onChangeEarthRotation(value);
     },
+    { signal }
+  );
+
+  requireElement('btn-toggle-atmo').addEventListener('click', () => actions.onToggleAtmosphere(), {
+    signal
+  });
+
+  requireElement('btn-toggle-mag').addEventListener(
+    'click',
+    () => actions.onToggleMagneticField(),
     { signal }
   );
 

@@ -85,15 +85,21 @@ export function renderOrbitTab(
     : `R_Hill: ${(telemetry.hillRadiusKm / 1e6).toFixed(2)}M km`;
 
   const tide = state.solar.engulfed ? 0 : telemetry.tidalMultiplier;
+  const hasOceans = state.climate.liquidWater >= 0.02;
+  const isFrozenOcean = !hasOceans && state.climate.iceCover >= 0.2;
   requireElement('orb-tide').textContent = `${tide >= 100 ? Math.round(tide) : tide.toFixed(1)}× Luna`;
   requireElement('orb-tide-desc').textContent =
-    tide > 40
-      ? 'Fricción geológica extrema'
-      : tide > 6
-        ? 'Megamareas continentales'
-        : tide < 0.2
-          ? 'Sin mareas lunares'
-          : 'Mareas moderadas';
+    tide < 0.2
+      ? 'Sin mareas lunares'
+      : !hasOceans
+        ? isFrozenOcean
+          ? 'Marea bajo corteza helada'
+          : 'Marea sólida (sin océanos)'
+        : tide > 40
+          ? 'Fricción geológica extrema'
+          : tide > 6
+            ? 'Megamareas continentales'
+            : 'Mareas moderadas';
   requireElement('orb-period').textContent =
     state.status === OrbitStatus.Ruptured || !hasSatellite
       ? 'Sin órbita'

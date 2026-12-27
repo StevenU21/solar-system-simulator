@@ -77,6 +77,7 @@ export interface SolarStormState {
   impactIntensity: number;
   auroraIntensity: number;
   hitEarth: boolean;
+  unshieldedImpact: boolean;
 }
 
 export interface SolarStormStepResult {
@@ -169,6 +170,7 @@ export interface ClimateState {
   liquidWater: number;
   atmosphere: number;
   solarAtmoRetention: number;
+  radiationDamage: number;
   axialStability: number;
   lifeProb: number;
   factors: ClimateFactors;
@@ -176,6 +178,7 @@ export interface ClimateState {
   lastTextureHeat: number;
   lastTextureWater: number;
   lastTextureLife: number;
+  lastTextureAtmo: number;
   history: ClimateHistoryPoint[];
 }
 
@@ -294,6 +297,9 @@ export interface SimulationState {
   moonRadiusMultiplier: number;
   earthMass: number;
   earthRadius: number;
+  earthRotationMultiplier: number;
+  atmosphereEnabled: boolean;
+  magneticFieldEnabled: boolean;
   gravityMultiplier: number;
   sunInitialDistanceAU: number;
   sun: SolarEvolutionState;

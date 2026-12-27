@@ -19,7 +19,8 @@ import {
   drawAuroraBorealis,
   drawIntruderStarInSky,
   drawMeteorShower,
-  drawSkyComet
+  drawSkyComet,
+  drawUnshieldedRadiationSky
 } from './sky/skyPhenomenaLayers';
 import {
   drawCrispCaption,
@@ -126,6 +127,10 @@ export function renderSkyPreview(
     skyGrad.addColorStop(0, '#2a0f14');
     skyGrad.addColorStop(0.68, '#5c1f16');
     skyGrad.addColorStop(1, '#8c3119');
+  } else if (state.climate.atmosphere < 0.08) {
+    skyGrad.addColorStop(0, '#03060f');
+    skyGrad.addColorStop(0.7, '#050a16');
+    skyGrad.addColorStop(1, '#070d1c');
   } else if (state.sun.phase === SolarPhase.WhiteDwarf) {
     skyGrad.addColorStop(0, '#04070f');
     skyGrad.addColorStop(0.7, '#09101f');
@@ -155,7 +160,8 @@ export function renderSkyPreview(
   }
 
   const randStar = createSeededRandom(777);
-  const baseStarAlpha = noSunlight ? 0.9 : Math.max(0.28, 0.85 - phase.illum * 0.45);
+  const isVacuumSky = state.climate.atmosphere < 0.08;
+  const baseStarAlpha = noSunlight || isVacuumSky ? 0.92 : Math.max(0.28, 0.85 - phase.illum * 0.45);
   const starVisibility = Math.max(
     0,
     1 -
@@ -172,19 +178,31 @@ export function renderSkyPreview(
     }
   }
 
-  if (
-    state.solarStorm.auroraIntensity > 0.02 &&
-    !state.solar.engulfed &&
-    magmaIntensity < 0.55 &&
-    asteroidSootIntensity <= 0.65
-  ) {
-    drawAuroraBorealis(
-      ctx,
-      w,
-      h,
-      state.solarStorm.auroraIntensity,
-      state.solarStorm.elapsedSec
-    );
+  const unshieldedStorm =
+    state.solarStorm.unshieldedImpact || !state.magneticFieldEnabled;
+  if (state.solarStorm.auroraIntensity > 0.02 && !state.solar.engulfed) {
+    if (unshieldedStorm && magmaIntensity < 0.6) {
+      drawUnshieldedRadiationSky(
+        ctx,
+        w,
+        h,
+        state.solarStorm.auroraIntensity,
+        state.solarStorm.elapsedSec
+      );
+    } else if (
+      !unshieldedStorm &&
+      state.climate.atmosphere >= 0.08 &&
+      magmaIntensity < 0.55 &&
+      asteroidSootIntensity <= 0.65
+    ) {
+      drawAuroraBorealis(
+        ctx,
+        w,
+        h,
+        state.solarStorm.auroraIntensity,
+        state.solarStorm.elapsedSec
+      );
+    }
   }
 
   if (
@@ -318,6 +336,13 @@ export function renderSkyPreview(
     drawCrispCaption(ctx, 'Impacto Chicxulub · Columna de eyecta', w * 0.5, 16, '#fed7aa');
   } else if (asteroidSootIntensity > 0.15) {
     drawCrispCaption(ctx, 'Invierno de Impacto · Velo de hollín', w * 0.5, 16, '#d6c3b3');
+  } else if (
+    unshieldedStorm &&
+    state.solarStorm.auroraIntensity > 0.12 &&
+    !state.solar.engulfed &&
+    magmaIntensity < 0.6
+  ) {
+    drawCrispCaption(ctx, 'Radiación solar directa · Sin escudo magnético', w * 0.5, 16, '#fca5a5');
   } else if (
     state.comet.meteorShowerIntensity > 0.12 &&
     !state.solar.engulfed &&

@@ -14,6 +14,7 @@ import {
 } from '../src/physics/binaryOrbit';
 import {
   computeClimateVisualFactors,
+  getTargetBaseAtmosphereAtm,
   initializePostCollisionClimate,
   stepClimateAndLife
 } from '../src/physics/climateEngine';
@@ -724,6 +725,119 @@ runTest('Súper-Luna tamaño Marte (9× masa, baricentro exterior, mareas 9× y 
   assert(
     state.climate.lifeProb >= 70 && state.climate.lifeProb <= 92,
     `Vida esperada en [70, 92]%, obtenida ${state.climate.lifeProb.toFixed(1)}%`
+  );
+});
+
+runTest('Laboratorio Tierra: rotación, vacío atmosférico, desecación térmica y tormenta sin escudo', () => {
+  const spinState = createInitialSimulationState();
+  resetSolarOrbit(spinState, 1.0);
+  resetBinaryOrbit(spinState);
+  const baseSnap = computeTelemetrySnapshot(spinState);
+  spinState.earthRotationMultiplier = 4.0;
+  const fastSnap = computeTelemetrySnapshot(spinState);
+  assert(
+    fastSnap.earthRotationPeriodHours >= 5.8 && fastSnap.earthRotationPeriodHours <= 6.2,
+    `Día esperado en [5.8, 6.2] h con rotación 4×, obtenido ${fastSnap.earthRotationPeriodHours.toFixed(2)} h`
+  );
+  assert(
+    fastSnap.earthRotationSpeedKmH > baseSnap.earthRotationSpeedKmH * 3.9,
+    `Velocidad ecuatorial esperada ~4× mayor, obtenida ${fastSnap.earthRotationSpeedKmH.toFixed(0)} km/h`
+  );
+
+  const airlessState = createInitialSimulationState();
+  resetSolarOrbit(airlessState, 1.0);
+  resetBinaryOrbit(airlessState);
+  airlessState.atmosphereEnabled = false;
+  for (let i = 0; i < 150; i++) {
+    stepClimateAndLife(airlessState, 36.525, true);
+  }
+  assert(
+    airlessState.climate.atmosphere < 0.02,
+    `Atmósfera esperada < 0.02 atm sin aire, obtenida ${airlessState.climate.atmosphere.toFixed(4)}`
+  );
+  assert(
+    airlessState.climate.liquidWater < 0.01 && airlessState.climate.iceCover < 0.01,
+    `Agua/hielo esperados < 0.01 sin atmósfera, obtenidos ${airlessState.climate.liquidWater.toFixed(3)} / ${airlessState.climate.iceCover.toFixed(3)}`
+  );
+  assert(
+    airlessState.climate.lifeProb === 0,
+    `Vida esperada 0% en vacío, obtenida ${airlessState.climate.lifeProb.toFixed(2)}%`
+  );
+  assert(
+    airlessState.climate.factors.tides === 0,
+    `Mareas esperadas 0% sin agua líquida en vacío, obtenidas ${airlessState.climate.factors.tides}%`
+  );
+
+  const dryState = createInitialSimulationState();
+  resetSolarOrbit(dryState, 0.72);
+  resetBinaryOrbit(dryState);
+  for (let i = 0; i < 600; i++) {
+    stepClimateAndLife(dryState, 36.525, true);
+  }
+  assert(
+    dryState.climate.tempC > 100,
+    `Temperatura esperada > 100 °C en 0.72 UA, obtenida ${dryState.climate.tempC.toFixed(1)} °C`
+  );
+  assert(
+    dryState.climate.liquidWater < 0.01 && dryState.climate.iceCover === 0,
+    `Océanos secos esperados en 0.72 UA, obtenidos ${dryState.climate.liquidWater.toFixed(3)} / ${dryState.climate.iceCover.toFixed(3)}`
+  );
+  assert(
+    dryState.climate.factors.tides === 0,
+    `Mareas esperadas 0% en 0.72 UA sin océanos, obtenidas ${dryState.climate.factors.tides}%`
+  );
+
+  const unshieldedState = createInitialSimulationState();
+  resetSolarOrbit(unshieldedState, 1.0);
+  resetBinaryOrbit(unshieldedState);
+  unshieldedState.magneticFieldEnabled = false;
+  for (let i = 0; i < 600; i++) {
+    stepClimateAndLife(unshieldedState, 36.525, true);
+  }
+  assert(
+    unshieldedState.climate.solarAtmoRetention < 0.65,
+    `Erosión por viento solar esperada (< 0.65), obtenida ${unshieldedState.climate.solarAtmoRetention.toFixed(3)}`
+  );
+  const restoredAtmo = getTargetBaseAtmosphereAtm(unshieldedState);
+  assert(
+    Math.abs(restoredAtmo - 1.0) < 0.001,
+    `Atmósfera base esperada 1.00 atm tras restauración, obtenida ${restoredAtmo.toFixed(3)}`
+  );
+  unshieldedState.atmosphereEnabled = true;
+  unshieldedState.climate.solarAtmoRetention = 1.0;
+  unshieldedState.climate.atmosphere = restoredAtmo;
+  assert(
+    Math.abs(unshieldedState.climate.atmosphere - 1.0) < 0.001,
+    'La restauración atmosférica debe devolver la presión a 1.00 atm'
+  );
+
+  const stormState = createInitialSimulationState();
+  resetSolarOrbit(stormState, 1.0);
+  resetBinaryOrbit(stormState);
+  stormState.magneticFieldEnabled = false;
+  const lifeBefore = stormState.climate.lifeProb;
+  const atmoBefore = stormState.climate.atmosphere;
+  launchSolarStorm(stormState);
+  let hitUnshielded = false;
+  for (let i = 0; i < 120; i++) {
+    const res = stepSolarStorm(stormState, 0.1);
+    if (res.hitEarthNow) {
+      hitUnshielded = stormState.solarStorm.unshieldedImpact;
+      break;
+    }
+  }
+  assert(hitUnshielded, 'La CME sin campo magnético debe marcar unshieldedImpact');
+  assert(
+    stormState.climate.atmosphere < atmoBefore * 0.7,
+    `Pérdida atmosférica esperada tras CME sin escudo, obtenida ${stormState.climate.atmosphere.toFixed(3)} atm`
+  );
+  assert(
+    stormState.climate.radiationDamage > 0.5,
+    `Daño por radiación esperado > 0.5, obtenido ${stormState.climate.radiationDamage.toFixed(2)}`
+  );
+  assert(
+    stormState.climate.lifeProb < lifeBefore * 0.5,
+    `Caída de vida esperada tras CME sin escudo, obtenida ${stormState.climate.lifeProb.toFixed(1)}%`
   );
 });
 

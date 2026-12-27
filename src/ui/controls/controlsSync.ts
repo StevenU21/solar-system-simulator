@@ -1,5 +1,6 @@
 import { CLIMATE_SCENARIOS } from '../../config/catalogs';
 import { PHYSICS_CONSTANTS } from '../../config/constants';
+import { getEarthRotationPeriodHours } from '../../physics/orbitalMath';
 import {
   CameraMode,
   ClimateScenario,
@@ -49,6 +50,48 @@ function syncActionToggleButton(
   }
 }
 
+export function syncEarthProtectionButtons(state: SimulationState): void {
+  const atmoBtn = requireElement<HTMLButtonElement>('btn-toggle-atmo');
+  const atmoPill = requireElement('atmo-toggle-pill');
+  const isAirless = !state.atmosphereEnabled || state.climate.atmosphere < 0.08;
+  const isEroding =
+    !isAirless &&
+    (!state.magneticFieldEnabled ||
+      state.climate.solarAtmoRetention < 0.85 ||
+      state.climate.atmosphere < 0.75);
+
+  if (isAirless) {
+    atmoBtn.className =
+      'py-1.5 px-2 rounded-lg text-[10px] font-medium bg-red-500/12 hover:bg-red-500/20 text-red-200 border border-red-400/40 transition flex flex-col items-center gap-0.5';
+    atmoPill.textContent = 'Sin aire';
+    atmoPill.className = 'text-[9px] font-mono-tech text-red-300';
+  } else if (isEroding) {
+    atmoBtn.className =
+      'py-1.5 px-2 rounded-lg text-[10px] font-medium bg-[#f4b860]/12 hover:bg-[#f4b860]/20 text-amber-200 border border-[#f4b860]/45 transition flex flex-col items-center gap-0.5';
+    atmoPill.textContent = 'Erosionándose';
+    atmoPill.className = 'text-[9px] font-mono-tech text-[#f4b860]';
+  } else {
+    atmoBtn.className =
+      'py-1.5 px-2 rounded-lg text-[10px] font-medium bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 transition flex flex-col items-center gap-0.5';
+    atmoPill.textContent = 'Activa';
+    atmoPill.className = 'text-[9px] font-mono-tech text-emerald-300';
+  }
+
+  const magBtn = requireElement<HTMLButtonElement>('btn-toggle-mag');
+  const magPill = requireElement('mag-toggle-pill');
+  if (state.magneticFieldEnabled) {
+    magBtn.className =
+      'py-1.5 px-2 rounded-lg text-[10px] font-medium bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/20 text-sky-200 border border-[#5eb8ff]/35 transition flex flex-col items-center gap-0.5';
+    magPill.textContent = 'Activo';
+    magPill.className = 'text-[9px] font-mono-tech text-[#5eb8ff]';
+  } else {
+    magBtn.className =
+      'py-1.5 px-2 rounded-lg text-[10px] font-medium bg-orange-500/12 hover:bg-orange-500/20 text-orange-200 border border-orange-400/45 transition flex flex-col items-center gap-0.5';
+    magPill.textContent = 'Apagado';
+    magPill.className = 'text-[9px] font-mono-tech text-orange-300';
+  }
+}
+
 export function syncPhysicsSliders(state: SimulationState): void {
   requireElement<HTMLInputElement>('mass-slider').value = state.earthMass.toFixed(2);
   requireElement('mass-val').textContent = `${state.earthMass.toFixed(2)} M⊕`;
@@ -56,8 +99,12 @@ export function syncPhysicsSliders(state: SimulationState): void {
   requireElement<HTMLInputElement>('radius-slider').value = state.earthRadius.toFixed(2);
   requireElement('radius-val').textContent = `${state.earthRadius.toFixed(2)} R⊕`;
 
-  requireElement<HTMLInputElement>('gravity-slider').value = state.gravityMultiplier.toFixed(2);
-  requireElement('gravity-val').textContent = `${state.gravityMultiplier.toFixed(2)}× G`;
+  const dayHours = getEarthRotationPeriodHours(state);
+  requireElement<HTMLInputElement>('rotation-slider').value = state.earthRotationMultiplier.toFixed(2);
+  requireElement('rotation-val').textContent =
+    `${state.earthRotationMultiplier.toFixed(1)}× · ${dayHours.toFixed(1)} h`;
+
+  syncEarthProtectionButtons(state);
 }
 
 export function syncTimeControls(state: SimulationState): void {

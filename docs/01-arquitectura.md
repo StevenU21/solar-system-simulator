@@ -15,7 +15,7 @@ Comandos disponibles en [package.json](file:///c:/laragon/www/the%20earth/packag
 | --- | --- |
 | `npm run dev` | Levanta el servidor local de desarrollo con HMR (Vite). |
 | `npm run typecheck` | Ejecuta `tsc --noEmit` con modo estricto para validar tipos. |
-| `npm run test:physics` | Empaqueta y ejecuta las 14 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
+| `npm run test:physics` | Empaqueta y ejecuta las 15 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
 | `npm run build` | Valida tipos y genera el paquete optimizado en `dist/` con rutas relativas (`base: './'`). |
 | `npm run preview` | Sirve el contenido compilado de `dist/` para probar la build final. |
 

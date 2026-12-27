@@ -9,6 +9,7 @@ import {
 } from '../types/simulation';
 import {
   computeTidalMultiplier,
+  getEarthRotationPeriodHours,
   getProtoMoonDistanceKm,
   getProtoMoonMassEarthUnits
 } from './orbitalMath';
@@ -98,7 +99,11 @@ function evaluateHabitability(
   const scoreGravAtmo = Math.max(0.02, Math.min(1, scoreGrav * atmoPenalty));
 
   let scoreTides = 1.0;
-  if (tideMult > 3) {
+  if (liquidWater < 0.02) {
+    scoreTides = 0.0;
+  } else if (tideMult < 0.3) {
+    scoreTides = 0.55 + (tideMult / 0.3) * 0.45;
+  } else if (tideMult > 3) {
     scoreTides = Math.max(0.12, 1 / (1 + Math.pow((tideMult - 3) / 55, 0.85)));
   }
 
@@ -162,17 +167,30 @@ export function initializePostCollisionClimate(state: SimulationState): void {
   c.atmosphere = Math.min(2.2, 1.85 * retention);
   c.axialStability = 0.18;
   c.lifeProb = 0;
-  c.factors = { temp: 0, grav: 100, tides: 100, axial: 57 };
+  c.factors = { temp: 0, grav: 100, tides: 0, axial: 57 };
   c.lastTextureIce = -1;
   c.lastTextureHeat = -1;
   c.lastTextureWater = -1;
   c.lastTextureLife = -1;
+  c.lastTextureAtmo = -1;
   state.collision.postCollisionYears = 0;
   state.collision.protoMoonProgress = 0;
   state.collision.protoMoonAngleRad = -1.15;
   state.collision.ringRemaining = 1.0;
   state.collision.bioRecovery = 0;
   recordClimateHistoryPoint(state, true);
+}
+
+export function getTargetBaseAtmosphereAtm(state: SimulationState): number {
+  const earthGravityRel =
+    state.gravityMultiplier * (state.earthMass / (state.earthRadius * state.earthRadius));
+  if (earthGravityRel < 0.45) {
+    return Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8));
+  }
+  if (earthGravityRel > 1.1) {
+    return Math.min(6.0, 1.0 + Math.pow(earthGravityRel - 1.1, 1.25) * 3.1);
+  }
+  return 1.0;
 }
 
 export function stepClimateAndLife(
@@ -210,6 +228,16 @@ export function stepClimateAndLife(
     c.solarAtmoRetention +=
       (0.04 - c.solarAtmoRetention) * (1 - Math.exp((-dtYears * stripIntensity) / 28));
   }
+  if (!state.magneticFieldEnabled && solarFlux > 0.05) {
+    const windRate = Math.min(3.5, Math.sqrt(solarFlux));
+    c.solarAtmoRetention +=
+      (0.02 - c.solarAtmoRetention) * (1 - Math.exp((-dtYears * windRate) / 55));
+  }
+  const radTau = state.magneticFieldEnabled ? 18.0 : 45.0;
+  c.radiationDamage *= Math.exp(-dtYears / radTau);
+  if (c.radiationDamage < 0.005) {
+    c.radiationDamage = 0;
+  }
 
   if (state.status === OrbitStatus.Collided) {
     state.collision.postCollisionYears += dtYears;
@@ -234,9 +262,14 @@ export function stepClimateAndLife(
     }
 
     const retention = computePostCollisionAtmosphericRetention(state);
-    const targetAtmo =
-      Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention) * c.solarAtmoRetention;
-    c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 18.0));
+    const targetAtmo = state.atmosphereEnabled
+      ? Math.min(2.2, (0.92 + 0.93 * Math.exp(-age / 240)) * retention) * c.solarAtmoRetention
+      : 0;
+    const postAtmoTau = state.atmosphereEnabled ? 18.0 : 1.2;
+    c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / postAtmoTau));
+    if (!state.atmosphereEnabled && c.atmosphere < 0.005) {
+      c.atmosphere = 0;
+    }
 
     const tideMult = computeTidalMultiplier(state, 1.0);
     const tidalHeatK =
@@ -325,17 +358,19 @@ export function stepClimateAndLife(
   const currDistDL = currDistKm / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM;
   const tideMult = computeTidalMultiplier(state, currDistDL);
 
-  let targetAtmo = 1.0;
-  if (earthGravityRel < 0.45) {
-    targetAtmo = Math.max(0.03, Math.pow(earthGravityRel / 0.45, 1.8));
-  } else if (earthGravityRel > 1.1) {
-    targetAtmo = Math.min(6.0, 1.0 + Math.pow(earthGravityRel - 1.1, 1.25) * 3.1);
+  let targetAtmo = 0;
+  if (state.atmosphereEnabled) {
+    targetAtmo = getTargetBaseAtmosphereAtm(state);
+    if (solarFlux > 3.5 && state.sun.phase !== SolarPhase.WhiteDwarf) {
+      targetAtmo *= Math.max(0.25, Math.sqrt(3.5 / solarFlux));
+    }
+    targetAtmo = Math.min(6.0, targetAtmo * scenario.atmosphereMultiplier) * c.solarAtmoRetention;
   }
-  if (solarFlux > 3.5 && state.sun.phase !== SolarPhase.WhiteDwarf) {
-    targetAtmo *= Math.max(0.25, Math.sqrt(3.5 / solarFlux));
+  const atmoTau = state.atmosphereEnabled ? 16.0 : 1.2;
+  c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / atmoTau));
+  if (!state.atmosphereEnabled && c.atmosphere < 0.005) {
+    c.atmosphere = 0;
   }
-  targetAtmo = Math.min(6.0, targetAtmo * scenario.atmosphereMultiplier) * c.solarAtmoRetention;
-  c.atmosphere += (targetAtmo - c.atmosphere) * (1 - Math.exp(-dtYears / 16.0));
 
   let targetAxial = 0.96;
   if (state.status === OrbitStatus.Ruptured) {
@@ -356,15 +391,19 @@ export function stepClimateAndLife(
     PHYSICS_CONSTANTS.BASELINE_BARE_TEMP_K *
     Math.pow((solarFlux * (1 - baseAlbedo)) / PHYSICS_CONSTANTS.BASELINE_SOLAR_ABSORBED_FRACTION, 0.25);
 
-  let greenhouseK =
-    c.atmosphere > 1.0
-      ? 33.0 * (1 + 0.52 * Math.log(c.atmosphere))
-      : 33.0 * Math.pow(Math.max(0.01, c.atmosphere), 0.68);
-  if (c.tempC > 30 && c.liquidWater > 0.05) {
-    greenhouseK += Math.min(95, (c.tempC - 30) * 0.55);
-  }
-  if (solarFlux > 1.45 && c.atmosphere > 0.25) {
-    greenhouseK += Math.min(180, (solarFlux - 1.45) * 65);
+  let greenhouseK = 0;
+  if (c.atmosphere >= 0.01) {
+    greenhouseK =
+      c.atmosphere > 1.0
+        ? 33.0 * (1 + 0.52 * Math.log(c.atmosphere))
+        : 33.0 * Math.pow(Math.max(0.01, c.atmosphere), 0.68);
+    if (c.tempC > 30 && c.liquidWater > 0.01) {
+      const moistFactor = Math.min(1, c.liquidWater / 0.25);
+      greenhouseK += Math.min(95, (c.tempC - 30) * 0.55) * moistFactor;
+    }
+    if (solarFlux > 1.45 && c.atmosphere > 0.25) {
+      greenhouseK += Math.min(200, (solarFlux - 1.45) * 115);
+    }
   }
 
   const tidalHeatK =
@@ -393,7 +432,7 @@ export function stepClimateAndLife(
   const effectiveTempC = c.tempC + c.seasonalWaveC * 0.35;
 
   const waterRetention =
-    c.solarAtmoRetention < 0.45
+    !state.atmosphereEnabled || c.solarAtmoRetention < 0.45 || c.atmosphere < 0.12
       ? Math.max(0, Math.min(1, (c.atmosphere - 0.08) / 0.28))
       : 1.0;
 
@@ -406,12 +445,18 @@ export function stepClimateAndLife(
     rawTargetIce = 1 / (1 + Math.exp((effectiveTempC - 1.5) / 6.8));
   }
   const targetIce = rawTargetIce * waterRetention;
-  const iceTau =
-    c.event === ClimateScenario.Winter && targetIce > c.iceCover ? 22.0 : 7.5;
+  const iceTau = !state.atmosphereEnabled
+    ? 2.8
+    : c.event === ClimateScenario.Winter && targetIce > c.iceCover
+      ? 22.0
+      : 7.5;
   c.iceCover += (targetIce - c.iceCover) * (1 - Math.exp(-dtYears / iceTau));
+  if (targetIce === 0 && c.iceCover < 0.004) {
+    c.iceCover = 0;
+  }
 
-  const boilStartC = 68 + Math.min(35, c.atmosphere * 22);
-  const boilFullC = boilStartC + 42;
+  const boilStartC = 64 + Math.min(30, c.atmosphere * 20);
+  const boilFullC = boilStartC + 32;
   let unboiledFraction = 1.0;
   if (effectiveTempC > boilStartC) {
     unboiledFraction = Math.max(0, 1 - (effectiveTempC - boilStartC) / (boilFullC - boilStartC));
@@ -420,7 +465,11 @@ export function stepClimateAndLife(
     effectiveTempC <= -20 ? 0 : Math.max(0, 1 - rawTargetIce * 0.96);
   const targetWater =
     Math.max(0, Math.min(1, liquidPotential * unboiledFraction)) * waterRetention;
-  c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / 5.5));
+  const waterTau = state.atmosphereEnabled ? 5.5 : 2.2;
+  c.liquidWater += (targetWater - c.liquidWater) * (1 - Math.exp(-dtYears / waterTau));
+  if (targetWater === 0 && c.liquidWater < 0.004) {
+    c.liquidWater = 0;
+  }
 
   const habitability = evaluateHabitability(
     effectiveTempC,
@@ -434,9 +483,32 @@ export function stepClimateAndLife(
   c.factors = habitability.factors;
 
   let targetLife = habitability.potentialLife;
+  const dayHours = getEarthRotationPeriodHours(state);
+  let spinFactor = 1.0;
+  if (dayHours < 8) {
+    spinFactor = Math.max(0.45, 1 - ((8 - dayHours) / 8) * 0.55);
+  } else if (dayHours > 60) {
+    spinFactor = Math.max(0.55, 1 - ((dayHours - 60) / 90) * 0.45);
+  }
+  if (spinFactor < 1.0) {
+    c.factors.temp = Math.round(c.factors.temp * spinFactor);
+    targetLife *= spinFactor;
+  }
+  if (!state.magneticFieldEnabled) {
+    c.factors.grav = Math.round(c.factors.grav * 0.62);
+    targetLife *= 0.62;
+  }
+  if (c.radiationDamage > 0.01) {
+    targetLife *= Math.max(0.05, 1 - c.radiationDamage * 0.78);
+  }
   if (c.solarAtmoRetention < 0.15 && c.liquidWater < 0.02) {
     targetLife = 0;
     c.factors.temp = 0;
+  }
+  if (!state.atmosphereEnabled && c.atmosphere < 0.05) {
+    targetLife = 0;
+    c.factors.temp = 0;
+    c.factors.grav = 0;
   }
   if (c.event === ClimateScenario.Winter) {
     targetLife *= Math.max(0.18, 1 - 0.85 * Math.pow(scenarioDecay, 0.45));
@@ -447,6 +519,8 @@ export function stepClimateAndLife(
       state.sun.phase === SolarPhase.NeutronStar) &&
     effectiveTempC < -80 &&
     m1 >= 0.4 &&
+    state.atmosphereEnabled &&
+    c.atmosphere >= 0.05 &&
     c.solarAtmoRetention >= 0.15 &&
     c.liquidWater + c.iceCover >= 0.05
   ) {

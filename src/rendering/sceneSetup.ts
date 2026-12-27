@@ -59,7 +59,7 @@ export interface SceneContext {
   earthSystemGroup: THREE.Group;
   earthMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   earthAtmoMesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-  earthTideBulge: THREE.Mesh;
+  earthTideBulge: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   moonMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
   barycenterMarker: THREE.Mesh;
   hillRingMesh: THREE.Line;
@@ -598,8 +598,10 @@ export function clearInnerPlanetTrails(ctx: SceneContext): void {
 }
 
 export function syncEarthScale(ctx: SceneContext, state: SimulationState): void {
-  ctx.earthMesh.scale.setScalar(state.earthRadius);
-  ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
+  const oblate = Math.min(0.14, Math.max(0, (state.earthRotationMultiplier - 1.2) * 0.018));
+  const r = state.earthRadius;
+  ctx.earthMesh.scale.set(r * (1 + oblate), r * (1 - oblate * 0.72), r * (1 + oblate));
+  ctx.earthAtmoMesh.scale.set(r * (1 + oblate), r * (1 - oblate * 0.72), r * (1 + oblate));
   ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
 }
 

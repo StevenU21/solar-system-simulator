@@ -270,8 +270,22 @@ export function updateLabelsOverlay(
       }
     } else if (state.climate.tempC > 525) {
       overlay.earthText.textContent = 'Tierra · Incandescente';
+    } else if (
+      state.solarStorm.active &&
+      state.solarStorm.hitEarth &&
+      state.solarStorm.unshieldedImpact
+    ) {
+      overlay.earthText.textContent = 'Tierra · Radiación CME';
+    } else if (!state.atmosphereEnabled || state.climate.atmosphere < 0.05) {
+      overlay.earthText.textContent = 'Tierra · Sin atmósfera';
     } else if (state.climate.solarAtmoRetention < 0.15) {
       overlay.earthText.textContent = 'Tierra · Roca estéril';
+    } else if (
+      state.climate.liquidWater < 0.01 &&
+      state.climate.iceCover < 0.02 &&
+      state.climate.tempC > 85
+    ) {
+      overlay.earthText.textContent = 'Tierra · Árida';
     } else if (
       (state.sun.phase === SolarPhase.WhiteDwarf ||
         state.sun.phase === SolarPhase.BlackHole ||

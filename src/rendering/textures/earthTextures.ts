@@ -129,6 +129,42 @@ export function renderDynamicEarthTexture(
     }
   }
 
+  if (waterPresence < 0.15 && iceCover < 0.2) {
+    const dryMask = Math.max(0, Math.min(1, (0.15 - waterPresence) / 0.15));
+    const randDry = createSeededRandom(191);
+    for (let i = 0; i < 26; i++) {
+      let x = randDry() * w;
+      let y = (0.12 + randDry() * 0.76) * h;
+      let angle = randDry() * Math.PI * 2;
+      const segments = 3 + Math.floor(randDry() * 4);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let s = 0; s < segments; s++) {
+        angle += (randDry() - 0.5) * 0.95;
+        const len = 8 + randDry() * 18;
+        x += Math.cos(angle) * len;
+        y += Math.sin(angle) * len;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(38, 28, 22, ${(dryMask * (0.28 + randDry() * 0.22)).toFixed(3)})`;
+      ctx.lineWidth = 0.9 + randDry() * 1.1;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(162, 134, 108, ${(dryMask * 0.18).toFixed(3)})`;
+      ctx.lineWidth = 0.55;
+      ctx.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const bx = randDry() * w;
+      const by = (0.16 + randDry() * 0.68) * h;
+      const br = 8 + randDry() * 20;
+      ctx.strokeStyle = `rgba(148, 120, 96, ${(dryMask * 0.22).toFixed(3)})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, br, br * 0.62, randDry() * Math.PI, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   if (impactScar) {
     const cx = impactScar.u * w;
     const cy = impactScar.v * h;

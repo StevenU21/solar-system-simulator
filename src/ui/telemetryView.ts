@@ -1,4 +1,5 @@
 import { SimulationState, TelemetrySnapshot } from '../types/simulation';
+import { syncEarthProtectionButtons } from './controls/controlsSync';
 import { renderClimateTab } from './telemetry/climateTab';
 import {
   renderHeaderHud,
@@ -19,6 +20,7 @@ export function renderTelemetry(
 ): void {
   renderHeaderHud(state, telemetry);
   renderSolarStatusPill(state);
+  syncEarthProtectionButtons(state);
   if (state.selectedPlanetName) {
     renderPlanetInspector(state);
     return;

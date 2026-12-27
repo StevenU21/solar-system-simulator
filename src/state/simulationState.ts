@@ -25,6 +25,7 @@ export function createInitialClimateState(): ClimateState {
     liquidWater: 0.88,
     atmosphere: 1.0,
     solarAtmoRetention: 1.0,
+    radiationDamage: 0,
     axialStability: 0.96,
     lifeProb: 96,
     factors: { temp: 100, grav: 100, tides: 100, axial: 96 },
@@ -32,6 +33,7 @@ export function createInitialClimateState(): ClimateState {
     lastTextureHeat: -1,
     lastTextureWater: -1,
     lastTextureLife: -1,
+    lastTextureAtmo: -1,
     history: [{ years: 0, tempC: 14.8, lifeProb: 96 }]
   };
 }
@@ -43,6 +45,9 @@ export function createInitialSimulationState(): SimulationState {
     moonRadiusMultiplier: 1.0,
     earthMass: 1.0,
     earthRadius: 1.0,
+    earthRotationMultiplier: 1.0,
+    atmosphereEnabled: true,
+    magneticFieldEnabled: true,
     gravityMultiplier: 1.0,
     sunInitialDistanceAU: 1.0,
     sun: createInitialSolarEvolutionState(),

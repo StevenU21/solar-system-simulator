@@ -54,6 +54,69 @@ export function drawAuroraBorealis(
   ctx.restore();
 }
 
+export function drawUnshieldedRadiationSky(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  intensity: number,
+  timeSec: number
+): void {
+  const pulse = 0.78 + 0.22 * Math.sin(timeSec * 6.8);
+  const washAlpha = Math.min(0.68, intensity * 0.56 * pulse);
+  const washGrad = ctx.createLinearGradient(0, 0, 0, h);
+  washGrad.addColorStop(0, `rgba(127, 29, 29, ${(washAlpha * 0.85).toFixed(3)})`);
+  washGrad.addColorStop(0.55, `rgba(220, 38, 38, ${(washAlpha * 0.62).toFixed(3)})`);
+  washGrad.addColorStop(1, `rgba(192, 38, 211, ${(washAlpha * 0.42).toFixed(3)})`);
+  ctx.fillStyle = washGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const rand = createSeededRandom(947);
+  for (let i = 0; i < 24; i++) {
+    const baseX = rand() * w;
+    const phase = rand();
+    const speed = 0.9 + rand() * 1.1;
+    const len = 18 + rand() * 34;
+    const angle = 0.35 + rand() * 0.55;
+    const p = (phase + timeSec * speed) % 1;
+    const headX = (baseX + p * 60) % (w + 30) - 15;
+    const headY = -12 + p * (h + 10);
+    const tailX = headX - Math.sin(angle) * len;
+    const tailY = headY - Math.cos(angle) * len;
+    const fade = Math.sin(p * Math.PI) * intensity;
+    if (fade < 0.04) {
+      continue;
+    }
+    const grad = ctx.createLinearGradient(tailX, tailY, headX, headY);
+    grad.addColorStop(0, 'rgba(220, 38, 38, 0)');
+    grad.addColorStop(0.55, `rgba(244, 63, 94, ${(0.55 * fade).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(255, 228, 230, ${(0.92 * fade).toFixed(3)})`);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.0 + (i % 3) * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(headX, headY);
+    ctx.stroke();
+
+    if (i % 4 === 0) {
+      const fx = rand() * w;
+      const fy = rand() * (h * 0.72);
+      const flash = Math.pow(Math.max(0, Math.sin(timeSec * (5 + i * 0.4) + i * 2.1)), 6) * intensity;
+      if (flash > 0.06) {
+        const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 14);
+        g.addColorStop(0, `rgba(255, 241, 242, ${(flash * 0.85).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(236, 72, 153, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
 export function drawMeteorShower(
   ctx: CanvasRenderingContext2D,
   w: number,

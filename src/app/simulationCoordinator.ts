@@ -16,6 +16,10 @@ import {
   setCollisionCourseVelocity
 } from '../physics/binaryOrbit';
 import {
+  getTargetBaseAtmosphereAtm,
+  recordClimateHistoryPoint
+} from '../physics/climateEngine';
+import {
   computeTelemetrySnapshot,
   getCollisionLimitKm
 } from '../physics/orbitalMath';
@@ -38,6 +42,7 @@ import {
   clearTrailBuffer,
   syncEarthScale
 } from '../rendering/sceneSetup';
+import { syncEarthClimateVisuals } from '../rendering/sceneSync';
 import { renderSkyPreview } from '../rendering/skyCanvas';
 import {
   ControlActions,
@@ -45,6 +50,7 @@ import {
   syncBloomButton,
   syncCameraButtons,
   syncClimateButtons,
+  syncEarthProtectionButtons,
   syncLabelsButton,
   syncMoonDistanceUI,
   syncMoonMassUI,
@@ -275,11 +281,62 @@ export function createSimulationCoordinator(
       refreshTelemetry();
     },
 
-    onChangeGravity: (gravityMultiplier) => {
+    onChangeEarthRotation: (multiplier) => {
       clearExperimentHighlight();
-      state.gravityMultiplier = gravityMultiplier;
-      requireElement('gravity-val').textContent = `${gravityMultiplier.toFixed(2)}× G`;
+      state.earthRotationMultiplier = multiplier;
+      syncPhysicsSliders(state);
+      syncEarthScale(sceneCtx, state);
       refreshTelemetry();
+    },
+
+    onToggleAtmosphere: () => {
+      if (state.solar.engulfed) {
+        showToast('La Tierra fue engullida por el Sol.', ToastVariant.Warn);
+        return;
+      }
+      clearExperimentHighlight();
+      const isCurrentlyAirless =
+        !state.atmosphereEnabled || state.climate.atmosphere < 0.08;
+      if (isCurrentlyAirless) {
+        state.atmosphereEnabled = true;
+        state.climate.solarAtmoRetention = 1.0;
+        state.climate.atmosphere = getTargetBaseAtmosphereAtm(state);
+        state.climate.lastTextureAtmo = -1;
+        state.climate.lastTextureWater = -1;
+        recordClimateHistoryPoint(state, true);
+        showToast(
+          state.magneticFieldEnabled
+            ? 'Atmósfera restaurada al 100%: la presión vuelve y el clima comienza a estabilizarse.'
+            : 'Atmósfera restaurada al 100%: sin campo magnético el viento solar volverá a erosionarla.',
+          ToastVariant.Info
+        );
+      } else {
+        state.atmosphereEnabled = false;
+        state.climate.atmosphere = 0;
+        state.climate.lastTextureAtmo = -1;
+        state.climate.lastTextureWater = -1;
+        recordClimateHistoryPoint(state, true);
+        showToast(
+          'Atmósfera arrancada a 0.00 atm: observa cómo se enfría el planeta y desaparecen los océanos.',
+          ToastVariant.Warn
+        );
+      }
+      syncEarthProtectionButtons(state);
+      syncEarthClimateVisuals(sceneCtx, state);
+      refreshTelemetry();
+    },
+
+    onToggleMagneticField: () => {
+      clearExperimentHighlight();
+      state.magneticFieldEnabled = !state.magneticFieldEnabled;
+      syncEarthProtectionButtons(state);
+      refreshTelemetry();
+      showToast(
+        state.magneticFieldEnabled
+          ? 'Campo magnético reactivado: la magnetosfera vuelve a proteger la Tierra.'
+          : 'Campo magnético desactivado: el viento solar erosiona la atmósfera y las tormentas solares impactarán directo.',
+        state.magneticFieldEnabled ? ToastVariant.Info : ToastVariant.Warn
+      );
     },
 
     onApplyBodyPreset: (presetId) => {

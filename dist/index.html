@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema Tierra — Simulador Orbital y Climático</title>
-  <script type="module" crossorigin src="./assets/index-Dvow3Bdh.js"></script>
+  <script type="module" crossorigin src="./assets/index-BVZrwbkV.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-1KF-1zdZ.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-D9e35urz.css">
+  <link rel="stylesheet" crossorigin href="./assets/index--LV6q21Y.css">
 </head>
 <body class="overflow-hidden">
     <div id="canvas-container"></div>
@@ -286,10 +286,21 @@
 
                         <div class="space-y-1 pt-1 border-t border-blue-200/10">
                             <div class="flex items-center justify-between text-[11px]">
-                                <span class="text-slate-300">Gravedad Universal (G)</span>
-                                <span id="gravity-val" class="font-mono-tech font-medium text-slate-100">1.00× G</span>
+                                <span class="text-slate-300">Rotación (velocidad)</span>
+                                <span id="rotation-val" class="font-mono-tech font-medium text-slate-100">1.0× · 23.9 h</span>
                             </div>
-                            <input id="gravity-slider" type="range" min="0.25" max="3.00" step="0.05" value="1.00">
+                            <input id="rotation-slider" type="range" min="0.20" max="8.00" step="0.10" value="1.00">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-1.5 pt-1">
+                            <button id="btn-toggle-atmo" type="button" class="py-1.5 px-2 rounded-lg text-[10px] font-medium bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 transition flex flex-col items-center gap-0.5">
+                                <span>Atmósfera</span>
+                                <span id="atmo-toggle-pill" class="text-[9px] font-mono-tech text-emerald-300">Activa</span>
+                            </button>
+                            <button id="btn-toggle-mag" type="button" class="py-1.5 px-2 rounded-lg text-[10px] font-medium bg-[#5eb8ff]/12 hover:bg-[#5eb8ff]/20 text-sky-200 border border-[#5eb8ff]/35 transition flex flex-col items-center gap-0.5">
+                                <span>Campo Magnético</span>
+                                <span id="mag-toggle-pill" class="text-[9px] font-mono-tech text-[#5eb8ff]">Activo</span>
+                            </button>
                         </div>
                     </div>
 

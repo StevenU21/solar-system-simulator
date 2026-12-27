@@ -23,14 +23,17 @@ $$T_{\text{bare}} = 255.0 \cdot \left(\frac{F \cdot (1 - \alpha)}{0.7078}\right)
 - **Gravedad baja (`g_rel < 0.45`):** la atmósfera escapa progresivamente según `(g_rel / 0.45)^1.8` (mínimo `0.03 atm`).
 - **Gravedad alta (`g_rel > 1.1`):** retiene atmósferas mucho más densas según `min(6.0, 1.0 + (g_rel - 1.1)^1.25 × 3.1)` (`~3.2 atm` para una Supertierra de `4.5 M⊕ / 1.55 R⊕`).
 - **Erosión por flujo solar alto:** cuando `solarFlux > 3.5` (excepto en `SolarPhase.WhiteDwarf`), la atmósfera objetivo se atenúa por `max(0.25, sqrt(3.5 / solarFlux))`.
+- **Interruptor de Atmósfera (`atmosphereEnabled`):** al apagarlo en `Laboratorio → Planeta Tierra`, arranca la presión **de golpe a `0.00 atm`**; a partir de ahí el efecto invernadero desaparece (`0 K`), los océanos y el hielo se subliman dejando roca árida y la vida cae estrictamente a `0%` (sin piso geotérmico de `3.5%`). Al encenderlo de nuevo, re-inyecta la atmósfera al **`100%`** (`solarAtmoRetention = 1.0` y presión devuelta por `getTargetBaseAtmosphereAtm`).
+- **Interruptor de Campo Magnético (`magneticFieldEnabled`):** sin escudo magnético el viento solar erosiona de forma continua `solarAtmoRetention` (hacia `0.02`, penalizando además la habitabilidad en `0.62×`), y si se lanza una **Tormenta Solar** desde el **Laboratorio**, el impacto directo (`unshieldedImpact`) reduce bruscamente la presión (`×0.62`), `solarAtmoRetention` (`×0.52`), `lifeProb` (`×0.35`), sube `+6.5 °C` y aplica `radiationDamage` con recuperación gradual (`tau = 18–45 años`).
+- **Estrés por rotación extrema:** si el día terrestre cae por debajo de `8 h` (`spinFactor` hasta `0.45×`) o supera `60 h` (`spinFactor` hasta `0.55×`), se penaliza el factor térmico y la habitabilidad global.
 - **Multiplicador del escenario:** definido en `CLIMATE_SCENARIOS` (p. ej. `1.35` en `Tierra Caliente`).
 - **Constante de tiempo:** `tau = 16 años`.
 
 El calentamiento por invernadero combina tres términos:
 
 1. **Base atmosférica:** `33.0 × (1 + 0.52 × ln(atm)) K` cuando `atm > 1.0` (crecimiento logarítmico realista para altas presiones), o `33.0 × atm^0.68 K` por debajo de `1.0 atm`.
-2. **Retroalimentación húmeda:** si `T > 30 °C` y queda agua líquida (`> 5%`), suma hasta `95 K`.
-3. **Invernadero desbocado cercano al Sol:** si `F > 1.45` y `atm > 0.25`, suma hasta `180 K`.
+2. **Retroalimentación húmeda:** si `T > 30 °C` y `liquidWater > 1%`, suma hasta `95 K` escalado suavemente por `min(1, liquidWater / 0.25)` (sin histéresis de paso discreto).
+3. **Invernadero desbocado cercano al Sol:** si `F > 1.45` y `atm > 0.25`, suma hasta `200 K` (`(F - 1.45) × 115`).
 
 ## 3. Calentamiento por mareas y escenarios
 
@@ -58,7 +61,7 @@ En modos lentos (`Días/s`, `Meses/s`) se añade una onda estacional `sin(2 × e
 
 - **Inercia térmica:** `tau = 4.2 años` con océanos (`liquidWater > 0.2`) y `1.4 años` en planeta seco o helado.
 - **Cobertura de hielo:** curva logística centrada en `1.5 °C` (`100%` bajo `-28 °C`, `0%` sobre `32 °C`, `tau = 7.5 años`).
-- **Ebullición:** empieza en `68 + min(35, atm × 22) °C` y se completa `42 °C` después (`tau = 5.5 años`).
+- **Ebullición:** empieza en `64 + min(30, atm × 20) °C` y se completa `32 °C` después (`tau = 5.5 años`).
 
 ## 5. Probabilidad de vida (0% a 100%)
 
@@ -70,7 +73,7 @@ $$\text{Vida} = S_{\text{temp}} \cdot S_{\text{grav/atm}} \cdot S_{\text{mareas}
 | --- | --- | --- |
 | Temperatura / Agua (`S_temp`) | `4 °C` a `26 °C` | Cae hacia `0%` por congelación profunda (`< -85 °C`) o esterilización (`>= 105 °C`). Se multiplica por `0.15` si no queda agua líquida y `T > 75 °C`. |
 | Gravedad / Atmósfera (`S_grav/atm`) | `0.55 <= g_rel <= 1.35` y `0.45 <= atm <= 1.85` | Penalización continua sobre `1.35 g` (`-0.34/g`) y sobre `1.85 atm` (`-0.14/atm`, piso `0.28`). |
-| Mareas (`S_mareas`) | `<= 3× Luna` | Decae suavemente con mareas gigantes (`>= 0.12`). |
+| Mareas (`S_mareas`) | `0.3× – 3× Luna` con agua líquida | `0%` sin agua líquida (`< 2%`); `55%` sin Luna (`0×`); decae suavemente con mareas gigantes (`>= 0.12`). |
 | Estabilidad axial (`S_axial`) | Luna ligada (`0.96`) | `0.48 + 0.52 × axialStability`; perder la Luna reduce la estabilidad hacia `0.22`. |
 
 Excepción extremófila: si la Tierra escapa del Sol (`T < -80 °C`), conserva masa `>= 0.4 M⊕` y **retiene su hidrosfera** (`solarAtmoRetention >= 0.15` y `liquidWater + iceCover >= 0.05`), se mantiene un piso de `3.5%` representando vida microbiana en fuentes geotérmicas subsuperficiales. Si perdió océanos y atmósfera (p. ej. al quedarse en `1.00 UA` durante la Gigante Roja o recibir una Supernova), `Temp/Agua` y la vida caen estrictamente a **`0%`**.

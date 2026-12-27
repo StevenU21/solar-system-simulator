@@ -271,15 +271,30 @@ function bootstrap(): () => void {
     }
     const stormRes = stepSolarStorm(state, state.paused ? 0 : dtSec);
     if (stormRes.hitEarthNow) {
-      showToast(
-        'La tormenta solar alcanzó la Tierra: la magnetosfera la desvía y enciende auroras boreales.',
-        ToastVariant.Info
-      );
+      if (state.solarStorm.unshieldedImpact) {
+        state.collision.shake = Math.max(state.collision.shake, 0.35);
+        syncEarthClimateVisuals(sceneCtx, state);
+        coordinator.refreshTelemetry();
+        showToast(
+          'Impacto solar sin magnetosfera: la CME arranca atmósfera y dispara radiación letal en superficie.',
+          ToastVariant.Danger
+        );
+      } else {
+        showToast(
+          'La tormenta solar alcanzó la Tierra: la magnetosfera la desvía y enciende auroras boreales.',
+          ToastVariant.Info
+        );
+      }
     }
     if (stormRes.finishedNow) {
       syncSolarStormButton(false);
       coordinator.refreshTelemetry();
-      showToast('La tormenta solar concluyó sin alterar las órbitas.', ToastVariant.Info);
+      showToast(
+        state.solarStorm.unshieldedImpact
+          ? 'La tormenta solar concluyó dejando erosión atmosférica y daño por radiación.'
+          : 'La tormenta solar concluyó sin alterar las órbitas.',
+        state.solarStorm.unshieldedImpact ? ToastVariant.Warn : ToastVariant.Info
+      );
     }
     updateSceneTransforms(sceneCtx, state);
     updateAsteroidImpactVisuals(asteroidVisuals, sceneCtx, state);
@@ -299,6 +314,7 @@ function bootstrap(): () => void {
       uiFrameCounter % 2 === 0 &&
       !requireElement('tab-sky').classList.contains('hidden') &&
       (state.solarStorm.auroraIntensity > 0.02 ||
+        state.solarStorm.impactIntensity > 0.02 ||
         state.comet.meteorShowerIntensity > 0.02 ||
         (state.comet.active &&
           state.comet.activity > 0.04 &&

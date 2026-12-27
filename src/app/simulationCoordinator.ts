@@ -70,6 +70,7 @@ import { requireElement } from '../ui/dom';
 import { syncPlanetInspectorControls } from '../ui/telemetry/planetInspector';
 import { renderTelemetry, syncSimulationStatusBadge } from '../ui/telemetryView';
 import { showToast } from '../ui/toast';
+import { SupernovaStepResult } from '../types/simulation';
 import {
   CoordinatorCore,
   CoordinatorDeps,
@@ -86,6 +87,7 @@ export interface SimulationCoordinator {
   announcePlanetEvents: (events: ReturnType<typeof stepSolarPlanetsPhysics>) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
+  handleSupernovaStepResult: (res: SupernovaStepResult) => void;
   syncCraterSurfaceCoords: () => void;
   rebuildSolarOrbit: (au: number) => void;
   rebuildBinaryOrbit: () => void;
@@ -251,6 +253,7 @@ export function createSimulationCoordinator(
       state.moonMassMultiplier = massMultiplier;
       state.moonRadiusMultiplier = Math.pow(massMultiplier, 0.305);
       syncMoonMassUI(massMultiplier);
+      syncPhysicsSliders(state);
       syncEarthScale(sceneCtx, state);
       checkImmediateMoonCollision();
       refreshTelemetry();
@@ -274,14 +277,14 @@ export function createSimulationCoordinator(
     onChangeBodyMass: (mass) => {
       clearExperimentHighlight();
       state.earthMass = mass;
-      requireElement('mass-val').textContent = `${mass.toFixed(2)} M⊕`;
+      syncPhysicsSliders(state);
       refreshTelemetry();
     },
 
     onChangeBodyRadius: (radius) => {
       clearExperimentHighlight();
       state.earthRadius = radius;
-      requireElement('radius-val').textContent = `${radius.toFixed(2)} R⊕`;
+      syncPhysicsSliders(state);
       syncEarthScale(sceneCtx, state);
       checkImmediateMoonCollision();
       refreshTelemetry();
@@ -558,6 +561,7 @@ export function createSimulationCoordinator(
     announcePlanetEvents: resolvedScenarios.announcePlanetEvents,
     handleEarthEngulfed: resolvedScenarios.handleEarthEngulfed,
     handleCollision: resolvedScenarios.handleCollision,
+    handleSupernovaStepResult: resolvedScenarios.handleSupernovaStepResult,
     syncCraterSurfaceCoords,
     rebuildSolarOrbit,
     rebuildBinaryOrbit,

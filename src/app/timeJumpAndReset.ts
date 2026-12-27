@@ -79,7 +79,8 @@ export function createTimeJumpAndReset(
     state.daysElapsed += totalJumpDays;
 
     if (state.supernova.active && !state.supernova.transitionedToPulsar) {
-      completeSupernovaShockwaveNow(state);
+      const snJump = completeSupernovaShockwaveNow(state);
+      scenarios.handleSupernovaStepResult(snJump);
     }
 
     if (state.asteroidImpact.active && !state.asteroidImpact.impacted) {
@@ -89,8 +90,9 @@ export function createTimeJumpAndReset(
       syncClimateButtons(ClimateScenario.Winter);
     }
 
-    if (state.iceComet.active && !state.iceComet.impacted) {
+    if (state.iceComet.active) {
       completeIceCometNow(state);
+      visuals.byId.iceComet.clear();
     }
 
     const stormJump = completeSolarStormNow(state);
@@ -107,6 +109,7 @@ export function createTimeJumpAndReset(
     const encountered = new Map<string, 'encounter' | 'ejected' | 'engulfed'>();
     let lastPhaseChange: SolarPhase | null = null;
     let earthEngulfedNow = false;
+    let earthEscapedNow = false;
     let intrPerihelion = false;
     let intrDeparted = false;
     let cometPerihelion = false;
@@ -126,6 +129,8 @@ export function createTimeJumpAndReset(
       const solRes = stepSolarOrbitRK4(state, stepDays);
       if (solRes.engulfedNow) {
         earthEngulfedNow = true;
+      } else if (solRes.escapedNow) {
+        earthEscapedNow = true;
       }
       const cometRes = stepCometRK4(state, stepDays);
       if (cometRes.perihelionNow) {
@@ -172,6 +177,11 @@ export function createTimeJumpAndReset(
     }
     if (earthEngulfedNow) {
       scenarios.handleEarthEngulfed();
+    } else if (earthEscapedNow) {
+      showToast(
+        'La Tierra salió de la órbita solar y se aleja al espacio interestelar.',
+        ToastVariant.Danger
+      );
     }
     scenarios.announcePlanetEvents(
       Array.from(encountered, ([planetName, type]) => ({ planetName, type }))

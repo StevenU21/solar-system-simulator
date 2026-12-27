@@ -272,30 +272,7 @@ function bootstrap(): () => void {
     }
 
     stepCollisionDebris(collisionEffects, state, simDtSec);
-    const snRes = stepSupernova(state, simDtSec);
-    if (snRes.detonatedNow) {
-      showToast(
-        'Detonación: la masa solar cayó a 0.22 M☉ y los planetas sobrevivientes inician su escape hiperbólico.',
-        ToastVariant.Danger
-      );
-    }
-    for (const planetName of snRes.vaporizedPlanetsNow) {
-      showToast(`La onda de supernova vaporizó a ${planetName}.`, ToastVariant.Danger);
-    }
-    if (snRes.earthHitNow) {
-      syncEarthClimateVisuals(sceneCtx, state, true);
-      showToast(
-        'La onda impactó la Tierra: océanos y atmósfera evaporados; escapa junto a la Luna hacia el frío interestelar.',
-        ToastVariant.Danger
-      );
-    }
-    if (snRes.becamePulsarNow) {
-      coordinator.refreshTelemetry();
-      showToast(
-        'En el centro permanece un Púlsar (0.22 M☉) girando con haces polares y nebulosa remanente.',
-        ToastVariant.Info
-      );
-    }
+    coordinator.handleSupernovaStepResult(stepSupernova(state, simDtSec));
     const stormRes = stepSolarStorm(state, simDtSec);
     if (stormRes.hitEarthNow) {
       if (state.solarStorm.unshieldedImpact) {

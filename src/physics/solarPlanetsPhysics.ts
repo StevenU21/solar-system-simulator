@@ -151,6 +151,14 @@ function stepBodyRK4(
   );
 }
 
+function isParkedAtOuterBoundary(body: SolarPlanetBodyState): boolean {
+  return (
+    body.ejected &&
+    Math.hypot(body.xAU, body.zAU) >= 30.0 - 1e-6 &&
+    body.xAU * body.vxAU + body.zAU * body.vzAU >= 0
+  );
+}
+
 function finalizeBodyState(
   body: SolarPlanetBodyState,
   config: SolarPlanetConfig,
@@ -191,8 +199,6 @@ function finalizeBodyState(
     const clampScale = 30.0 / rNow;
     x *= clampScale;
     z *= clampScale;
-    vx *= 0.94;
-    vz *= 0.94;
     rNow = Math.hypot(x, z);
   }
 
@@ -250,6 +256,16 @@ export function stepSolarPlanetsPhysics(
     }
     const body = state.solarPlanets[i];
     if (body.engulfed) {
+      continue;
+    }
+    if (isParkedAtOuterBoundary(body)) {
+      body.estimatedTempC = estimatePlanetSurfaceTempC(
+        Math.hypot(body.xAU, body.zAU),
+        state.sun.luminositySolar,
+        config.albedo,
+        config.greenhouseK,
+        config.auScaleRatio
+      );
       continue;
     }
     const rCur = Math.max(0.5, Math.hypot(body.xAU, body.zAU));
@@ -317,6 +333,16 @@ export function stepSolarPlanetsPhysics(
     }
     const body = state.solarPlanets[i];
     if (body.engulfed) {
+      continue;
+    }
+    if (isParkedAtOuterBoundary(body)) {
+      body.estimatedTempC = estimatePlanetSurfaceTempC(
+        Math.hypot(body.xAU, body.zAU),
+        state.sun.luminositySolar,
+        config.albedo,
+        config.greenhouseK,
+        config.auScaleRatio
+      );
       continue;
     }
     if (body.encounterCooldownDays > 0) {

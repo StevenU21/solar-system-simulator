@@ -31,7 +31,8 @@ import { VisualLayerRegistry } from '../rendering/visualLayer';
 import {
   ExperimentConfig,
   ExperimentTrigger,
-  SimulationState
+  SimulationState,
+  SupernovaStepResult
 } from '../types/simulation';
 import {
   selectTelemetryTabUI,
@@ -73,6 +74,7 @@ export interface ScenarioHandlers {
   announcePlanetEvents: (events: ReturnType<typeof stepSolarPlanetsPhysics>) => void;
   handleEarthEngulfed: () => void;
   handleCollision: (impactVelocityKmPerDay: number) => void;
+  handleSupernovaStepResult: (res: SupernovaStepResult) => void;
   applySolarStormView: () => void;
   startSolarDeath: () => void;
   triggerSupernova: () => void;
@@ -228,6 +230,37 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     );
   };
 
+  const handleSupernovaStepResult = (res: SupernovaStepResult): void => {
+    if (res.detonatedNow) {
+      showToast(
+        'Detonación: la masa solar cayó a 0.22 M☉ y los planetas sobrevivientes inician su escape hiperbólico.',
+        ToastVariant.Danger
+      );
+    }
+    for (const planetName of res.vaporizedPlanetsNow) {
+      if (state.selectedPlanetName === planetName) {
+        state.selectedPlanetName = null;
+        core.selectCameraMode(CameraMode.Inner);
+      }
+      showToast(`La onda de supernova vaporizó a ${planetName}.`, ToastVariant.Danger);
+    }
+    if (res.earthHitNow) {
+      syncEarthClimateVisuals(sceneCtx, state, true);
+      showToast(
+        'La onda impactó la Tierra: océanos y atmósfera evaporados; escapa junto a la Luna hacia el frío interestelar.',
+        ToastVariant.Danger
+      );
+    }
+    if (res.becamePulsarNow) {
+      syncEventButtons(state);
+      core.refreshTelemetry();
+      showToast(
+        'En el centro permanece un Púlsar (0.22 M☉) girando con haces polares y nebulosa remanente.',
+        ToastVariant.Info
+      );
+    }
+  };
+
   const applySolarStormView = (): void => {
     state.paused = false;
     state.timeScale = TimeScale.Days;
@@ -356,11 +389,17 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
   };
 
   const launchSolarStormAction = (): void => {
-    if (
+    const nonStormPhase =
       state.sun.phase === SolarPhase.BlackHole ||
-      state.sun.phase === SolarPhase.NeutronStar
-    ) {
-      showToast('Sin estrella activa de secuencia principal no hay tormentas solares.', ToastVariant.Warn);
+      state.sun.phase === SolarPhase.NeutronStar ||
+      state.sun.phase === SolarPhase.Supernova ||
+      state.sun.phase === SolarPhase.PlanetaryNebula ||
+      state.sun.phase === SolarPhase.WhiteDwarf;
+    if (nonStormPhase) {
+      showToast(
+        'Solo una estrella activa (Secuencia Principal, Subgigante o Gigante Roja) genera tormentas solares.',
+        ToastVariant.Warn
+      );
       return;
     }
     if (state.solar.engulfed) {
@@ -436,6 +475,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     announcePlanetEvents,
     handleEarthEngulfed,
     handleCollision,
+    handleSupernovaStepResult,
     applySolarStormView,
     startSolarDeath,
     triggerSupernova: triggerSupernovaAction,

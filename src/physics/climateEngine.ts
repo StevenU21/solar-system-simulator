@@ -200,11 +200,14 @@ export function launchIceComet(state: SimulationState): void {
 export function completeIceCometNow(
   state: SimulationState
 ): { prevInventory: number; nextInventory: number; added: number } | null {
-  if (!state.iceComet.active || state.iceComet.impacted) {
+  if (!state.iceComet.active) {
     return null;
   }
+  const needsDelivery = !state.iceComet.impacted;
   state.iceComet.impacted = true;
-  return deliverIceCometWater(state, 0.42);
+  state.iceComet.active = false;
+  state.iceComet.elapsedSec = state.iceComet.durationSec;
+  return needsDelivery ? deliverIceCometWater(state, 0.42) : null;
 }
 
 export function stepIceComet(

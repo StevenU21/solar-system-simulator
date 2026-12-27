@@ -20,6 +20,7 @@ export function createInitialSolarStormState(): SolarStormState {
     impactIntensity: 0,
     auroraIntensity: 0,
     hitEarth: false,
+    hitAtSec: null,
     unshieldedImpact: false
   };
 }
@@ -30,13 +31,17 @@ export function launchSolarStorm(state: SimulationState): void {
     active: true,
     elapsedSec: 0,
     durationSec: STORM_TOTAL_SECONDS,
-    frontAU: Math.max(0.1, state.sun.visualRadiusAU),
-    targetAU: Math.max(0.35, state.solar.rAU),
+    frontAU: Math.min(
+      Math.max(0.02, state.sun.visualRadiusAU),
+      Math.max(0.02, state.solar.rAU * 0.35)
+    ),
+    targetAU: Math.max(0.05, state.solar.rAU),
     dirX: state.solar.xAU / r,
     dirZ: state.solar.zAU / r,
     impactIntensity: 0,
     auroraIntensity: 0,
     hitEarth: false,
+    hitAtSec: null,
     unshieldedImpact: !state.magneticFieldEnabled
   };
 }
@@ -62,20 +67,22 @@ export function stepSolarStorm(
     const nLen = Math.max(1e-6, Math.hypot(nx, nz));
     storm.dirX = nx / nLen;
     storm.dirZ = nz / nLen;
-    storm.targetAU = Math.max(0.35, state.solar.rAU);
+    storm.targetAU = Math.max(0.05, state.solar.rAU);
   }
 
-  const speedAU = Math.max(0.24, storm.targetAU / CME_TRANSIT_SECONDS);
+  const speedAU = Math.max(0.015, storm.targetAU / CME_TRANSIT_SECONDS);
   storm.frontAU += speedAU * dtSec;
 
+  const hitMargin = Math.min(0.04, state.solar.rAU * 0.2);
   let hitEarthNow = false;
   if (
     !storm.hitEarth &&
     !state.solar.engulfed &&
     !state.solar.escaped &&
-    storm.frontAU >= state.solar.rAU - 0.04
+    storm.frontAU >= state.solar.rAU - hitMargin
   ) {
     storm.hitEarth = true;
+    storm.hitAtSec = storm.elapsedSec;
     hitEarthNow = true;
     storm.unshieldedImpact = !state.magneticFieldEnabled;
     if (storm.unshieldedImpact) {
@@ -90,7 +97,10 @@ export function stepSolarStorm(
 
   const rem = Math.max(0, storm.durationSec - storm.elapsedSec);
   if (storm.hitEarth && !state.solar.engulfed) {
-    const tHit = Math.max(0, storm.elapsedSec - CME_TRANSIT_SECONDS);
+    const tHit = Math.max(
+      0,
+      storm.elapsedSec - (storm.hitAtSec ?? CME_TRANSIT_SECONDS)
+    );
     const rampImpact = Math.min(1, (tHit + 0.35) / 0.75);
     const fadeImpact = Math.min(1, rem / 4.5);
     storm.impactIntensity =
@@ -113,7 +123,7 @@ export function stepSolarStorm(
     storm.active = false;
     storm.impactIntensity = 0;
     storm.auroraIntensity = 0;
-    return { hitEarthNow: false, finishedNow: true };
+    return { hitEarthNow, finishedNow: true };
   }
 
   return { hitEarthNow, finishedNow: false };

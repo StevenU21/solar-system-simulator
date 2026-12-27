@@ -32,6 +32,14 @@ export function stepSolarOrbitRK4(
     return { escapedNow: false, engulfedNow: false };
   }
 
+  if (
+    state.solar.escaped &&
+    state.solar.rAU >= 28.0 - 1e-6 &&
+    state.solar.xAU * state.solar.vxAU + state.solar.zAU * state.solar.vzAU >= 0
+  ) {
+    return { escapedNow: false, engulfedNow: false };
+  }
+
   const muSun =
     state.sun.massSolar *
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
@@ -90,8 +98,6 @@ export function stepSolarOrbitRK4(
     const clampScale = 28.0 / rNow;
     x *= clampScale;
     z *= clampScale;
-    vx *= 0.96;
-    vz *= 0.96;
     rNow = Math.hypot(x, z);
   }
 

@@ -141,14 +141,38 @@ export function stepSupernova(
   return { detonatedNow, vaporizedPlanetsNow, earthHitNow, becamePulsarNow };
 }
 
-export function completeSupernovaShockwaveNow(state: SimulationState): void {
+export function completeSupernovaShockwaveNow(
+  state: SimulationState
+): SupernovaStepResult {
   if (!state.supernova.active) {
-    return;
+    return {
+      detonatedNow: false,
+      vaporizedPlanetsNow: [],
+      earthHitNow: false,
+      becamePulsarNow: false
+    };
   }
   const remainingSec = Math.max(0.1, 16.0 - state.supernova.elapsedSec);
   const steps = 16;
   const dt = remainingSec / steps;
+  let detonatedNow = false;
+  const vaporizedPlanetsNow: string[] = [];
+  let earthHitNow = false;
+  let becamePulsarNow = false;
   for (let i = 0; i < steps; i++) {
-    stepSupernova(state, dt);
+    const res = stepSupernova(state, dt);
+    if (res.detonatedNow) {
+      detonatedNow = true;
+    }
+    for (const planetName of res.vaporizedPlanetsNow) {
+      vaporizedPlanetsNow.push(planetName);
+    }
+    if (res.earthHitNow) {
+      earthHitNow = true;
+    }
+    if (res.becamePulsarNow) {
+      becamePulsarNow = true;
+    }
   }
+  return { detonatedNow, vaporizedPlanetsNow, earthHitNow, becamePulsarNow };
 }

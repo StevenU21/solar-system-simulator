@@ -20,11 +20,14 @@ import {
   stepBinaryHillRK4
 } from '../src/physics/binaryOrbit';
 import {
+  completeIceCometNow,
   computeClimateVisualFactors,
   deliverIceCometWater,
   getTargetBaseAtmosphereAtm,
   initializePostCollisionClimate,
-  stepClimateAndLife
+  launchIceComet,
+  stepClimateAndLife,
+  stepIceComet
 } from '../src/physics/climateEngine';
 import { launchGiantComet, stepCometRK4 } from '../src/physics/comet';
 import { launchIntruderStar, stepIntruderStarRK4 } from '../src/physics/intruderStar';
@@ -41,7 +44,11 @@ import {
   SOLAR_DEATH_EPOCH_YEARS,
   stepSolarEvolution
 } from '../src/physics/solarEvolution';
-import { resetSolarOrbit, stepSolarOrbitRK4 } from '../src/physics/solarOrbit';
+import {
+  applySolarEscapeImpulse,
+  resetSolarOrbit,
+  stepSolarOrbitRK4
+} from '../src/physics/solarOrbit';
 import {
   ejectSolarPlanet,
   repositionSolarPlanet,
@@ -56,6 +63,7 @@ import {
 } from '../src/physics/solarStorm';
 import {
   activateSupernova,
+  completeSupernovaShockwaveNow,
   stepSupernova,
   SUPERNOVA_REMNANT_MASS_SOLAR
 } from '../src/physics/supernova';
@@ -1126,6 +1134,84 @@ runTest('Independencia de tasa de frames (20 FPS vs 60 FPS vs 240 FPS)', () => {
   assert(
     Math.abs(rot20 - rot60) < 0.05 && Math.abs(rot144 - rot60) < 0.05,
     `La rotación de asteroides debe coincidir entre 20/60/144 FPS (obtenido: ${rot20.toFixed(3)} / ${rot60.toFixed(3)} / ${rot144.toFixed(3)})`
+  );
+});
+
+runTest('Regresiones de bordes: saltos, escape y tormenta cercana', () => {
+  const iceState = createBaselineState(1.0);
+  const initialWater = iceState.climate.waterInventory;
+  launchIceComet(iceState);
+  const completed = completeIceCometNow(iceState);
+  assert(completed !== null && completed.added > 0.4, 'completeIceCometNow debe entregar el agua del cometa');
+  assert(!iceState.iceComet.active && iceState.iceComet.impacted, 'completeIceCometNow debe desactivar el cometa de hielo');
+  const afterStep = stepIceComet(iceState, 1.0);
+  assert(!afterStep.impactedNow && !afterStep.finishedNow, 'stepIceComet no debe re-disparar un cometa completado');
+  assert(
+    Math.abs(iceState.climate.waterInventory - (initialWater + completed!.added)) < 1e-6,
+    'El agua del cometa no debe duplicarse tras stepIceComet'
+  );
+
+  const escapeState = createBaselineState(1.0);
+  applySolarEscapeImpulse(escapeState);
+  ejectSolarPlanet(escapeState, 'Júpiter');
+  ejectSolarPlanet(escapeState, 'Urano');
+  for (let i = 0; i < 1200; i++) {
+    stepSolarOrbitRK4(escapeState, 40);
+    stepSolarPlanetsPhysics(escapeState, 40);
+  }
+  const earthSnap = computeTelemetrySnapshot(escapeState);
+  const jupiterCfg = SOLAR_PLANETS.find((p) => p.name === 'Júpiter')!;
+  const jupiterBody = escapeState.solarPlanets.find((p) => p.name === 'Júpiter')!;
+  const uranusCfg = SOLAR_PLANETS.find((p) => p.name === 'Urano')!;
+  const uranusBody = escapeState.solarPlanets.find((p) => p.name === 'Urano')!;
+  const jupTel = computePlanetInspectorTelemetry(escapeState, jupiterCfg, jupiterBody);
+  const uraTel = computePlanetInspectorTelemetry(escapeState, uranusCfg, uranusBody);
+  assert(
+    escapeState.solar.rAU >= 27.99 && earthSnap.earthOrbitalSpeedKmS > 5,
+    `La Tierra escapada debe conservar velocidad > 5 km/s en el límite (r=${escapeState.solar.rAU.toFixed(2)}, v=${earthSnap.earthOrbitalSpeedKmS.toFixed(2)})`
+  );
+  assert(
+    jupTel.speedKmS > 5 && uraTel.speedKmS > 5,
+    `Júpiter y Urano expulsados deben conservar velocidad > 5 km/s (J=${jupTel.speedKmS.toFixed(2)}, U=${uraTel.speedKmS.toFixed(2)})`
+  );
+
+  const snState = createBaselineState(1.0);
+  activateSupernova(snState);
+  const snRes = completeSupernovaShockwaveNow(snState);
+  assert(snRes.detonatedNow, 'completeSupernovaShockwaveNow debe reportar detonatedNow');
+  assert(snRes.earthHitNow, 'completeSupernovaShockwaveNow debe reportar earthHitNow');
+  assert(snRes.becamePulsarNow, 'completeSupernovaShockwaveNow debe reportar becamePulsarNow');
+  assert(
+    snRes.vaporizedPlanetsNow.includes('Mercurio'),
+    'completeSupernovaShockwaveNow debe reportar Mercurio en vaporizedPlanetsNow'
+  );
+
+  const wdStorm = createBaselineState(0.06);
+  wdStorm.sun.phase = SolarPhase.MainSequence;
+  wdStorm.solar.xAU = 0.06;
+  wdStorm.solar.zAU = 0;
+  wdStorm.solar.rAU = 0.06;
+  launchSolarStorm(wdStorm);
+  let wdHitAt = -1;
+  let peakImpactSoon = 0;
+  let peakAuroraSoon = 0;
+  for (let i = 0; i < 120; i++) {
+    const res = stepSolarStorm(wdStorm, 0.05);
+    if (res.hitEarthNow) {
+      wdHitAt = wdStorm.solarStorm.elapsedSec;
+    }
+    if (wdStorm.solarStorm.hitAtSec !== null && wdStorm.solarStorm.elapsedSec - wdStorm.solarStorm.hitAtSec <= 1.0) {
+      peakImpactSoon = Math.max(peakImpactSoon, wdStorm.solarStorm.impactIntensity);
+      peakAuroraSoon = Math.max(peakAuroraSoon, wdStorm.solarStorm.auroraIntensity);
+    }
+  }
+  assert(
+    wdHitAt > 0 && wdStorm.solarStorm.hitAtSec !== null,
+    `Tormenta solar cercana debe registrar hitAtSec (hitAt=${wdHitAt.toFixed(2)})`
+  );
+  assert(
+    peakImpactSoon > 0.7 && peakAuroraSoon > 0.7,
+    `Intensidad tras impacto cercano debe superar 0.7 en <= 1.0 s (impact=${peakImpactSoon.toFixed(2)}, aurora=${peakAuroraSoon.toFixed(2)})`
   );
 });
 

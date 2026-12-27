@@ -75,6 +75,7 @@ export interface SolarStormState {
   impactIntensity: number;
   auroraIntensity: number;
   hitEarth: boolean;
+  hitAtSec: number | null;
   unshieldedImpact: boolean;
 }
 

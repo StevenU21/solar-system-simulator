@@ -300,6 +300,11 @@ function bootstrap(): () => void {
         (state.comet.active &&
           state.comet.activity > 0.04 &&
           state.comet.earthDistanceAU < 2.4) ||
+        (state.intruder.active &&
+          Math.hypot(
+            state.intruder.xAU - state.solar.xAU,
+            state.intruder.zAU - state.solar.zAU
+          ) < 5.2) ||
         (state.status === OrbitStatus.Collided &&
           (state.collision.timer < 6.0 || state.climate.tempC > 460)) ||
         (state.status !== OrbitStatus.Collided &&

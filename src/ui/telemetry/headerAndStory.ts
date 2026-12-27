@@ -168,7 +168,7 @@ export function renderLiveStoryAndHints(
     title = state.intruder.perihelionPassed
       ? 'Estrella intrusa alejándose'
       : 'Estrella intrusa en el sistema';
-    text = `Enana naranja (0.75 M☉) a ${dSun.toFixed(2)} UA del Sol y ${dEarth.toFixed(2)} UA de la Tierra; su gravedad deforma todas las órbitas.`;
+    text = `Enana naranja (0.50 M☉) a ${dSun.toFixed(2)} UA del Sol y ${dEarth.toFixed(2)} UA de la Tierra; su gravedad deforma todas las órbitas.`;
     borderClass = 'border-l-orange-400';
   } else if (state.status === OrbitStatus.Collided) {
     const temp = state.climate.tempC;
@@ -265,6 +265,10 @@ export function renderLiveStoryAndHints(
     title = 'Sistema binario · Súper-Luna';
     text = `Luna de ${state.moonMassMultiplier.toFixed(1)}× masa (${telemetry.moonMass.toFixed(2)} M⊕): baricentro exterior a ${(telemetry.barycenterOffsetKm / 1000).toFixed(1)}k km, mareas de ${telemetry.tidalMultiplier.toFixed(1)}× y noches ${telemetry.fullBrightnessMultiplier.toFixed(1)}× más brillantes.`;
     borderClass = 'border-l-[#f4b860]';
+  } else if (state.intruder.departed && !state.solar.escaped) {
+    title = 'Órbita terrestre deformada';
+    text = 'Tras la estrella intrusa, la Tierra quedó en una elipse extrema entre veranos tórridos e inviernos helados.';
+    borderClass = 'border-l-orange-400';
   } else if (state.status === OrbitStatus.Perturbed) {
     title = 'Órbita lunar perturbada';
     text = 'La gravedad del Sol deforma la trayectoria de la Luna y amenaza con romperla.';

@@ -826,6 +826,76 @@ function drawSkyComet(
   ctx.restore();
 }
 
+function drawIntruderStarInSky(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  state: SimulationState
+): void {
+  const dEarth = Math.hypot(
+    state.intruder.xAU - state.solar.xAU,
+    state.intruder.zAU - state.solar.zAU
+  );
+  if (dEarth >= 5.2) {
+    return;
+  }
+
+  const apparent = Math.max(
+    0.06,
+    Math.min(1, Math.pow(Math.max(0, 1 - (dEarth - 1.2) / 4.0), 1.2))
+  );
+  const cx = w * 0.48;
+  const cy = h * 0.32;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  const haloR = 18 + apparent * 38;
+  const halo = ctx.createRadialGradient(cx, cy, 1, cx, cy, haloR);
+  halo.addColorStop(0, `rgba(255, 237, 213, ${(0.88 * apparent).toFixed(3)})`);
+  halo.addColorStop(0.24, `rgba(251, 146, 60, ${(0.58 * apparent).toFixed(3)})`);
+  halo.addColorStop(0.6, `rgba(234, 88, 12, ${(0.22 * apparent).toFixed(3)})`);
+  halo.addColorStop(1, 'rgba(234, 88, 12, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  const spikeLen = 10 + apparent * 20;
+  const spikeGradH = ctx.createLinearGradient(cx - spikeLen, cy, cx + spikeLen, cy);
+  spikeGradH.addColorStop(0, 'rgba(251, 146, 60, 0)');
+  spikeGradH.addColorStop(0.5, `rgba(255, 247, 237, ${(0.65 * apparent).toFixed(3)})`);
+  spikeGradH.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.strokeStyle = spikeGradH;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - spikeLen, cy);
+  ctx.lineTo(cx + spikeLen, cy);
+  ctx.stroke();
+
+  const spikeGradV = ctx.createLinearGradient(cx, cy - spikeLen, cx, cy + spikeLen);
+  spikeGradV.addColorStop(0, 'rgba(251, 146, 60, 0)');
+  spikeGradV.addColorStop(0.5, `rgba(255, 247, 237, ${(0.65 * apparent).toFixed(3)})`);
+  spikeGradV.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.strokeStyle = spikeGradV;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - spikeLen);
+  ctx.lineTo(cx, cy + spikeLen);
+  ctx.stroke();
+
+  const discR = 2.2 + apparent * 5.2;
+  const disc = ctx.createRadialGradient(cx, cy, 0.4, cx, cy, discR);
+  disc.addColorStop(0, '#fff7ed');
+  disc.addColorStop(0.58, '#fb923c');
+  disc.addColorStop(1, '#ea580c');
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(cx, cy, discR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 export function renderSkyPreview(
   canvas: HTMLCanvasElement,
   state: SimulationState,
@@ -1082,6 +1152,22 @@ export function renderSkyPreview(
     );
   } else if (approachGlow > 0.3) {
     drawMoltenEjectaRain(ctx, w, h, approachGlow * 0.75, animTimeSec, 8);
+  }
+
+  const intruderEarthDist = state.intruder.active
+    ? Math.hypot(
+        state.intruder.xAU - state.solar.xAU,
+        state.intruder.zAU - state.solar.zAU
+      )
+    : 99;
+  if (
+    state.intruder.active &&
+    !state.solar.engulfed &&
+    intruderEarthDist < 5.2 &&
+    magmaIntensity < 0.6 &&
+    asteroidSootIntensity < 0.7
+  ) {
+    drawIntruderStarInSky(ctx, w, h, state);
   }
 
   const refRadius = 14;
@@ -1382,6 +1468,13 @@ export function renderSkyPreview(
     magmaIntensity < 0.6
   ) {
     drawCrispCaption('Cometa Gigante visible en el cielo', w * 0.5, 16, '#bae6fd');
+  } else if (
+    state.intruder.active &&
+    !state.solar.engulfed &&
+    intruderEarthDist < 4.5 &&
+    magmaIntensity < 0.6
+  ) {
+    drawCrispCaption('Segundo Sol · Enana naranja (0.50 M☉)', w * 0.5, 16, '#fdba74');
   }
 
   if (isCollided && !telemetry.hasActiveSatellite) {

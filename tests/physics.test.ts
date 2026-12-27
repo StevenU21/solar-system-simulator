@@ -227,7 +227,7 @@ runTest('Rescate orbital en Enana Blanca (2.40 UA -> 0.05 UA)', () => {
   assert(state.climate.tempC > 0, `Temperatura esperada > 0 °C en 0.05 UA, obtenida ${state.climate.tempC.toFixed(2)}`);
 });
 
-runTest('Estrella intrusa hiperbólica (0.75 M☉)', () => {
+runTest('Estrella intrusa hiperbólica (0.50 M☉, caos elíptico sin expulsar la Tierra)', () => {
   const state = createBaselineState(1.0);
   launchIntruderStar(state);
   const dtDays = 4;
@@ -243,10 +243,22 @@ runTest('Estrella intrusa hiperbólica (0.75 M☉)', () => {
     assertFinite(state.solar.rAU, 'solar.rAU con intrusa');
   }
 
-  assert(state.intruder.minSunDistanceAU < 2.0, `Perihelio esperado < 2.0 UA, obtenido ${state.intruder.minSunDistanceAU.toFixed(2)}`);
+  const muSun = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 * state.sun.massSolar;
+  const rE = Math.hypot(state.solar.xAU, state.solar.zAU);
+  const v2E = state.solar.vxAU * state.solar.vxAU + state.solar.vzAU * state.solar.vzAU;
+  const energyE = 0.5 * v2E - muSun / Math.max(0.1, rE);
+  const hE = state.solar.xAU * state.solar.vzAU - state.solar.zAU * state.solar.vxAU;
+  const earthE = Math.sqrt(Math.max(0, 1 + (2 * energyE * hE * hE) / (muSun * muSun)));
+
+  assert(state.intruder.minSunDistanceAU < 2.2, `Perihelio esperado < 2.2 UA, obtenido ${state.intruder.minSunDistanceAU.toFixed(2)}`);
   assert(state.intruder.departed, 'La estrella intrusa debe abandonar el sistema');
+  assert(!state.solar.escaped, 'La Tierra debe permanecer ligada al Sol en órbita excéntrica');
+  assert(
+    earthE >= 0.22 && earthE <= 0.55,
+    `Excentricidad terrestre esperada en [0.22, 0.55], obtenida ${earthE.toFixed(3)}`
+  );
   const maxE = Math.max(...state.solarPlanets.map((p) => p.eccentricity));
-  assert(maxE > 0.02, `Al menos un planeta debe perturbarse (maxE=${maxE.toFixed(4)})`);
+  assert(maxE > 0.25, `Los planetas deben deformarse fuertemente (maxE=${maxE.toFixed(4)})`);
 });
 
 runTest('Agujero Negro solar (1.00 M☉, 0 L☉, 100 años)', () => {

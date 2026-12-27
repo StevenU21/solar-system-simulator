@@ -117,7 +117,7 @@ export function createLabelsOverlay(
   container.appendChild(proxima.root);
 
   const intruder = createLabelElement(
-    'Estrella Intrusa · 0.75 M☉',
+    'Estrella Intrusa · 0.50 M☉',
     'w-2 h-2 rounded-full bg-orange-400',
     'text-[10px] font-mono-tech font-medium text-orange-200 tracking-wider uppercase'
   );

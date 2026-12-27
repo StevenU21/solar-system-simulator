@@ -90,7 +90,7 @@ export function renderPlanetsTab(
     const intrStatus = state.intruder.departed
       ? 'salió del sistema'
       : 'en tránsito';
-    sunDesc += ` Intrusa (0.75 M☉) ${intrStatus} · perihelio ${state.intruder.minSunDistanceAU.toFixed(2)} UA · mín. Tierra ${state.intruder.minEarthDistanceAU.toFixed(2)} UA.`;
+    sunDesc += ` Intrusa (${state.intruder.massSolar.toFixed(2)} M☉) ${intrStatus} · perihelio ${state.intruder.minSunDistanceAU.toFixed(2)} UA · mín. Tierra ${state.intruder.minEarthDistanceAU.toFixed(2)} UA.`;
   }
   requireElement('sys-sun-desc').textContent = sunDesc;
 

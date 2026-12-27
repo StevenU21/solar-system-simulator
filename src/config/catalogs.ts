@@ -232,7 +232,7 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     id: 'intruder_star',
     tag: 'Caos N-Cuerpos',
     title: '¿Y si pasa una estrella intrusa?',
-    description: 'Una estrella de 0.75 M☉ cruza el sistema y desordena las órbitas de todos los planetas.',
+    description: 'Una enana naranja de 0.50 M☉ deforma el sistema en elipses cruzadas y deja a la Tierra en estaciones extremas.',
     cameraMode: CameraMode.Solar,
     timeScale: TimeScale.Months,
     speedMultiplier: 1.5,

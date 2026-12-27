@@ -110,11 +110,11 @@ Modelo comprimido en 4 fases (sin supernova) que afecta gravedad, luminosidad, r
 
 ## 7. Estrella intrusa hiperbólica (`src/physics/intruderStar.ts`)
 
-Simula el paso cercano (*flyby*) de una enana naranja (`0.75 M☉`, `0.30 L☉`) entrando desde `7.5 UA` con velocidad hiperbólica (`v_inf = 0.72 × sqrt(baseSunMu)`) y perihelio `1.42–1.78 UA`.
+Simula el paso cercano (*flyby*) determinista de una enana naranja (`0.50 M☉`, `0.22 L☉`) entrando desde `7.5 UA` con velocidad hiperbólica (`v_inf = 1.05 × sqrt(baseSunMu)`) y perihelio calibrado en `1.85 UA` (`theta = earthHelioAngle - 0.9`, cero `Math.random()`).
 
-- **Aceleración heliocéntrica exacta (directa + indirecta):** `a = a_directa(cuerpo ← intrusa) - a_indirecta(Sol ← intrusa)`, aplicada a la **Tierra**, los **5 planetas** y los **36 asteroides** en `RK4`. El término indirecto reproduce el tirón real sobre el Sol.
-- **Esfera de Hill dual:** mientras la intrusa está activa, `R_Hill = min(R_Hill_Sol, R_Hill_intrusa)` para poder arrancar la Luna en un acercamiento extremo.
-- **Pulso térmico:** `computeIntruderFluxAt` suma `0.30 / d²` al flujo recibido por la Tierra.
+- **Diferencia clara respecto a `rogue_earth`:** en lugar de expulsar la Tierra al vacío, la deja **ligada al Sol en una órbita muy excéntrica (`e ≈ 0.35`, entre `~0.71` y `~1.48 UA`)** con estaciones extremas, mientras deforma a Marte, Júpiter y el resto de planetas en elipses cruzadas (y oculta los anillos circulares guía cuando `e > 0.08` / `0.12`).
+- **Aceleración heliocéntrica exacta (directa + indirecta):** `a = a_directa(cuerpo ← intrusa) - a_indirecta(Sol ← intrusa)`, aplicada a la **Tierra**, los **7 planetas** y los **36 asteroides** en `RK4`.
+- **Esfera de Hill dual y "Segundo Sol" en Cielo:** mientras la intrusa está activa (`dEarth < 5.2 UA`), aparece como un segundo sol naranja en la pestaña **Cielo** y aporta `0.22 / d²` al flujo recibido por la Tierra.
 
 ## 8. Agujero Negro Solar de 1 M☉ (`SolarPhase.BlackHole`)
 

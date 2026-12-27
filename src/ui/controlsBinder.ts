@@ -218,7 +218,7 @@ export function syncIntruderButton(active: boolean): void {
     btn.className =
       'w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-orange-400/35 bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 transition flex items-center justify-center gap-1.5';
     if (label) {
-      label.textContent = 'Lanzar Estrella Intrusa (0.75 M☉)';
+      label.textContent = 'Lanzar Estrella Intrusa (0.50 M☉)';
     }
   }
 }

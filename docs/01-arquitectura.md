@@ -118,7 +118,7 @@ the earth/
 | Física (pura) | `src/physics/collisionPhysics.ts` | Energía cinética reducida, velocidad mínima de escape mutuo y equivalencia en impactos Chicxulub. |
 | Física (pura) | `src/physics/climateEngine.ts` | Balance radiativo, albedo dinámico, efecto invernadero, rebote por CO₂ de Chicxulub, erosión por flujo solar, punto de Draper y habitabilidad. |
 | Física (pura) | `src/physics/solarEvolution.ts` | Evolución solar comprimida en 500 años (`Subgigante → Gigante Roja → Nebulosa → Enana Blanca`) y colapso a `Agujero Negro` de `1.00 M☉`. |
-| Física (pura) | `src/physics/intruderStar.ts` | Trayectoria hiperbólica de enana naranja (`0.75 M☉`), aceleración indirecta heliocéntrica y flujo térmico secundario. |
+| Física (pura) | `src/physics/intruderStar.ts` | Trayectoria hiperbólica determinista de enana naranja (`0.50 M☉`), aceleración indirecta heliocéntrica, caos elíptico sin expulsar la Tierra y flujo térmico secundario. |
 | Física (pura) | `src/physics/asteroidImpact.ts` | Aproximación frontal del bólido de 10 km (Chicxulub), disparo de `ClimateScenario.Winter` y métricas mínimas post-impacto. |
 | Física (pura) | `src/physics/solarStorm.ts` | Progresión visual pura de la eyección coronal (CME), pulso magnético y decaimiento de auroras sin afectar órbitas ni clima. |
 | Física (pura) | `src/physics/supernova.ts` | Supernova hipotética (pérdida súbita `1.00 → 0.22 M☉`), onda expansiva, vaporización de Mercurio y transición a Púlsar. |

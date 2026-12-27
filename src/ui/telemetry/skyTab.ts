@@ -67,6 +67,12 @@ export function renderSkyTab(
     if (state.solarStorm.auroraIntensity > 0.12 && !state.solar.engulfed) {
       badge.textContent += ' · Auroras';
     }
+    const intruderEarthDist = state.intruder.active
+      ? Math.hypot(
+          state.intruder.xAU - state.solar.xAU,
+          state.intruder.zAU - state.solar.zAU
+        )
+      : 99;
     if (
       state.comet.meteorShowerIntensity > 0.12 &&
       !state.solar.engulfed &&
@@ -76,6 +82,15 @@ export function renderSkyTab(
       badge.textContent = badge.textContent.includes('·')
         ? `${badge.textContent} · Meteoros`
         : 'Lluvia de meteoros';
+    } else if (
+      state.intruder.active &&
+      !state.solar.engulfed &&
+      intruderEarthDist < 4.8 &&
+      !isAsteroidActive &&
+      state.status !== OrbitStatus.Collided &&
+      state.solarStorm.auroraIntensity <= 0.12
+    ) {
+      badge.textContent = `2.º Sol · ${phase.illumPct}%`;
     }
 
     if (state.status === OrbitStatus.Collided && !telemetry.hasActiveSatellite) {
@@ -130,7 +145,11 @@ export function renderSkyTab(
                     state.comet.earthDistanceAU < 1.8 &&
                     !state.solar.engulfed
                   ? 'Cometa Gigante visible a simple vista: su cola recta azul de iones apunta contra el Sol y su abanico dorado curvo brilla en la noche.'
-                  : state.status !== OrbitStatus.Collided &&
+                  : state.intruder.active &&
+                      !state.solar.engulfed &&
+                      intruderEarthDist < 4.8
+                    ? 'Estrella intrusa (0.50 M☉) visible como un segundo sol naranja en el cielo nocturno mientras deforma las órbitas del sistema.'
+                    : state.status !== OrbitStatus.Collided &&
         state.status !== OrbitStatus.Ruptured &&
         telemetry.currentDistanceDL < 0.2
           ? 'Aproximación extrema: la Luna domina gran parte del cielo y las fuerzas de marea comienzan a desgarrar su superficie antes del impacto.'

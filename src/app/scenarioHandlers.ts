@@ -330,7 +330,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncIntruderButton(true);
     core.refreshTelemetry();
     showToast(
-      'Estrella intrusa (0.75 M☉) detectada entrando al Sistema Solar en trayectoria hiperbólica.',
+      'Estrella intrusa (0.50 M☉) entrando: deformará las órbitas en elipses y aparecerá como segundo sol en Cielo.',
       ToastVariant.Warn
     );
   };

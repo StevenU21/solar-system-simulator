@@ -287,8 +287,16 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2 *
     Math.max(0.05, state.sun.massSolar);
 
+  const earthRNow = Math.max(0.05, Math.hypot(state.solar.xAU, state.solar.zAU));
+  const earthV2 = state.solar.vxAU * state.solar.vxAU + state.solar.vzAU * state.solar.vzAU;
+  const earthEnergy = 0.5 * earthV2 - muSun / earthRNow;
+  const earthH = state.solar.xAU * state.solar.vzAU - state.solar.zAU * state.solar.vxAU;
+  const earthEcc = Math.sqrt(
+    Math.max(0, 1 + (2 * earthEnergy * earthH * earthH) / Math.max(1e-12, muSun * muSun))
+  );
+
   ctx.earthOrbitRing.visible =
-    lines.earth && !state.solar.engulfed && !state.solar.escaped;
+    lines.earth && !state.solar.engulfed && !state.solar.escaped && earthEcc <= 0.08;
   if (ctx.earthOrbitRing.visible) {
     ctx.earthOrbitRing.scale.setScalar(
       Math.max(0.05, state.sun.active ? state.solar.rAU : state.sunInitialDistanceAU)
@@ -337,7 +345,8 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     const ring = ctx.planetOrbitRings[i];
     planet.mesh.visible = !body.engulfed;
     if (ring) {
-      ring.visible = lines.planets && !body.engulfed && !body.ejected;
+      ring.visible =
+        lines.planets && !body.engulfed && !body.ejected && body.eccentricity <= 0.12;
     }
     if (body.engulfed) {
       if (planet.trail) {

@@ -5,8 +5,8 @@ import {
   SimulationState
 } from '../types/simulation';
 
-const INTRUDER_MASS_SOLAR = 0.75;
-const INTRUDER_LUMINOSITY_SOLAR = 0.3;
+const INTRUDER_MASS_SOLAR = 0.5;
+const INTRUDER_LUMINOSITY_SOLAR = 0.22;
 const INTRUDER_DIRECT_SOFT_SQ = 0.06 * 0.06;
 const INTRUDER_INDIRECT_SOFT_SQ = 0.18 * 0.18;
 
@@ -32,17 +32,17 @@ export function launchIntruderStar(
   seedOffset?: number
 ): void {
   const r0 = 7.5;
-  const q = 1.42 + (seedOffset !== undefined ? 0.16 : Math.random() * 0.36);
+  const q = 1.85;
   const muBase = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const muTot = muBase * (state.sun.massSolar + INTRUDER_MASS_SOLAR);
-  const vInf = 0.72 * Math.sqrt(muBase);
+  const vInf = 1.05 * Math.sqrt(muBase);
   const vq = Math.sqrt(vInf * vInf + (2 * muTot) / q);
   const h = q * vq;
   const v0 = Math.sqrt(vInf * vInf + (2 * muTot) / r0);
   const vt = h / r0;
   const vr = -Math.sqrt(Math.max(0, v0 * v0 - vt * vt));
 
-  const theta = seedOffset !== undefined ? seedOffset : -2.35 + (Math.random() - 0.5) * 1.6;
+  const theta = seedOffset !== undefined ? seedOffset : state.earthHelioAngle - 0.9;
   const ux = Math.cos(theta);
   const uz = -Math.sin(theta);
   const tx = -Math.sin(theta);

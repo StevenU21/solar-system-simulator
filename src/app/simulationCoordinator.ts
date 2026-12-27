@@ -47,6 +47,7 @@ import {
   syncClimateButtons,
   syncLabelsButton,
   syncMoonDistanceUI,
+  syncMoonMassUI,
   syncOrbitLinesUI,
   syncPerfButton,
   syncPhysicsSliders,
@@ -224,6 +225,19 @@ export function createSimulationCoordinator(
       state.initialDistanceDL = distanceDL;
       syncMoonDistanceUI(distanceDL);
       rebuildBinaryOrbit();
+      refreshTelemetry();
+    },
+
+    onChangeMoonMass: (massMultiplier) => {
+      clearExperimentHighlight();
+      state.moonMassMultiplier = massMultiplier;
+      state.moonRadiusMultiplier = Math.pow(massMultiplier, 0.305);
+      syncMoonMassUI(massMultiplier);
+      syncEarthScale(sceneCtx, state);
+      const currentDistKm = Math.hypot(state.rel.x, state.rel.y, state.rel.z);
+      if (state.status !== OrbitStatus.Collided && currentDistKm <= getCollisionLimitKm(state)) {
+        resolvedScenarios.handleCollision(Math.hypot(state.rel.vx, state.rel.vy, state.rel.vz));
+      }
       refreshTelemetry();
     },
 

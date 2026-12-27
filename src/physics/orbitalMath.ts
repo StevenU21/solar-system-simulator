@@ -58,8 +58,12 @@ export function getPrimaryMassEarthUnits(state: SimulationState): number {
   return state.earthMass;
 }
 
+export function getActiveMoonMassEarthUnits(state: SimulationState): number {
+  return PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES * state.moonMassMultiplier;
+}
+
 export function getBinaryMuKm3PerDay2(state: SimulationState): number {
-  const totalMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const totalMass = state.earthMass + getActiveMoonMassEarthUnits(state);
   return state.gravityMultiplier * totalMass * PHYSICS_CONSTANTS.EARTH_MU_KM3_PER_DAY2;
 }
 
@@ -76,7 +80,7 @@ export function getHillRadiusKm(state: SimulationState): number {
   const rAU = Math.max(0.045, state.solar.rAU);
   const satelliteMass = hasActiveProtoMoon(state)
     ? getProtoMoonMassEarthUnits(state)
-    : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+    : getActiveMoonMassEarthUnits(state);
   const totalMass = state.earthMass + satelliteMass;
   const sunMass = PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES * state.sun.massSolar;
   const rHillSun =
@@ -100,9 +104,10 @@ export function getHillRadiusKm(state: SimulationState): number {
 
 export function getCollisionLimitKm(state: SimulationState): number {
   const r1Km = state.earthRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
-  const r2Km = PHYSICS_CONSTANTS.MOON_RADIUS_KM;
+  const r2Km = PHYSICS_CONSTANTS.MOON_RADIUS_KM * state.moonRadiusMultiplier;
   const visualScaleKm =
-    (VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius + VISUAL_SCALES.MOON_VISUAL_RADIUS) *
+    (VISUAL_SCALES.EARTH_VISUAL_RADIUS * state.earthRadius +
+      VISUAL_SCALES.MOON_VISUAL_RADIUS * state.moonRadiusMultiplier) *
     (PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM / VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS);
   return Math.max((r1Km + r2Km) * 1.45, visualScaleKm * 0.92);
 }
@@ -127,7 +132,7 @@ export function computeTidalMultiplier(
     );
   }
   return (
-    (state.gravityMultiplier * state.earthRadius) /
+    (state.gravityMultiplier * state.moonMassMultiplier * state.earthRadius) /
     Math.pow(Math.max(0.2, currentDistanceDL), 3)
   );
 }
@@ -236,7 +241,10 @@ export function computeMoonPhase(state: SimulationState): MoonPhaseInfo {
 }
 
 export function getEarthRotationPeriodHours(state: SimulationState): number {
-  return 23.9345 / Math.pow(Math.max(0.35, state.earthMass), 0.31);
+  return (
+    (23.9345 / Math.pow(Math.max(0.35, state.earthMass), 0.31)) *
+    Math.pow(Math.max(0.2, state.moonMassMultiplier), 0.14)
+  );
 }
 
 export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnapshot {
@@ -248,7 +256,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     ? getProtoMoonMassEarthUnits(state)
     : collidedNoMoon
       ? 0
-      : PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+      : getActiveMoonMassEarthUnits(state);
   const totalMass = primaryMass + moonMass;
   const hillRadiusKm = getHillRadiusKm(state);
 
@@ -278,7 +286,7 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
 
   const moonRadiusKm = protoActive
     ? getProtoMoonRadiusKm(state)
-    : PHYSICS_CONSTANTS.MOON_RADIUS_KM;
+    : PHYSICS_CONSTANTS.MOON_RADIUS_KM * state.moonRadiusMultiplier;
   const moonRadiusEarth = moonRadiusKm / PHYSICS_CONSTANTS.EARTH_RADIUS_KM;
   const moonSurfaceGravityRel = collidedNoMoon
     ? 0
@@ -342,7 +350,9 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     ? 'Proto-Luna'
     : collidedNoMoon
       ? 'Sin satélite'
-      : 'La Luna';
+      : state.moonMassMultiplier >= 3.0
+        ? 'Súper-Luna'
+        : 'La Luna';
 
   return {
     yearsElapsed: state.daysElapsed / PHYSICS_CONSTANTS.SIDEREAL_YEAR_DAYS,

@@ -1060,8 +1060,7 @@ export function renderSkyPreview(
       );
     }
   } else if (!isCollided) {
-    const relativeSize = 1 / Math.max(0.08, currentDistDL);
-    drawRadius = Math.max(3, Math.min(110, refRadius * relativeSize));
+    drawRadius = Math.max(3, Math.min(110, refRadius * telemetry.angularSizeMultiplier));
 
     if (noSunlight) {
       drawPhasedDisc(
@@ -1290,7 +1289,9 @@ export function renderSkyPreview(
             ? 'Eclipse Solar'
             : brightnessMult < 0.02
               ? 'Luna en penumbra'
-              : 'Luna simulada';
+              : state.moonMassMultiplier >= 3.0
+                ? 'Súper-Luna'
+                : 'Luna simulada';
       drawCrispCaption(label, targetX, captionY, '#e2e8f0');
     }
   }

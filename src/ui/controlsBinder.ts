@@ -18,6 +18,7 @@ import { requireElement } from './dom';
 export interface ControlActions {
   onRunExperiment: (experimentId: ExperimentId) => void;
   onChangeMoonDistance: (distanceDL: number) => void;
+  onChangeMoonMass: (massMultiplier: number) => void;
   onLaunchCollisionCourse: () => void;
   onChangeBodyMass: (mass: number) => void;
   onChangeBodyRadius: (radius: number) => void;
@@ -82,6 +83,11 @@ export function syncMoonDistanceUI(distanceDL: number): void {
   requireElement('dist-val').textContent = `${distanceDL.toFixed(2)}× DL`;
   requireElement('dist-km-val').textContent =
     `${Math.round(distanceDL * PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM).toLocaleString('es')} km`;
+}
+
+export function syncMoonMassUI(massMultiplier: number): void {
+  requireElement<HTMLInputElement>('moon-mass-slider').value = massMultiplier.toFixed(2);
+  requireElement('moon-mass-val').textContent = `${massMultiplier.toFixed(1)}× Luna`;
 }
 
 export function syncSunDistanceUI(au: number): void {
@@ -578,6 +584,11 @@ export function bindControls(actions: ControlActions): void {
   requireElement<HTMLInputElement>('dist-slider').addEventListener('input', (event) => {
     const value = parseFloat((event.currentTarget as HTMLInputElement).value);
     actions.onChangeMoonDistance(value);
+  });
+
+  requireElement<HTMLInputElement>('moon-mass-slider').addEventListener('input', (event) => {
+    const value = parseFloat((event.currentTarget as HTMLInputElement).value);
+    actions.onChangeMoonMass(value);
   });
 
   document.querySelectorAll<HTMLButtonElement>('.dist-preset').forEach((btn) => {

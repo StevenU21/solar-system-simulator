@@ -665,6 +665,56 @@ runTest('Supertierra (4.5 M⊕, captura elíptica y circularización secular)', 
   );
 });
 
+runTest('Súper-Luna tamaño Marte (9× masa, baricentro exterior, mareas 9× y brillo ~4×)', () => {
+  const state = createBaselineState(1.0);
+  state.moonMassMultiplier = 9.0;
+  state.moonRadiusMultiplier = 1.95;
+  resetBinaryOrbit(state);
+
+  const dtDays = 1.0;
+  let collided = false;
+  for (let i = 0; i < 60; i++) {
+    state.daysElapsed += dtDays;
+    stepSolarOrbitRK4(state, dtDays);
+    const res = stepBinaryHillRK4(state, dtDays);
+    if (res.collided) {
+      collided = true;
+    }
+    stepClimateAndLife(state, dtDays, false);
+  }
+
+  const snap = computeTelemetrySnapshot(state);
+  assert(!collided, 'La Súper-Luna a 1.00× DL debe orbitar de forma estable');
+  assert(
+    snap.barycenterOffsetKm > 30000,
+    `Baricentro esperado fuera de la Tierra (> 30,000 km), obtenido ${Math.round(snap.barycenterOffsetKm)}`
+  );
+  assert(
+    snap.tidalMultiplier >= 8.5 && snap.tidalMultiplier <= 9.5,
+    `Mareas esperadas en [8.5, 9.5]×, obtenidas ${snap.tidalMultiplier.toFixed(2)}`
+  );
+  assert(
+    snap.angularSizeMultiplier >= 1.9 && snap.angularSizeMultiplier <= 2.05,
+    `Diámetro aparente esperado en [1.9, 2.05]×, obtenido ${snap.angularSizeMultiplier.toFixed(2)}`
+  );
+  assert(
+    snap.fullBrightnessMultiplier >= 3.5 && snap.fullBrightnessMultiplier <= 4.1,
+    `Brillo lleno esperado en [3.5, 4.1]×, obtenido ${snap.fullBrightnessMultiplier.toFixed(2)}`
+  );
+  assert(
+    snap.orbitalPeriodDays >= 25.0 && snap.orbitalPeriodDays <= 26.8,
+    `Periodo orbital esperado en [25.0, 26.8] d, obtenido ${snap.orbitalPeriodDays.toFixed(2)}`
+  );
+  assert(
+    snap.earthRotationPeriodHours >= 30.0,
+    `Día frenado por mareas esperado >= 30.0 h, obtenido ${snap.earthRotationPeriodHours.toFixed(1)}`
+  );
+  assert(
+    state.climate.lifeProb >= 70 && state.climate.lifeProb <= 92,
+    `Vida esperada en [70, 92]%, obtenida ${state.climate.lifeProb.toFixed(1)}%`
+  );
+});
+
 console.log(`\nResumen: ${passed} pasaron, ${failed} fallaron.`);
 if (failed > 0) {
   throw new Error(`${failed} prueba(s) de física fallaron.`);

@@ -15,7 +15,7 @@ Comandos disponibles en [package.json](file:///c:/laragon/www/the%20earth/packag
 | --- | --- |
 | `npm run dev` | Levanta el servidor local de desarrollo con HMR (Vite). |
 | `npm run typecheck` | Ejecuta `tsc --noEmit` con modo estricto para validar tipos. |
-| `npm run test:physics` | Empaqueta y ejecuta las 13 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
+| `npm run test:physics` | Empaqueta y ejecuta las 14 suites de regresión física en `tests/physics.test.ts` usando `esbuild`. |
 | `npm run build` | Valida tipos y genera el paquete optimizado en `dist/` con rutas relativas (`base: './'`). |
 | `npm run preview` | Sirve el contenido compilado de `dist/` para probar la build final. |
 
@@ -106,7 +106,7 @@ the earth/
 | Coordinación | `src/app/timeJumpAndReset.ts` | Ejecuta el salto de `+10a`, el reinicio total (`Restaurar`) y el arranque declarativo de experimentos. |
 | Configuración | `src/config/constants.ts` | Constantes físicas (`PHYSICS_CONSTANTS`) y escalas 3D (`VISUAL_SCALES`). |
 | Configuración | `src/config/enums.ts` | Enums explícitos para estados orbitales, fases solares, cámaras, escalas, escenarios climáticos, tabs y toasts. |
-| Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets y los 13 experimentos de *Explorar*. |
+| Configuración | `src/config/catalogs.ts` | Registros congelados (`Object.freeze`) que habilitan **OCP**: planetas, escenarios climáticos, presets y los 14 experimentos de *Explorar*. |
 | Tipos | `src/types/simulation.ts` | Interfaces compartidas para el estado, configuración, resultados de física y snapshot de telemetría. |
 | Estado | `src/state/simulationState.ts` | Fábrica única del estado inicial y función de reinicio sin duplicar valores. |
 | Utilidades | `src/utils/random.ts` | Generador pseudoaleatorio determinista (Lehmer PRNG) para estrellas, continentes y cráteres reproducibles. |

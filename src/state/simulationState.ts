@@ -39,6 +39,8 @@ export function createInitialClimateState(): ClimateState {
 export function createInitialSimulationState(): SimulationState {
   return {
     initialDistanceDL: 1.0,
+    moonMassMultiplier: 1.0,
+    moonRadiusMultiplier: 1.0,
     earthMass: 1.0,
     earthRadius: 1.0,
     gravityMultiplier: 1.0,

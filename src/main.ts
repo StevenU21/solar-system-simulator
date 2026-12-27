@@ -83,6 +83,7 @@ import {
   syncIntruderButton,
   syncLabelsButton,
   syncMoonDistanceUI,
+  syncMoonMassUI,
   syncOrbitLinesUI,
   syncPerfButton,
   syncPhysicsSliders,
@@ -316,6 +317,7 @@ function bootstrap(): () => void {
   coordinator.rebuildSolarOrbit(1.0);
   syncTimeControls(state);
   syncMoonDistanceUI(state.initialDistanceDL);
+  syncMoonMassUI(state.moonMassMultiplier);
   syncPhysicsSliders(state);
   syncEarthScale(sceneCtx, state);
   coordinator.rebuildBinaryOrbit();

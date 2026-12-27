@@ -319,6 +319,17 @@ export const EXPERIMENTS: readonly ExperimentConfig[] = Object.freeze([
     climateScenario: ClimateScenario.IceAge
   }),
   Object.freeze({
+    id: 'super_moon',
+    tag: 'Sistema Binario',
+    title: '¿Y si la Luna fuera tan grande como Marte?',
+    description: 'Sube la Luna a 9× su masa (0.11 M⊕): el baricentro sale de la Tierra, mareas de 9× y noches 4× más brillantes.',
+    cameraMode: CameraMode.Earth,
+    timeScale: TimeScale.Days,
+    speedMultiplier: 1.0,
+    moonMassMultiplier: 9.0,
+    moonRadiusMultiplier: 1.95
+  }),
+  Object.freeze({
     id: 'super_earth',
     tag: 'Gravedad',
     title: '¿Y si la Tierra fuera una Supertierra?',

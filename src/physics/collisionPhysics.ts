@@ -6,11 +6,15 @@ export function calculateCollisionMetrics(
   relativeVelocityKmPerDay: number
 ): CollisionMetrics {
   const m1Kg = state.earthMass * PHYSICS_CONSTANTS.EARTH_MASS_KG;
-  const m2Kg = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES * PHYSICS_CONSTANTS.EARTH_MASS_KG;
+  const m2Kg =
+    PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES *
+    state.moonMassMultiplier *
+    PHYSICS_CONSTANTS.EARTH_MASS_KG;
   const reducedMassKg = (m1Kg * m2Kg) / (m1Kg + m2Kg);
 
   const impactRadiusMeters =
-    (state.earthRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM + PHYSICS_CONSTANTS.MOON_RADIUS_KM) *
+    (state.earthRadius * PHYSICS_CONSTANTS.EARTH_RADIUS_KM +
+      PHYSICS_CONSTANTS.MOON_RADIUS_KM * state.moonRadiusMultiplier) *
     1000;
 
   const mutualEscapeMS = Math.sqrt(

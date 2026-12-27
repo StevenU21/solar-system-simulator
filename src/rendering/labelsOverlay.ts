@@ -287,8 +287,19 @@ export function updateLabelsOverlay(
     positionLabel(overlay.earth, worldPosScratch, ctx.camera, width, height, earthOffset);
 
     if (state.cameraMode === CameraMode.Earth && state.status !== OrbitStatus.Collided) {
+      const moonSpan = overlay.moon.querySelector('span:last-child');
+      if (moonSpan) {
+        moonSpan.textContent = state.moonMassMultiplier >= 3.0 ? 'Súper-Luna' : 'Luna';
+      }
       ctx.moonMesh.getWorldPosition(worldPosScratch);
-      positionLabel(overlay.moon, worldPosScratch, ctx.camera, width, height, 1.5);
+      positionLabel(
+        overlay.moon,
+        worldPosScratch,
+        ctx.camera,
+        width,
+        height,
+        1.5 * state.moonRadiusMultiplier
+      );
     } else {
       overlay.moon.style.display = 'none';
     }

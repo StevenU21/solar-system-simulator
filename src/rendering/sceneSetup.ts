@@ -600,6 +600,7 @@ export function clearInnerPlanetTrails(ctx: SceneContext): void {
 export function syncEarthScale(ctx: SceneContext, state: SimulationState): void {
   ctx.earthMesh.scale.setScalar(state.earthRadius);
   ctx.earthAtmoMesh.scale.setScalar(state.earthRadius);
+  ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
 }
 
 export function getMaxSafeLocalOrbitUnits(state: SimulationState): number {

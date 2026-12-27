@@ -46,6 +46,7 @@ import {
   syncDinoAsteroidButton,
   syncIntruderButton,
   syncMoonDistanceUI,
+  syncMoonMassUI,
   syncOrbitLinesUI,
   syncPhysicsSliders,
   syncPlayPauseButton,
@@ -194,6 +195,7 @@ export function createTimeJumpAndReset(
     syncClimateButtons(state.climate.event);
     syncSunDistanceUI(state.sunInitialDistanceAU);
     syncMoonDistanceUI(state.initialDistanceDL);
+    syncMoonMassUI(state.moonMassMultiplier);
     syncPhysicsSliders(state);
     syncActiveExperiment(null);
     syncSolarDeathButton(false);
@@ -250,6 +252,13 @@ export function createTimeJumpAndReset(
     if (config.moonDistanceDL !== undefined) {
       state.initialDistanceDL = config.moonDistanceDL;
     }
+    if (config.moonMassMultiplier !== undefined) {
+      state.moonMassMultiplier = config.moonMassMultiplier;
+      state.moonRadiusMultiplier =
+        config.moonRadiusMultiplier ?? Math.pow(config.moonMassMultiplier, 0.305);
+    } else if (config.moonRadiusMultiplier !== undefined) {
+      state.moonRadiusMultiplier = config.moonRadiusMultiplier;
+    }
     if (config.earthMass !== undefined) {
       state.earthMass = config.earthMass;
     }
@@ -273,6 +282,7 @@ export function createTimeJumpAndReset(
     syncClimateButtons(state.climate.event);
     syncSunDistanceUI(state.sunInitialDistanceAU);
     syncMoonDistanceUI(state.initialDistanceDL);
+    syncMoonMassUI(state.moonMassMultiplier);
     syncPhysicsSliders(state);
     syncActiveExperiment(config.id);
     syncSolarDeathButton(Boolean(config.startSolarDeath));

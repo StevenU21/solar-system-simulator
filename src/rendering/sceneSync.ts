@@ -390,7 +390,7 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     (VISUAL_SCALES.LUNAR_DISTANCE_TO_UNITS / PHYSICS_CONSTANTS.LUNAR_DISTANCE_KM) * localScale;
   const sunUnits = Math.max(1.25, state.sun.visualRadiusAU * VISUAL_SCALES.AU_TO_UNITS);
   const m1 = state.earthMass;
-  const m2 = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const m2 = PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES * state.moonMassMultiplier;
   const mTot = m1 + m2;
 
   const relVisX = (state.rel.x * uRx + state.rel.y * uTx) * kmToVis;
@@ -416,9 +416,11 @@ export function updateSceneTransforms(ctx: SceneContext, state: SimulationState)
     );
 
     const moonWorldPos = ctx.moonMesh.getWorldPosition(new THREE.Vector3());
+    ctx.moonMesh.scale.setScalar(state.moonRadiusMultiplier);
     ctx.moonMesh.visible =
       !state.solar.engulfed &&
-      moonWorldPos.length() > sunUnits + VISUAL_SCALES.MOON_VISUAL_RADIUS * 0.9;
+      moonWorldPos.length() >
+        sunUnits + VISUAL_SCALES.MOON_VISUAL_RADIUS * state.moonRadiusMultiplier * 0.9;
 
     const currDistDL = Math.max(
       0.25,

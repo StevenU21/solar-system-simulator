@@ -261,6 +261,10 @@ export function renderLiveStoryAndHints(
     title = 'Gravedad insuficiente';
     text = 'La atmósfera escapa poco a poco hacia el espacio y cae la habitabilidad.';
     borderClass = 'border-l-[#f4b860]';
+  } else if (state.moonMassMultiplier >= 3.0) {
+    title = 'Sistema binario · Súper-Luna';
+    text = `Luna de ${state.moonMassMultiplier.toFixed(1)}× masa (${telemetry.moonMass.toFixed(2)} M⊕): baricentro exterior a ${(telemetry.barycenterOffsetKm / 1000).toFixed(1)}k km, mareas de ${telemetry.tidalMultiplier.toFixed(1)}× y noches ${telemetry.fullBrightnessMultiplier.toFixed(1)}× más brillantes.`;
+    borderClass = 'border-l-[#f4b860]';
   } else if (state.status === OrbitStatus.Perturbed) {
     title = 'Órbita lunar perturbada';
     text = 'La gravedad del Sol deforma la trayectoria de la Luna y amenaza con romperla.';
@@ -291,6 +295,8 @@ export function renderLiveStoryAndHints(
     moonHint.textContent = 'Muy cerca: mareas gigantes y riesgo alto de colisión.';
   } else if (telemetry.hillOccupancyPct > 55) {
     moonHint.textContent = 'Cerca del límite de Hill: el Sol puede arrancar la Luna de su órbita.';
+  } else if (state.moonMassMultiplier >= 3.0) {
+    moonHint.textContent = 'Súper-Luna: el baricentro sale de la Tierra y las mareas se multiplican.';
   } else {
     moonHint.textContent = 'Órbita estable con mareas oceánicas regulares.';
   }

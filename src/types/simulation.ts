@@ -204,6 +204,7 @@ export type ExperimentId =
   | 'venus_orbit'
   | 'rogue_earth'
   | 'ice_age'
+  | 'super_moon'
   | 'super_earth';
 
 export interface ExperimentConfig {
@@ -215,6 +216,8 @@ export interface ExperimentConfig {
   readonly timeScale: TimeScale;
   readonly speedMultiplier: number;
   readonly moonDistanceDL?: number;
+  readonly moonMassMultiplier?: number;
+  readonly moonRadiusMultiplier?: number;
   readonly earthMass?: number;
   readonly earthRadius?: number;
   readonly sunDistanceAU?: number;
@@ -287,6 +290,8 @@ export interface SupernovaStepResult {
 
 export interface SimulationState {
   initialDistanceDL: number;
+  moonMassMultiplier: number;
+  moonRadiusMultiplier: number;
   earthMass: number;
   earthRadius: number;
   gravityMultiplier: number;

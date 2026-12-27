@@ -284,7 +284,8 @@ export function stepSolarPlanetsPhysics(
   const events: PlanetEncounterEvent[] = [];
   const baseSunMu = state.gravityMultiplier * PHYSICS_CONSTANTS.SUN_MU_AU3_PER_DAY2;
   const muSun = baseSunMu * state.sun.massSolar;
-  const earthSystemMass = state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES;
+  const earthSystemMass =
+    state.earthMass + PHYSICS_CONSTANTS.MOON_MASS_IN_EARTH_MASSES * state.moonMassMultiplier;
   const muEarth = baseSunMu * (earthSystemMass / PHYSICS_CONSTANTS.SUN_MASS_IN_EARTH_MASSES);
   const outerAcceleration = (px: number, pz: number) => {
     const rSun = Math.max(0.16, Math.hypot(px, pz));

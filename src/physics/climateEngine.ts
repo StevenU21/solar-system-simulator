@@ -342,6 +342,8 @@ export function stepClimateAndLife(
     targetAxial = 0.22;
   } else if (state.status === OrbitStatus.Perturbed) {
     targetAxial = 0.62;
+  } else if (state.moonMassMultiplier >= 3.0) {
+    targetAxial = 0.99;
   }
   c.axialStability += (targetAxial - c.axialStability) * (1 - Math.exp(-dtYears / 22.0));
 

@@ -267,3 +267,32 @@ body.title-screen-active #toast-container {
     border-color: rgba(248, 113, 113, 0.65);
     background-color: rgba(239, 68, 68, 0.16);
 }
+
+#exit-modal-card {
+    background: rgba(12, 20, 36, 0.96);
+    border-color: rgba(94, 184, 255, 0.3);
+    animation: exitModalIn 0.16s ease-out forwards;
+}
+
+@keyframes exitModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+#btn-exit-no:focus-visible {
+    outline: none;
+    border-color: rgba(94, 184, 255, 0.7);
+    box-shadow: 0 0 0 1.5px rgba(94, 184, 255, 0.35);
+}
+
+#btn-exit-yes:focus-visible {
+    outline: none;
+    border-color: rgba(248, 113, 113, 0.8);
+    box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.35);
+}

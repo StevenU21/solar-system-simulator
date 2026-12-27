@@ -89,6 +89,7 @@ function createMainWindow(devUrl: string | null): void {
     height: 900,
     minWidth: 960,
     minHeight: 640,
+    fullscreen: true,
     title: 'Sistema Tierra — Simulador Orbital y Climático',
     backgroundColor: '#080e1c',
     show: false,

@@ -1,14 +1,5 @@
+import { requestAppQuit } from '../platform/desktopBridge';
 import { requireElement } from './dom';
-
-interface DesktopBridge {
-  readonly isDesktop: true;
-  readonly platform: string;
-  readonly quit?: () => void;
-}
-
-type WindowWithDesktopBridge = Window & {
-  desktopEnv?: DesktopBridge;
-};
 
 type TitleScreenPhase = 'intro' | 'menu' | 'closing' | 'closed';
 
@@ -87,14 +78,10 @@ export function createTitleScreen(
     if (phase !== 'menu') {
       return;
     }
-    const desktopBridge = (window as WindowWithDesktopBridge).desktopEnv;
-    if (desktopBridge && typeof desktopBridge.quit === 'function') {
-      desktopBridge.quit();
-      return;
+    if (!requestAppQuit()) {
+      exitHint.textContent = 'En el navegador puedes cerrar esta pestaña.';
+      exitHint.classList.remove('hidden');
     }
-    window.close();
-    exitHint.textContent = 'En el navegador puedes cerrar esta pestaña.';
-    exitHint.classList.remove('hidden');
   };
 
   introSplash.addEventListener('click', revealMenu, { signal });
@@ -114,6 +101,9 @@ export function createTitleScreen(
   window.addEventListener(
     'keydown',
     (event) => {
+      if (document.body.classList.contains('exit-modal-open')) {
+        return;
+      }
       if (phase === 'intro') {
         if (
           event.key === 'Enter' ||

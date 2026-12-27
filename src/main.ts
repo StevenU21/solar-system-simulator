@@ -81,6 +81,7 @@ import {
   syncTimeControls
 } from './ui/controlsBinder';
 import { requireElement } from './ui/dom';
+import { createExitConfirmModal } from './ui/exitConfirmModal';
 import { createOnboardingTour } from './ui/onboardingTour';
 import { createPerfMonitor } from './ui/perfMonitor';
 import { createTitleScreen } from './ui/titleScreen';
@@ -174,6 +175,7 @@ function bootstrap(): () => void {
       tour.startIfFirstVisit();
     }
   });
+  const exitConfirmModal = createExitConfirmModal();
   const unbindCamera = bindCameraInputs(
     sceneCtx,
     state,
@@ -381,6 +383,7 @@ function bootstrap(): () => void {
     }
     disposed = true;
     cancelAnimationFrame(rafId);
+    exitConfirmModal.dispose();
     titleScreen.dispose();
     tour.dispose();
     controlsHandle.dispose();

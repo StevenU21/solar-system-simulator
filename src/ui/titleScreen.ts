@@ -9,6 +9,7 @@ const SCREEN_FADE_MS = 480;
 
 export interface TitleScreenOptions {
   onStart: () => void;
+  onUiSound?: () => void;
 }
 
 export interface TitleScreenHandle {
@@ -63,6 +64,7 @@ export function createTitleScreen(
     if (phase !== 'menu') {
       return;
     }
+    options.onUiSound?.();
     phase = 'closing';
     root.classList.add('title-screen-leaving');
     document.body.classList.remove('title-screen-active');
@@ -78,6 +80,7 @@ export function createTitleScreen(
     if (phase !== 'menu') {
       return;
     }
+    options.onUiSound?.();
     if (!requestAppQuit()) {
       exitHint.textContent = 'En el navegador puedes cerrar esta pestaña.';
       exitHint.classList.remove('hidden');

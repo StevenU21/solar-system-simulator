@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './styles/main.css';
 import * as THREE from 'three';
 import { createSimulationCoordinator } from './app/simulationCoordinator';
+import { createSpaceAudioEngine } from './audio/spaceAudioEngine';
 import {
   advanceBinaryHillStep,
   advanceOrbitalAndClimateStep,
@@ -64,6 +65,7 @@ import { createVisualLayerRegistry } from './rendering/visualLayer';
 import { createInitialSimulationState } from './state/simulationState';
 import {
   bindControls,
+  syncAudioButton,
   syncBloomButton,
   syncClimateButtons,
   syncEventButtons,
@@ -134,6 +136,7 @@ function bootstrap(): () => void {
   const collisionEffects = createCollisionEffectsState();
   const perfMonitor = createPerfMonitor(sceneCtx.renderer);
   const postProcessing = createPostProcessing(sceneCtx, true);
+  const audio = createSpaceAudioEngine();
   const earthWorldScratch = new THREE.Vector3();
   const moonWorldScratch = new THREE.Vector3();
 
@@ -160,7 +163,8 @@ function bootstrap(): () => void {
     getShowPerf: () => showPerf,
     setShowPerf: (visible) => {
       showPerf = visible;
-    }
+    },
+    audio
   });
 
   const controlsHandle = bindControls(coordinator.controlActions);
@@ -168,14 +172,20 @@ function bootstrap(): () => void {
     beforeStart: () => {
       controlsHandle.ensureTourUiVisible();
     },
-    autoStart: false
+    autoStart: false,
+    onUiSound: () => audio.playUiClick()
   });
   const titleScreen = createTitleScreen({
     onStart: () => {
+      audio.unlock();
+      audio.playStartSim();
       tour.startIfFirstVisit();
-    }
+    },
+    onUiSound: () => audio.playUiClick()
   });
-  const exitConfirmModal = createExitConfirmModal();
+  const exitConfirmModal = createExitConfirmModal({
+    onUiSound: () => audio.playUiClick()
+  });
   const unbindCamera = bindCameraInputs(
     sceneCtx,
     state,
@@ -247,6 +257,7 @@ function bootstrap(): () => void {
         }
         syncEarthClimateVisuals(sceneCtx, state, true);
         coordinator.refreshTelemetry();
+        audio.playImpact('medium');
         showToast(
           'Impacto tipo Chicxulub (10 km): nube global de hollín y extinción parcial; observa la recuperación en décadas.',
           ToastVariant.Warn
@@ -263,11 +274,13 @@ function bootstrap(): () => void {
         state.collision.shake = Math.max(state.collision.shake, 0.35);
         syncEarthClimateVisuals(sceneCtx, state, true);
         coordinator.refreshTelemetry();
+        audio.playImpact('medium');
         showToast(
           'Impacto solar sin magnetosfera: la CME arranca atmósfera y dispara radiación letal en superficie.',
           ToastVariant.Danger
         );
       } else {
+        audio.playAuroraShimmer();
         showToast(
           'La tormenta solar alcanzó la Tierra: la magnetosfera la desvía y enciende auroras boreales.',
           ToastVariant.Info
@@ -290,6 +303,7 @@ function bootstrap(): () => void {
       state.collision.shake = Math.max(state.collision.shake, 0.2);
       syncEarthClimateVisuals(sceneCtx, state, true);
       coordinator.refreshTelemetry();
+      audio.playImpact('light');
       const inv = state.climate.waterInventory;
       if (isAtmosphereVacuum(state)) {
         showToast(
@@ -369,6 +383,7 @@ function bootstrap(): () => void {
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);
   syncBloomButton(postProcessing.isEnabled());
+  syncAudioButton(audio.isEnabled());
   syncMobileFocusUI(state.selectedPlanetName);
   perfMonitor.setVisible(showPerf);
   syncEarthClimateVisuals(sceneCtx, state);
@@ -386,6 +401,7 @@ function bootstrap(): () => void {
     exitConfirmModal.dispose();
     titleScreen.dispose();
     tour.dispose();
+    audio.dispose();
     controlsHandle.dispose();
     unbindCamera();
     visualAbortController.abort();

@@ -55,6 +55,7 @@ import {
 import {
   ControlActions,
   syncActiveExperiment,
+  syncAudioButton,
   syncBloomButton,
   syncCameraButtons,
   syncClimateButtons,
@@ -113,7 +114,8 @@ export function createSimulationCoordinator(
     perfMonitor,
     postProcessing,
     getShowPerf,
-    setShowPerf
+    setShowPerf,
+    audio
   } = deps;
 
   let scenarios: ScenarioHandlers | null = null;
@@ -151,6 +153,7 @@ export function createSimulationCoordinator(
     if (wasDistantStar) {
       syncEarthClimateVisuals(sceneCtx, state, true);
     }
+    audio?.playCameraSwoosh();
     refreshTelemetry();
   };
 
@@ -179,6 +182,7 @@ export function createSimulationCoordinator(
         state.cam.targetDistance = Math.min(state.cam.targetDistance, 56);
       }
       syncMobileFocusUI(planetName);
+      audio?.playCameraSwoosh();
       refreshTelemetry();
       showToast(
         `Enfocando ${planetName} (4.37 al). Sistema binario de 79.9 años; acelera a Años/s para ver su órbita. ${getReturnToEarthHint()}`,
@@ -195,6 +199,7 @@ export function createSimulationCoordinator(
       state.cam.pitch = 0.16;
       state.cam.targetDistance = 22;
       syncMobileFocusUI(PROXIMA_BODY_NAME);
+      audio?.playCameraSwoosh();
       refreshTelemetry();
       showToast(
         `Enfocando Próxima Centauri (4.24 al). Mira el fondo para ver nuestro Sistema Solar. ${getReturnToEarthHint()}`,
@@ -222,6 +227,7 @@ export function createSimulationCoordinator(
         syncEarthClimateVisuals(sceneCtx, state, true);
       }
       syncMobileFocusUI(SUN_BODY_NAME);
+      audio?.playCameraSwoosh();
       refreshTelemetry();
       showToast(`Enfocando el Sol. ${getReturnToEarthHint()}`, ToastVariant.Info);
       return;
@@ -244,6 +250,7 @@ export function createSimulationCoordinator(
     }
     syncPlanetInspectorControls(state);
     syncMobileFocusUI(planetName);
+    audio?.playCameraSwoosh();
     refreshTelemetry();
     showToast(`Enfocando ${planetName}. ${getReturnToEarthHint()}`, ToastVariant.Info);
   };
@@ -327,7 +334,10 @@ export function createSimulationCoordinator(
 
   const controlActions: ControlActions = {
     experiments: {
-      run: lifecycle.runExperiment
+      run: (experimentId) => {
+        audio?.playUiClick();
+        lifecycle.runExperiment(experimentId);
+      }
     },
 
     moon: {
@@ -468,6 +478,7 @@ export function createSimulationCoordinator(
           completeIceCometNow(state);
         }
         launchIceComet(state);
+        audio?.playUiClick();
         visuals.byId.iceComet.triggerImpact();
         syncEarthClimateVisuals(sceneCtx, state, true);
         refreshTelemetry();
@@ -592,6 +603,20 @@ export function createSimulationCoordinator(
         syncBloomButton(next);
         showToast(
           next ? 'Bloom cinematográfico activado.' : 'Bloom desactivado (modo ligero).',
+          ToastVariant.Info
+        );
+      },
+      toggleAudio: () => {
+        if (!audio) {
+          return;
+        }
+        const next = audio.toggle();
+        syncAudioButton(next);
+        if (next) {
+          audio.playUiClick();
+        }
+        showToast(
+          next ? 'Audio espacial activado.' : 'Audio espacial silenciado.',
           ToastVariant.Info
         );
       }

@@ -27,6 +27,15 @@
                 <span class="w-px h-3 bg-blue-200/20"></span>
                 <button id="mobile-focus-back" type="button" class="text-[10px] font-medium text-[#bae6fd] leading-none whitespace-nowrap" title="Volver a la Tierra">← Tierra</button>
             </div>
+            <button id="mobile-btn-audio" type="button" class="instrument-panel w-8 h-8 rounded-xl flex items-center justify-center text-emerald-300 transition" aria-label="Activar o silenciar audio espacial" title="Audio espacial (M)">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path data-audio-wave d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path data-audio-wave d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    <line data-audio-mute class="hidden" x1="22" y1="9" x2="16" y2="15"></line>
+                    <line data-audio-mute class="hidden" x1="16" y1="9" x2="22" y2="15"></line>
+                </svg>
+            </button>
             <button id="mobile-btn-hud" type="button" class="instrument-panel w-8 h-8 rounded-xl flex items-center justify-center text-slate-200 transition" aria-label="Modo observación limpia" title="Ocultar o mostrar controles">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -85,6 +94,16 @@
                     <circle cx="7" cy="7" r="1.5"></circle>
                 </svg>
                 <kbd class="font-mono-tech text-[9px] text-slate-300 border border-blue-200/20 rounded px-1 py-px leading-none">L</kbd>
+            </button>
+            <button id="btn-toggle-audio" class="px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-100 bg-blue-300/15 hover:bg-blue-300/20 transition flex items-center gap-1.5" title="Activar o silenciar audio espacial (M)">
+                <svg class="w-3 h-3 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path data-audio-wave d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path data-audio-wave d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    <line data-audio-mute class="hidden" x1="22" y1="9" x2="16" y2="15"></line>
+                    <line data-audio-mute class="hidden" x1="16" y1="9" x2="22" y2="15"></line>
+                </svg>
+                <kbd class="font-mono-tech text-[9px] text-slate-300 border border-blue-200/20 rounded px-1 py-px leading-none">M</kbd>
             </button>
             <button id="btn-toggle-hud" class="px-2 py-1 rounded-lg text-[10px] font-medium tracking-wider uppercase text-slate-200 hover:text-white hover:bg-blue-300/15 transition flex items-center gap-1.5" title="Modo observación limpia (H)">
                 <span>HUD</span>

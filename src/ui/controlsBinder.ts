@@ -77,6 +77,7 @@ export interface ControlActions {
     toggleCleanFastTrails: () => void;
     togglePerf: () => void;
     toggleBloom: () => void;
+    toggleAudio: () => void;
   };
   planetInspector: {
     select: (planetName: string | null) => void;
@@ -364,6 +365,22 @@ export function bindControls(actions: ControlActions): ControlsHandle {
     { signal }
   );
 
+  requireElement('btn-toggle-audio').addEventListener(
+    'click',
+    () => {
+      actions.viewport.toggleAudio();
+    },
+    { signal }
+  );
+
+  requireElement('mobile-btn-audio').addEventListener(
+    'click',
+    () => {
+      actions.viewport.toggleAudio();
+    },
+    { signal }
+  );
+
   requireElement('btn-toggle-clean-trails').addEventListener(
     'click',
     () => {
@@ -433,6 +450,8 @@ export function bindControls(actions: ControlActions): ControlsHandle {
         actions.viewport.togglePerf();
       } else if (key === 'b') {
         actions.viewport.toggleBloom();
+      } else if (key === 'm') {
+        actions.viewport.toggleAudio();
       } else if (key === 'h') {
         toggleCleanHud();
       } else if (key === 'r') {

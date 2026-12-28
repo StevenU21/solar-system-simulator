@@ -56,6 +56,7 @@ import {
 import {
   ControlActions,
   syncActiveExperiment,
+  syncAudioButton,
   syncBloomButton,
   syncCameraButtons,
   syncClimateButtons,
@@ -114,7 +115,8 @@ export function createSimulationCoordinator(
     perfMonitor,
     postProcessing,
     getShowPerf,
-    setShowPerf
+    setShowPerf,
+    audio
   } = deps;
 
   let scenarios: ScenarioHandlers | null = null;
@@ -147,6 +149,7 @@ export function createSimulationCoordinator(
     if (wasDistantStar) {
       syncEarthClimateVisuals(sceneCtx, state, true);
     }
+    audio?.playCameraSwoosh();
     refreshTelemetry();
   };
 
@@ -176,6 +179,7 @@ export function createSimulationCoordinator(
       }
       syncMobileFocusUI(planetName);
       triggerHapticLight();
+      audio?.playCameraSwoosh();
       refreshTelemetry();
       return;
     }
@@ -189,6 +193,7 @@ export function createSimulationCoordinator(
       state.cam.targetDistance = 22;
       syncMobileFocusUI(PROXIMA_BODY_NAME);
       triggerHapticLight();
+      audio?.playCameraSwoosh();
       refreshTelemetry();
       return;
     }
@@ -213,6 +218,7 @@ export function createSimulationCoordinator(
       }
       syncMobileFocusUI(SUN_BODY_NAME);
       triggerHapticLight();
+      audio?.playCameraSwoosh();
       refreshTelemetry();
       return;
     }
@@ -235,6 +241,7 @@ export function createSimulationCoordinator(
     syncPlanetInspectorControls(state);
     syncMobileFocusUI(planetName);
     triggerHapticLight();
+    audio?.playCameraSwoosh();
     refreshTelemetry();
   };
 
@@ -317,7 +324,10 @@ export function createSimulationCoordinator(
 
   const controlActions: ControlActions = {
     experiments: {
-      run: lifecycle.runExperiment
+      run: (experimentId) => {
+        audio?.playUiClick();
+        lifecycle.runExperiment(experimentId);
+      }
     },
 
     moon: {
@@ -458,6 +468,7 @@ export function createSimulationCoordinator(
           completeIceCometNow(state);
         }
         launchIceComet(state);
+        audio?.playUiClick();
         visuals.byId.iceComet.triggerImpact();
         syncEarthClimateVisuals(sceneCtx, state, true);
         refreshTelemetry();
@@ -587,6 +598,21 @@ export function createSimulationCoordinator(
         }
         showToast(
           next ? 'Bloom cinematográfico activado.' : 'Bloom desactivado (modo ligero).',
+          ToastVariant.Info
+        );
+      },
+      toggleAudio: () => {
+        if (!audio) {
+          return;
+        }
+        triggerHapticLight();
+        const next = audio.toggle();
+        syncAudioButton(next);
+        if (next) {
+          audio.playUiClick();
+        }
+        showToast(
+          next ? 'Audio espacial activado.' : 'Audio espacial silenciado.',
           ToastVariant.Info
         );
       }

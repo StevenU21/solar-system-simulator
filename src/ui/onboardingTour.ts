@@ -18,6 +18,7 @@ interface TourStep {
 export interface OnboardingTourOptions {
   beforeStart: () => void;
   autoStart?: boolean;
+  onUiSound?: () => void;
 }
 
 export interface OnboardingTourHandle {
@@ -234,6 +235,7 @@ export function createOnboardingTour(
     'click',
     () => {
       triggerHapticLight();
+      options.onUiSound?.();
       const steps = getTourSteps(isMobileViewport());
       if (stepIndex >= steps.length - 1) {
         close();
@@ -250,6 +252,7 @@ export function createOnboardingTour(
     () => {
       triggerHapticLight();
       if (stepIndex > 0) {
+        options.onUiSound?.();
         stepIndex--;
         renderStep();
       }

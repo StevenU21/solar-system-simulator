@@ -755,7 +755,7 @@ aside,
 #mobile-bodies-sheet,
 #labels-overlay,
 #toast-container {
-    transition: opacity 0.48s ease-out;
+    transition: opacity 0.34s ease-out;
 }
 
 body.title-screen-active header,
@@ -768,12 +768,11 @@ body.title-screen-active #labels-overlay,
 body.title-screen-active #toast-container {
     opacity: 0 !important;
     pointer-events: none !important;
-    visibility: hidden !important;
 }
 
 #title-screen {
     opacity: 1;
-    transition: opacity 0.48s ease-out;
+    transition: opacity 0.34s ease-out;
 }
 
 #title-screen.title-screen-leaving {

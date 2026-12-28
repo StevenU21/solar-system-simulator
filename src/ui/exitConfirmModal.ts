@@ -1,6 +1,10 @@
 import { requestMobileAppQuit, triggerHapticLight } from '../platform/androidBridge';
 import { requireElement } from './dom';
 
+export interface ExitConfirmModalOptions {
+  onUiSound?: () => void;
+}
+
 export interface ExitConfirmModalHandle {
   open: () => void;
   close: () => void;
@@ -8,7 +12,9 @@ export interface ExitConfirmModalHandle {
   dispose: () => void;
 }
 
-export function createExitConfirmModal(): ExitConfirmModalHandle {
+export function createExitConfirmModal(
+  options: ExitConfirmModalOptions = {}
+): ExitConfirmModalHandle {
   const root = requireElement('exit-confirm-modal');
   const backdrop = requireElement('exit-modal-backdrop');
   const noBtn = requireElement<HTMLButtonElement>('btn-exit-no');
@@ -25,6 +31,7 @@ export function createExitConfirmModal(): ExitConfirmModalHandle {
       return;
     }
     triggerHapticLight();
+    options.onUiSound?.();
     isModalOpen = true;
     hintEl.classList.add('hidden');
     hintEl.textContent = '';
@@ -39,6 +46,7 @@ export function createExitConfirmModal(): ExitConfirmModalHandle {
       return;
     }
     triggerHapticLight();
+    options.onUiSound?.();
     isModalOpen = false;
     root.classList.add('hidden');
     root.classList.remove('flex');
@@ -47,6 +55,7 @@ export function createExitConfirmModal(): ExitConfirmModalHandle {
 
   const confirmQuit = (): void => {
     triggerHapticLight();
+    options.onUiSound?.();
     if (!requestMobileAppQuit()) {
       hintEl.textContent = 'En el navegador puedes cerrar esta pestaña.';
       hintEl.classList.remove('hidden');

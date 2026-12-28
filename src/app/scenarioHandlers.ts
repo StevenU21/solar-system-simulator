@@ -1,3 +1,4 @@
+import { type SpaceAudioEngine } from '../audio/spaceAudioEngine';
 import { ALPHA_CEN_A_BODY_NAME } from '../config/catalogs';
 import {
   CameraMode,
@@ -83,6 +84,7 @@ export interface CoordinatorDeps {
   postProcessing: PostProcessingContext;
   getShowPerf: () => boolean;
   setShowPerf: (visible: boolean) => void;
+  audio?: SpaceAudioEngine;
 }
 
 export interface CoordinatorCore {
@@ -240,6 +242,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
     triggerHapticHeavy();
+    core.deps.audio?.playImpact('heavy');
     const toastByRegime: Record<CollisionRegime, string> = {
       [CollisionRegime.RegionalMelt]:
         'Impacto absorbido: la gran gravedad retuvo la atmósfera y dejó solo un anillo tenue.',
@@ -272,6 +275,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     spawnCollisionDebris(sceneCtx, collisionEffects, state);
     syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
+    core.deps.audio?.playImpact('heavy');
     showToast(
       'Desintegración de Roche: la Luna se fragmentó en un anillo planetario sin chocar en bloque.',
       ToastVariant.Warn,
@@ -334,6 +338,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncEventButtons(state);
     syncSolarDistanceBounds(false);
     core.refreshTelemetry();
+    core.deps.audio?.playStellarEvent();
   };
 
   const startAlphaCentauriDeath = (): void => {
@@ -354,6 +359,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncTimeControls(state);
     syncEventButtons(state);
     core.refreshTelemetry();
+    core.deps.audio?.playStellarEvent();
   };
 
   const launchIntruderStarAction = (): void => {
@@ -371,6 +377,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncTimeControls(state);
     syncEventButtons(state);
     core.refreshTelemetry();
+    core.deps.audio?.playStellarEvent();
     showToast(
       'Estrella intrusa (0.50 M☉) entrando: deformará las órbitas en elipses y aparecerá como segundo sol en Cielo.',
       ToastVariant.Warn
@@ -400,6 +407,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncSolarVisuals(sceneCtx, state);
     syncEarthClimateVisuals(sceneCtx, state, true);
     core.refreshTelemetry();
+    core.deps.audio?.playImpact('heavy');
     showToast(
       'Sol colapsado en Agujero Negro de 1.00 M☉: todas las órbitas siguen iguales, pero la luz se apaga.',
       ToastVariant.Info
@@ -425,6 +433,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncTimeControls(state);
     syncEventButtons(state);
     core.refreshTelemetry();
+    core.deps.audio?.playStellarEvent();
     showToast(
       'Asteroide de 10 km (Chicxulub) detectado en rumbo directo a la Tierra.',
       ToastVariant.Danger
@@ -457,6 +466,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncSolarStormButton(true);
     syncEventButtons(state);
     core.refreshTelemetry();
+    core.deps.audio?.playStellarEvent();
     if (!state.magneticFieldEnabled) {
       showToast(
         'CME lanzada hacia una Tierra SIN campo magnético: impacto directo de radiación en camino.',
@@ -481,6 +491,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncTimeControls(state);
     syncEventButtons(state);
     core.refreshTelemetry();
+    core.deps.audio?.playStellarEvent();
     showToast(
       'Cometa Gigante (e = 0.88) en rumbo al perihelio: su cola azul iónica siempre apunta contra el Sol.',
       ToastVariant.Info
@@ -505,6 +516,7 @@ export function createScenarioHandlers(core: CoordinatorCore): ScenarioHandlers 
     syncSolarDistanceBounds(false);
     syncSolarVisuals(sceneCtx, state);
     core.refreshTelemetry();
+    core.deps.audio?.playImpact('heavy');
     showToast(
       'Supernova hipotética iniciada (un Sol real de 1 M☉ no explota): observa el colapso y la onda expansiva.',
       ToastVariant.Warn

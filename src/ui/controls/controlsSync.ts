@@ -246,6 +246,24 @@ export function syncLabelsButton(showLabels: boolean): void {
     : 'py-2 px-2 rounded-xl text-[11px] font-medium text-slate-400 bg-blue-300/[0.06] border border-blue-200/12 transition';
 }
 
+export function syncAudioButton(enabled: boolean): void {
+  syncTopBarToggleButton('btn-toggle-audio', enabled, 'text-emerald-300');
+  const mobileBtn = requireElement('mobile-btn-audio');
+  mobileBtn.className = enabled
+    ? 'instrument-panel w-8 h-8 rounded-xl flex items-center justify-center text-emerald-300 transition'
+    : 'instrument-panel w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 transition';
+
+  for (const id of ['btn-toggle-audio', 'mobile-btn-audio']) {
+    const btn = requireElement(id);
+    btn.querySelectorAll('[data-audio-wave]').forEach((el) => {
+      el.classList.toggle('hidden', !enabled);
+    });
+    btn.querySelectorAll('[data-audio-mute]').forEach((el) => {
+      el.classList.toggle('hidden', enabled);
+    });
+  }
+}
+
 export function syncSolarDeathButton(active: boolean): void {
   syncActionToggleButton(
     'btn-dying-sun',

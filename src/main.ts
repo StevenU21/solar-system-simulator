@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './styles/main.css';
 import * as THREE from 'three';
 import { createSimulationCoordinator } from './app/simulationCoordinator';
+import { createSpaceAudioEngine } from './audio/spaceAudioEngine';
 import {
   advanceBinaryHillStep,
   advanceOrbitalAndClimateStep,
@@ -68,6 +69,7 @@ import {
 } from './platform/androidBridge';
 import {
   bindControls,
+  syncAudioButton,
   syncBloomButton,
   syncClimateButtons,
   syncEventButtons,
@@ -154,6 +156,7 @@ function bootstrap(): () => void {
     sceneCtx,
     resolveInitialBloomEnabled()
   );
+  const audio = createSpaceAudioEngine();
   const earthWorldScratch = new THREE.Vector3();
   const moonWorldScratch = new THREE.Vector3();
 
@@ -181,7 +184,8 @@ function bootstrap(): () => void {
     getShowPerf: () => showPerf,
     setShowPerf: (visible) => {
       showPerf = visible;
-    }
+    },
+    audio
   });
 
   const suspendLoop = (): void => {
@@ -189,6 +193,7 @@ function bootstrap(): () => void {
       return;
     }
     appSuspended = true;
+    audio.setAppSuspended(true);
     cancelAnimationFrame(rafId);
     rafId = 0;
   };
@@ -198,6 +203,7 @@ function bootstrap(): () => void {
       return;
     }
     appSuspended = false;
+    audio.setAppSuspended(false);
     lastFrameTime = performance.now();
     rafId = requestAnimationFrame(animate);
   };
@@ -220,14 +226,22 @@ function bootstrap(): () => void {
       controlsHandle.closeMobileSheets();
       controlsHandle.ensureMobileChromeVisible();
     },
-    autoStart: false
+    autoStart: false,
+    onUiSound: () => audio.playUiClick()
   });
   const titleScreen = createTitleScreen({
+    onStartBegin: () => {
+      audio.unlock();
+      audio.playStartSim();
+    },
     onStart: () => {
       tour.startIfFirstVisit();
-    }
+    },
+    onUiSound: () => audio.playUiClick()
   });
-  const exitConfirmModal = createExitConfirmModal();
+  const exitConfirmModal = createExitConfirmModal({
+    onUiSound: () => audio.playUiClick()
+  });
   const unbindAndroidNative = bindAndroidNativeBridge({
     onBackButton: () => {
       if (exitConfirmModal.isOpen()) {
@@ -320,6 +334,7 @@ function bootstrap(): () => void {
         }
         syncEarthClimateVisuals(sceneCtx, state, true);
         coordinator.refreshTelemetry();
+        audio.playImpact('medium');
         triggerHapticHeavy();
       }
       syncEarthClimateVisuals(sceneCtx, state);
@@ -328,11 +343,16 @@ function bootstrap(): () => void {
     stepCollisionDebris(collisionEffects, state, simDtSec);
     coordinator.handleSupernovaStepResult(stepSupernova(state, simDtSec));
     const stormRes = stepSolarStorm(state, simDtSec);
-    if (stormRes.hitEarthNow && state.solarStorm.unshieldedImpact) {
-      state.collision.shake = Math.max(state.collision.shake, 0.35);
-      syncEarthClimateVisuals(sceneCtx, state, true);
-      coordinator.refreshTelemetry();
-      triggerHapticHeavy();
+    if (stormRes.hitEarthNow) {
+      if (state.solarStorm.unshieldedImpact) {
+        state.collision.shake = Math.max(state.collision.shake, 0.35);
+        syncEarthClimateVisuals(sceneCtx, state, true);
+        coordinator.refreshTelemetry();
+        audio.playImpact('medium');
+        triggerHapticHeavy();
+      } else {
+        audio.playAuroraShimmer();
+      }
     }
     if (stormRes.finishedNow) {
       syncSolarStormButton(false);
@@ -344,6 +364,7 @@ function bootstrap(): () => void {
       state.collision.shake = Math.max(state.collision.shake, 0.2);
       syncEarthClimateVisuals(sceneCtx, state, true);
       coordinator.refreshTelemetry();
+      audio.playImpact('light');
       triggerHapticHeavy();
     }
     visuals.updateAll(state, simDtSec);
@@ -398,6 +419,7 @@ function bootstrap(): () => void {
   syncOrbitLinesUI(state.orbitLines);
   syncPerfButton(showPerf);
   syncBloomButton(postProcessing.isEnabled());
+  syncAudioButton(audio.isEnabled());
   syncMobileFocusUI(state.selectedPlanetName);
   perfMonitor.setVisible(showPerf);
   syncEarthClimateVisuals(sceneCtx, state);
@@ -415,6 +437,7 @@ function bootstrap(): () => void {
     exitConfirmModal.dispose();
     titleScreen.dispose();
     tour.dispose();
+    audio.dispose();
     unbindAndroidNative();
     controlsHandle.dispose();
     unbindCamera();

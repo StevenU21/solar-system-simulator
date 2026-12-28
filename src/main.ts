@@ -176,9 +176,11 @@ function bootstrap(): () => void {
     onUiSound: () => audio.playUiClick()
   });
   const titleScreen = createTitleScreen({
-    onStart: () => {
+    onStartBegin: () => {
       audio.unlock();
       audio.playStartSim();
+    },
+    onStart: () => {
       tour.startIfFirstVisit();
     },
     onUiSound: () => audio.playUiClick()

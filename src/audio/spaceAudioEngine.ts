@@ -1,3 +1,8 @@
+import {
+  createAmbientMusicDirector,
+  type AmbientMusicDirector
+} from './ambientMusicDirector';
+
 export type ImpactSoundIntensity = 'light' | 'medium' | 'heavy';
 
 export interface SpaceAudioEngine {
@@ -15,8 +20,7 @@ export interface SpaceAudioEngine {
 }
 
 const AUDIO_STORAGE_KEY = 'sistema_tierra_audio';
-const MASTER_VOLUME = 0.85;
-const NOISE_BUFFER_SEC = 4;
+const MASTER_VOLUME = 0.9;
 
 type AudioContextConstructor = new () => AudioContext;
 type WindowWithWebkitAudio = Window & {
@@ -43,30 +47,6 @@ function persistEnabled(enabled: boolean): void {
   }
 }
 
-function createWarmNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
-  const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-
-  let last = 0;
-  for (let i = 0; i < length; i++) {
-    const white = Math.random() * 2 - 1;
-    last = (last + 0.03 * white) / 1.03;
-    data[i] = last * 3.1;
-  }
-
-  // Smooth loop seam with a linear crossfade so repetition is inaudible.
-  const fadeSamples = Math.min(Math.floor(ctx.sampleRate * 0.25), Math.floor(length * 0.1));
-  for (let i = 0; i < fadeSamples; i++) {
-    const t = i / fadeSamples;
-    const tailIdx = length - fadeSamples + i;
-    const blended = data[i] * t + data[tailIdx] * (1 - t);
-    data[i] = blended;
-  }
-
-  return buffer;
-}
-
 function createSfxNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
   const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -75,140 +55,6 @@ function createSfxNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
     data[i] = Math.random() * 2 - 1;
   }
   return buffer;
-}
-
-interface AmbientGraph {
-  readonly stopAll: () => void;
-}
-
-function startAmbientBed(
-  ctx: AudioContext,
-  ambientBus: GainNode,
-  noiseBuffer: AudioBuffer
-): AmbientGraph {
-  const sources: AudioScheduledSourceNode[] = [];
-  const nodes: AudioNode[] = [];
-
-  const registerSource = <T extends AudioScheduledSourceNode>(src: T): T => {
-    sources.push(src);
-    nodes.push(src);
-    return src;
-  };
-  const registerNode = <T extends AudioNode>(node: T): T => {
-    nodes.push(node);
-    return node;
-  };
-
-  // 1. Warm filtered interstellar noise with slow sweeping cutoff.
-  const noiseSrc = registerSource(ctx.createBufferSource());
-  noiseSrc.buffer = noiseBuffer;
-  noiseSrc.loop = true;
-
-  const noiseFilter = registerNode(ctx.createBiquadFilter());
-  noiseFilter.type = 'lowpass';
-  noiseFilter.frequency.value = 210;
-  noiseFilter.Q.value = 0.7;
-
-  const noiseLfo = registerSource(ctx.createOscillator());
-  noiseLfo.type = 'sine';
-  noiseLfo.frequency.value = 0.037;
-  const noiseLfoDepth = registerNode(ctx.createGain());
-  noiseLfoDepth.gain.value = 75;
-
-  const noiseGain = registerNode(ctx.createGain());
-  noiseGain.gain.value = 0.065;
-
-  noiseLfo.connect(noiseLfoDepth);
-  noiseLfoDepth.connect(noiseFilter.frequency);
-  noiseSrc.connect(noiseFilter);
-  noiseFilter.connect(noiseGain);
-  noiseGain.connect(ambientBus);
-
-  // 2. Breathing harmonic pad A (C2 + G2).
-  const padOscA1 = registerSource(ctx.createOscillator());
-  padOscA1.type = 'sine';
-  padOscA1.frequency.value = 65.41;
-
-  const padOscA2 = registerSource(ctx.createOscillator());
-  padOscA2.type = 'triangle';
-  padOscA2.frequency.value = 98.0;
-  padOscA2.detune.value = 3;
-
-  const padFilterA = registerNode(ctx.createBiquadFilter());
-  padFilterA.type = 'lowpass';
-  padFilterA.frequency.value = 270;
-  padFilterA.Q.value = 0.6;
-
-  const padGainA = registerNode(ctx.createGain());
-  padGainA.gain.value = 0.035; // 0.022 .. 0.048
-
-  const padLfoA = registerSource(ctx.createOscillator());
-  padLfoA.type = 'sine';
-  padLfoA.frequency.value = 0.043;
-  const padLfoDepthA = registerNode(ctx.createGain());
-  padLfoDepthA.gain.value = 0.013;
-
-  padLfoA.connect(padLfoDepthA);
-  padLfoDepthA.connect(padGainA.gain);
-  padOscA1.connect(padFilterA);
-  padOscA2.connect(padFilterA);
-  padFilterA.connect(padGainA);
-  padGainA.connect(ambientBus);
-
-  // 3. Breathing harmonic pad B (D3 + G3) with unsynced slow LFO.
-  const padOscB1 = registerSource(ctx.createOscillator());
-  padOscB1.type = 'sine';
-  padOscB1.frequency.value = 146.83;
-  padOscB1.detune.value = -4;
-
-  const padOscB2 = registerSource(ctx.createOscillator());
-  padOscB2.type = 'sine';
-  padOscB2.frequency.value = 196.0;
-  padOscB2.detune.value = 5;
-
-  const padFilterB = registerNode(ctx.createBiquadFilter());
-  padFilterB.type = 'lowpass';
-  padFilterB.frequency.value = 350;
-  padFilterB.Q.value = 0.5;
-
-  const padGainB = registerNode(ctx.createGain());
-  padGainB.gain.value = 0.013; // 0.004 .. 0.022
-
-  const padLfoB = registerSource(ctx.createOscillator());
-  padLfoB.type = 'sine';
-  padLfoB.frequency.value = 0.029;
-  const padLfoDepthB = registerNode(ctx.createGain());
-  padLfoDepthB.gain.value = 0.009;
-
-  padLfoB.connect(padLfoDepthB);
-  padLfoDepthB.connect(padGainB.gain);
-  padOscB1.connect(padFilterB);
-  padOscB2.connect(padFilterB);
-  padFilterB.connect(padGainB);
-  padGainB.connect(ambientBus);
-
-  for (const src of sources) {
-    src.start();
-  }
-
-  return {
-    stopAll: () => {
-      for (const src of sources) {
-        try {
-          src.stop();
-        } catch {
-          void 0;
-        }
-      }
-      for (const node of nodes) {
-        try {
-          node.disconnect();
-        } catch {
-          void 0;
-        }
-      }
-    }
-  };
 }
 
 export function createSpaceAudioEngine(): SpaceAudioEngine {
@@ -220,9 +66,10 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
   let sfxBus: GainNode | null = null;
   let compressor: DynamicsCompressorNode | null = null;
   let sfxNoiseBuffer: AudioBuffer | null = null;
-  let ambientGraph: AmbientGraph | null = null;
+  let musicDirector: AmbientMusicDirector | null = null;
   let unlockBound = false;
   let suspendTimer = 0;
+  let warmTimer = 0;
 
   const lastPlayedMs = new Map<string, number>();
 
@@ -255,6 +102,8 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
     if (ctx) {
       return ctx;
     }
+    window.clearTimeout(warmTimer);
+    warmTimer = 0;
     const AudioCtxCtor =
       window.AudioContext ?? (window as WindowWithWebkitAudio).webkitAudioContext;
     if (!AudioCtxCtor) {
@@ -273,7 +122,7 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
     nextMaster.gain.value = 0.0001;
 
     const nextAmbient = nextCtx.createGain();
-    nextAmbient.gain.value = 0.0001;
+    nextAmbient.gain.value = 1.0;
 
     const nextSfx = nextCtx.createGain();
     nextSfx.gain.value = 1.0;
@@ -283,9 +132,8 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
     nextMaster.connect(nextCompressor);
     nextCompressor.connect(nextCtx.destination);
 
-    const warmNoise = createWarmNoiseBuffer(nextCtx, NOISE_BUFFER_SEC);
-    sfxNoiseBuffer = createSfxNoiseBuffer(nextCtx, 2.0);
-    ambientGraph = startAmbientBed(nextCtx, nextAmbient, warmNoise);
+    sfxNoiseBuffer = createSfxNoiseBuffer(nextCtx, 1.2);
+    musicDirector = createAmbientMusicDirector(nextCtx, nextAmbient);
 
     ctx = nextCtx;
     compressor = nextCompressor;
@@ -301,15 +149,17 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
     }
     const now = audioCtx.currentTime;
     masterGain.gain.cancelScheduledValues(now);
-    masterGain.gain.setTargetAtTime(MASTER_VOLUME, now, 0.22);
+    masterGain.gain.setTargetAtTime(MASTER_VOLUME, now, 0.2);
     ambientBus.gain.cancelScheduledValues(now);
-    ambientBus.gain.setTargetAtTime(1.0, now, 0.72);
+    ambientBus.gain.setTargetAtTime(1.0, now, 0.35);
+    musicDirector?.start();
   };
 
   const fadeOutAndSuspend = (audioCtx: AudioContext): void => {
     if (!masterGain || !ambientBus) {
       return;
     }
+    musicDirector?.pause();
     window.clearTimeout(suspendTimer);
     const now = audioCtx.currentTime;
     masterGain.gain.cancelScheduledValues(now);
@@ -392,6 +242,12 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
 
   if (enabled) {
     bindUnlockListeners();
+    warmTimer = window.setTimeout(() => {
+      warmTimer = 0;
+      if (!disposed && enabled && !document.hidden) {
+        ensureContext();
+      }
+    }, 500);
   }
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
@@ -520,22 +376,23 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
       const now = ctx.currentTime;
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(280, now);
-      filter.frequency.exponentialRampToValueAtTime(650, now + 0.32);
-      filter.frequency.exponentialRampToValueAtTime(210, now + 1.15);
+      filter.frequency.setValueAtTime(420, now);
+      filter.frequency.exponentialRampToValueAtTime(1050, now + 0.34);
+      filter.frequency.exponentialRampToValueAtTime(360, now + 1.1);
 
       const bus = ctx.createGain();
       bus.gain.setValueAtTime(0.0001, now);
-      bus.gain.linearRampToValueAtTime(0.075, now + 0.14);
-      bus.gain.exponentialRampToValueAtTime(0.0001, now + 1.18);
+      bus.gain.linearRampToValueAtTime(0.068, now + 0.14);
+      bus.gain.exponentialRampToValueAtTime(0.0001, now + 1.12);
 
       filter.connect(bus);
       bus.connect(sfxBus);
 
       const tones: ReadonlyArray<{ freq: number; gain: number; type: OscillatorType }> = [
-        { freq: 82.41, gain: 0.55, type: 'triangle' },
-        { freq: 123.47, gain: 0.38, type: 'sine' },
-        { freq: 493.88, gain: 0.16, type: 'sine' }
+        { freq: 146.83, gain: 0.42, type: 'sine' },
+        { freq: 220.0, gain: 0.32, type: 'sine' },
+        { freq: 329.63, gain: 0.24, type: 'sine' },
+        { freq: 369.99, gain: 0.18, type: 'sine' }
       ];
       for (const tone of tones) {
         const osc = ctx.createOscillator();
@@ -546,7 +403,7 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
         osc.connect(noteGain);
         noteGain.connect(filter);
         osc.start(now);
-        osc.stop(now + 1.22);
+        osc.stop(now + 1.16);
       }
     },
 
@@ -636,6 +493,9 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
       }
 
       const isHeavy = intensity === 'heavy';
+      if (isHeavy) {
+        musicDirector?.fadeOutForEvent();
+      }
       const duration = isHeavy ? 1.65 : 1.0;
       const peakGain = isHeavy ? 0.15 : 0.11;
 
@@ -680,11 +540,13 @@ export function createSpaceAudioEngine(): SpaceAudioEngine {
         return;
       }
       disposed = true;
+      window.clearTimeout(warmTimer);
+      warmTimer = 0;
       window.clearTimeout(suspendTimer);
       removeUnlockListeners();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      ambientGraph?.stopAll();
-      ambientGraph = null;
+      musicDirector?.dispose();
+      musicDirector = null;
       try {
         masterGain?.disconnect();
         ambientBus?.disconnect();

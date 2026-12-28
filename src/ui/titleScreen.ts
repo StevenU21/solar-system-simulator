@@ -5,10 +5,11 @@ type TitleScreenPhase = 'intro' | 'menu' | 'closing' | 'closed';
 
 const INTRO_DURATION_MS = 2100;
 const INTRO_FADE_MS = 360;
-const SCREEN_FADE_MS = 480;
+const SCREEN_FADE_MS = 340;
 
 export interface TitleScreenOptions {
   onStart: () => void;
+  onStartBegin?: () => void;
   onUiSound?: () => void;
 }
 
@@ -65,6 +66,7 @@ export function createTitleScreen(
       return;
     }
     options.onUiSound?.();
+    options.onStartBegin?.();
     phase = 'closing';
     root.classList.add('title-screen-leaving');
     document.body.classList.remove('title-screen-active');
